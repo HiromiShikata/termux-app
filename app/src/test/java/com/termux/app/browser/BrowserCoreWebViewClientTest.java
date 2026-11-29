@@ -606,6 +606,7 @@ public class BrowserCoreWebViewClientTest {
         SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
         RecordingWebView webView = newRecordingWebView();
+        webView.canGoBackValue = true;
         client.doUpdateVisitedHistory(webView, settingsUrl, false);
         Assert.assertEquals(Collections.singletonList(SettingsLinkTarget.SETTINGS), host.openedTargets);
         Assert.assertEquals(1, webView.goBackCalls);
