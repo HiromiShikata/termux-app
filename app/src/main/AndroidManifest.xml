@@ -108,7 +108,11 @@
                 <data
                     android:scheme="https"
                     android:host="uminoseisaku.com"
-                    android:pathPrefix="/termux-app/open" />
+                    android:path="/termux-app/open" />
+                <data
+                    android:scheme="https"
+                    android:host="uminoseisaku.com"
+                    android:path="/termux-app/open/" />
             </intent-filter>
 
             <meta-data

@@ -833,12 +833,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
                     if (mTermuxService == null) return; // Activity might have been destroyed.
                     try {
-                        boolean launchFailsafe = false;
+                        final boolean launchFailsafe;
                         if (intent != null && intent.getExtras() != null) {
                             launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
+                        } else {
+                            launchFailsafe = false;
                         }
-                        createStartupSessions(launchFailsafe);
-                        eagerLoadAllSessions();
+                        BootstrapCompletionSequence.run(
+                            () -> createStartupSessions(launchFailsafe),
+                            this::eagerLoadAllSessions,
+                            this::routePendingInboundBrowserUrl);
                     } catch (WindowManager.BadTokenException e) {
                         // Activity finished - ignore.
                     }
