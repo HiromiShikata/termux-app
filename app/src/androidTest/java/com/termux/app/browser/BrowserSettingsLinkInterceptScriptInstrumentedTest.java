@@ -35,10 +35,10 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
     private static final int WEB_VIEW_PHYSICAL_HEIGHT_PX = 1920;
 
-    private static final String BASE_URL =
-        "https://github.com/HiromiShikata/termux-app/releases/latest";
+    private static final String BASE_URL = "https://github.com/HiromiShikata/termux-app";
 
-    private static final String SETTINGS_URL = BASE_URL + "#hs-termux-open=settings";
+    private static final String SETTINGS_URL =
+        "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
 
     private static final String PLAIN_URL = "https://github.com/HiromiShikata/termux-app/issues";
 
