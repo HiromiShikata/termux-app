@@ -4,7 +4,6 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import java.io.File;
@@ -45,21 +44,24 @@ public class AndroidManifestAppLinkTest {
         assertContainsChildAttribute(verifiedFilter, "category", "name", "android.intent.category.BROWSABLE");
 
         Set<String> hosts = new HashSet<>();
-        boolean hasCanonicalData = false;
+        Set<String> paths = new HashSet<>();
         NodeList dataElements = verifiedFilter.getElementsByTagName("data");
+        Assert.assertEquals(2, dataElements.getLength());
         for (int index = 0; index < dataElements.getLength(); index++) {
             Element data = (Element) dataElements.item(index);
             String host = data.getAttributeNS(ANDROID_NAMESPACE, "host");
             hosts.add(host);
-            if ("https".equals(data.getAttributeNS(ANDROID_NAMESPACE, "scheme"))
-                && UMINOSEISAKU_HOST.equals(host)
-                && "/termux-app/open".equals(data.getAttributeNS(ANDROID_NAMESPACE, "pathPrefix"))) {
-                hasCanonicalData = true;
-            }
+            Assert.assertEquals("https", data.getAttributeNS(ANDROID_NAMESPACE, "scheme"));
+            Assert.assertEquals(UMINOSEISAKU_HOST, host);
+            Assert.assertFalse(data.hasAttributeNS(ANDROID_NAMESPACE, "pathPrefix"));
+            Assert.assertFalse(data.hasAttributeNS(ANDROID_NAMESPACE, "pathPattern"));
+            paths.add(data.getAttributeNS(ANDROID_NAMESPACE, "path"));
         }
         Assert.assertEquals(1, hosts.size());
         Assert.assertTrue(hosts.contains(UMINOSEISAKU_HOST));
-        Assert.assertTrue(hasCanonicalData);
+        Assert.assertEquals(2, paths.size());
+        Assert.assertTrue(paths.contains("/termux-app/open"));
+        Assert.assertTrue(paths.contains("/termux-app/open/"));
 
         Element meetFilter = null;
         for (int index = 0; index < filters.getLength(); index++) {
