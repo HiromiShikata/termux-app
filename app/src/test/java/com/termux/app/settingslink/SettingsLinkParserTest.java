@@ -41,7 +41,19 @@ public class SettingsLinkParserTest {
                 Collections.singletonMap("url", "http://example.com/path?x=1+2"), null),
             new ParseCase(BASE_URL + "hs-termux-open=settings&min-version-code=120", SettingsLinkParseKind.VALID,
                 SettingsLinkTarget.SETTINGS, Collections.<String, String>emptyMap(), 120),
-            new ParseCase("https://github.com/HiromiShikata/termux-app/releases/latest", SettingsLinkParseKind.MALFORMED,
+            new ParseCase("  " + BASE_URL + "hs-termux-open=settings  ", SettingsLinkParseKind.VALID,
+                SettingsLinkTarget.SETTINGS, Collections.<String, String>emptyMap(), null),
+            new ParseCase("\t" + BASE_URL + "hs-termux-open=settings\t", SettingsLinkParseKind.VALID,
+                SettingsLinkTarget.SETTINGS, Collections.<String, String>emptyMap(), null),
+            new ParseCase("\r" + BASE_URL + "hs-termux-open=settings\r", SettingsLinkParseKind.VALID,
+                SettingsLinkTarget.SETTINGS, Collections.<String, String>emptyMap(), null),
+            new ParseCase("\n" + BASE_URL + "hs-termux-open=settings\n", SettingsLinkParseKind.VALID,
+                SettingsLinkTarget.SETTINGS, Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://github.com/HiromiShikata/termux-app/releases/latest", SettingsLinkParseKind.NOT_SETTINGS_LINK,
+                null, Collections.<String, String>emptyMap(), null),
+            new ParseCase(BASE_URL + "x=1&hs-termux-open=settings", SettingsLinkParseKind.NOT_SETTINGS_LINK,
+                null, Collections.<String, String>emptyMap(), null),
+            new ParseCase("  " + BASE_URL + "hs-termux-open=unknown\t", SettingsLinkParseKind.MALFORMED,
                 null, Collections.<String, String>emptyMap(), null),
             new ParseCase(BASE_URL + "hs-termux-open=unknown", SettingsLinkParseKind.MALFORMED,
                 null, Collections.<String, String>emptyMap(), null),
@@ -117,11 +129,14 @@ public class SettingsLinkParserTest {
             BASE_URL + "hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2Fa%zz",
             BASE_URL + "hs-termux-open=settings literal space",
             BASE_URL + "hs-termux-open=settings|literal-pipe",
+            "  " + BASE_URL + "hs-termux-open=settings  ",
             null,
             "https://github.com/example/project",
+            "https://github.com/HiromiShikata/termux-app/releases/latest",
+            "https://github.com/HiromiShikata/termux-app/releases/latest#assets",
             "https://example.com/x#hs-termux-open=settings"
         };
-        boolean[] expected = new boolean[] {true, true, true, true, false, false, false};
+        boolean[] expected = new boolean[] {true, true, true, true, true, false, false, false, false, false};
         for (int index = 0; index < cases.length; index++) {
             Assert.assertEquals(expected[index], SettingsLinkParser.isSettingsLinkUrl(cases[index]));
         }

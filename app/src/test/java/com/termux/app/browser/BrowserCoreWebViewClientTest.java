@@ -9,6 +9,7 @@ import android.webkit.WebView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.settingslink.SettingsLinkReleasePage;
 import com.termux.app.settingslink.SettingsLinkRouter;
 import com.termux.app.settingslink.SettingsLinkTarget;
 
@@ -33,6 +34,7 @@ public class BrowserCoreWebViewClientTest {
 
         final List<String> injectedScripts = new ArrayList<>();
         int goBackCalls;
+        int clearHistoryCalls;
         final List<String> loadedUrls = new ArrayList<>();
         boolean canGoBackValue;
 
@@ -53,6 +55,11 @@ public class BrowserCoreWebViewClientTest {
         @Override
         public boolean canGoBack() {
             return canGoBackValue;
+        }
+
+        @Override
+        public void clearHistory() {
+            clearHistoryCalls++;
         }
 
         @Override
@@ -725,4 +732,83 @@ public class BrowserCoreWebViewClientTest {
         Assert.assertTrue(client.shouldOverrideUrlLoading(newWebView(), malformedUrl));
         Assert.assertTrue(host.browserHost.events.isEmpty());
     }
+
+    @Test
+    public void settingsHistoryWithBackStackGoesBackWithoutLoadingOrNotifyingHost() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        webView.canGoBackValue = true;
+
+        client.doUpdateVisitedHistory(webView, SettingsLinkReleasePage.URL
+            + "#hs-termux-open=settings", false);
+
+        Assert.assertEquals(1, webView.goBackCalls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+    }
+
+    @Test
+    public void settingsHistoryWithoutBackStackLoadsReleasePageAndClearsAfterFinish() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        String settingsUrl = SettingsLinkReleasePage.URL + "#hs-termux-open=settings";
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+
+        Assert.assertEquals(Collections.singletonList(SettingsLinkReleasePage.URL), webView.loadedUrls);
+        Assert.assertEquals(0, webView.goBackCalls);
+        Assert.assertEquals(0, webView.clearHistoryCalls);
+        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
+        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
+        Assert.assertEquals(1, webView.clearHistoryCalls);
+    }
+
+    @Test
+    public void pageStartedNotifiesHostForOrdinaryUrlButNotSettingsLink() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+
+        client.onPageStarted(webView, "https://example.com/", null);
+        client.onPageStarted(webView, SettingsLinkReleasePage.URL + "#hs-termux-open=settings", null);
+
+        Assert.assertTrue(host.browserHost.events.contains("started:https://example.com/"));
+        Assert.assertFalse(host.browserHost.events.contains("started:" + SettingsLinkReleasePage.URL
+            + "#hs-termux-open=settings"));
+    }
+
+    @Test
+    public void ordinaryPageStartClearsPendingHistoryDuplicate() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        String settingsUrl = SettingsLinkReleasePage.URL + "#hs-termux-open=settings";
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+        client.onPageStarted(webView, "https://example.com/", null);
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+
+        Assert.assertEquals(2, host.openedTargets.size());
+    }
+
+    @Test
+    public void duplicateSettingsHistoryCallbackDoesNotPerformAnotherWebViewAction() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        webView.canGoBackValue = true;
+        String settingsUrl = SettingsLinkReleasePage.URL + "#hs-termux-open=settings";
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+
+        Assert.assertEquals(1, webView.goBackCalls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertEquals(0, webView.clearHistoryCalls);
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+        Assert.assertEquals(1, host.openedTargets.size());
+    }
+
 }

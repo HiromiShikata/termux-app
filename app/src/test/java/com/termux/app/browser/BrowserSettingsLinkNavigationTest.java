@@ -14,22 +14,10 @@ public class BrowserSettingsLinkNavigationTest {
 
     private static final String SETTINGS_URL =
         "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
-    private static final String ORDINARY_GITHUB_URL = "https://github.com/HiromiShikata/termux-app/releases";
     private static final String MALFORMED_URL =
         "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=unknown";
-
-    private static final class FakeClock implements BrowserSettingsLinkNavigation.Clock {
-        private long timeMillis;
-
-        void setTimeMillis(long timeMillis) {
-            this.timeMillis = timeMillis;
-        }
-
-        @Override
-        public long nowMillis() {
-            return timeMillis;
-        }
-    }
+    private static final String PLAIN_RELEASE_URL =
+        "https://github.com/HiromiShikata/termux-app/releases/latest";
 
     private static final class RecordingHost implements SettingsLinkRouter.Host {
         final List<String> calls = new ArrayList<>();
@@ -50,81 +38,98 @@ public class BrowserSettingsLinkNavigationTest {
         }
     }
 
-    private BrowserSettingsLinkNavigation navigation(RecordingHost host, FakeClock clock) {
-        return new BrowserSettingsLinkNavigation(new SettingsLinkRouter(host, 100), clock);
+    private BrowserSettingsLinkNavigation navigation(RecordingHost host) {
+        return new BrowserSettingsLinkNavigation(new SettingsLinkRouter(host, 100));
     }
 
     @Test
-    public void historyRoutesSeparateTapsAfterTheDuplicateWindow() {
+    public void oneCallbackPerTapRoutesEachTapAfterNavigationStarts() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
-        clock.setTimeMillis(0);
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        clock.setTimeMillis(1000);
+        navigation.onNavigationStarted();
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(2, host.calls.size());
     }
 
     @Test
-    public void historySuppressesTheSecondCallbackWithinTheDuplicateWindow() {
+    public void twoCallbacksForOneTapRouteThenSuppressDuplicate() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
-        clock.setTimeMillis(0);
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        clock.setTimeMillis(0);
         Assert.assertEquals(BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        clock.setTimeMillis(2000);
-        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
-            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        Assert.assertEquals(2, host.calls.size());
+        Assert.assertEquals(1, host.calls.size());
     }
 
     @Test
-    public void overrideRoutesAndHistorySuppressesItsDuplicate() {
+    public void overrideThenHistoryDuplicateRoutesOnce() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
-        clock.setTimeMillis(0);
         Assert.assertTrue(navigation.consumeOverrideUrlLoading(SETTINGS_URL));
-        clock.setTimeMillis(100);
         Assert.assertEquals(BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        clock.setTimeMillis(3000);
+        Assert.assertEquals(1, host.calls.size());
+    }
+
+    @Test
+    public void repeatedOverrideTapsAreEachRouted() {
+        RecordingHost host = new RecordingHost();
+        BrowserSettingsLinkNavigation navigation = navigation(host);
+
+        Assert.assertTrue(navigation.consumeOverrideUrlLoading(SETTINGS_URL));
         Assert.assertTrue(navigation.consumeOverrideUrlLoading(SETTINGS_URL));
         Assert.assertEquals(2, host.calls.size());
     }
 
     @Test
-    public void nonSettingsHistoryForgetsTheRememberedLink() {
+    public void historyTapAfterNavigationStartsRoutesAgain() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
-        clock.setTimeMillis(0);
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
-        clock.setTimeMillis(100);
+        navigation.onNavigationStarted();
+        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(2, host.calls.size());
+    }
+
+    @Test
+    public void nonSettingsHistoryClearsPendingUrl() {
+        RecordingHost host = new RecordingHost();
+        BrowserSettingsLinkNavigation navigation = navigation(host);
+
+        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK,
-            navigation.consumeVisitedHistoryUpdate(ORDINARY_GITHUB_URL));
-        clock.setTimeMillis(200);
+            navigation.consumeVisitedHistoryUpdate(PLAIN_RELEASE_URL));
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
     }
 
     @Test
-    public void nullHistoryAndOverrideAreNotSettingsLinks() {
+    public void trimmedUrlsAreEqualForDuplicateCheck() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
+
+        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(" " + SETTINGS_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(1, host.calls.size());
+    }
+
+    @Test
+    public void nullIsNotSettingsLink() {
+        RecordingHost host = new RecordingHost();
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
         Assert.assertEquals(BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(null));
@@ -135,43 +140,20 @@ public class BrowserSettingsLinkNavigationTest {
     @Test
     public void overrideDoesNotRouteAnOrdinaryUrl() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
-        Assert.assertFalse(navigation.consumeOverrideUrlLoading(ORDINARY_GITHUB_URL));
+        Assert.assertFalse(navigation.consumeOverrideUrlLoading(PLAIN_RELEASE_URL));
         Assert.assertTrue(host.calls.isEmpty());
     }
 
     @Test
     public void malformedHistoryRoutesAndReportsOnce() {
         RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
+        BrowserSettingsLinkNavigation navigation = navigation(host);
 
         Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
             navigation.consumeVisitedHistoryUpdate(MALFORMED_URL));
         Assert.assertEquals(1, host.calls.size());
         Assert.assertEquals("malformed", host.calls.get(0));
-    }
-
-    @Test
-    public void malformedOverrideRoutes() {
-        RecordingHost host = new RecordingHost();
-        FakeClock clock = new FakeClock();
-        BrowserSettingsLinkNavigation navigation = navigation(host, clock);
-
-        Assert.assertTrue(navigation.consumeOverrideUrlLoading(MALFORMED_URL));
-        Assert.assertEquals(1, host.calls.size());
-        Assert.assertEquals("malformed", host.calls.get(0));
-    }
-
-    @Test
-    public void oneArgumentConstructorRoutesASettingsLink() {
-        RecordingHost host = new RecordingHost();
-        BrowserSettingsLinkNavigation navigation =
-            new BrowserSettingsLinkNavigation(new SettingsLinkRouter(host, 100));
-
-        Assert.assertTrue(navigation.consumeOverrideUrlLoading(SETTINGS_URL));
-        Assert.assertEquals(1, host.calls.size());
     }
 }
