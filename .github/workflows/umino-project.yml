@@ -18,8 +18,6 @@ on:
     types:
       - opened
       - reopened
-      - review_requested
-      - labeled
       - edited
       - synchronize
 
@@ -32,17 +30,26 @@ env:
 jobs:
   umino-job:
     if: >-
-      github.repository != 'HiromiShikata/test-repository' &&
-      github.actor != 'dependabot[bot]' &&
-      github.actor != 'renovate[bot]' &&
-      github.actor != 'app/dependabot' &&
-      github.event.action != 'labeled' &&
-      (
-        (github.event_name == 'issues' &&
-         (github.event.action == 'opened' || github.event.action == 'reopened')) ||
-        (github.event_name == 'pull_request' && github.event.action == 'opened')
-      )
+      (github.event_name == 'pull_request' &&
+       (github.event.action == 'opened' ||
+        github.event.action == 'reopened' ||
+        github.event.action == 'edited' ||
+        github.event.action == 'synchronize')) ||
+      (github.repository != 'HiromiShikata/test-repository' &&
+       github.actor != 'dependabot[bot]' &&
+       github.actor != 'renovate[bot]' &&
+       github.actor != 'app/dependabot' &&
+       github.event.action != 'labeled' &&
+       github.event_name == 'issues' &&
+       (github.event.action == 'opened' || github.event.action == 'reopened'))
     runs-on: ubuntu-slim
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    concurrency:
+      group: umino-job-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.action) || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 7
     steps:
       - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -50,6 +57,9 @@ jobs:
           egress-policy: audit
       - name: Generate hs-bot-gh-ap installation token
         id: app-token
+        if: >-
+          github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot'
+          && (github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
@@ -173,11 +183,194 @@ jobs:
       - name: Auto assign PR to owner
         if: >-
           github.event_name == 'pull_request' &&
-          github.event.action == 'opened'
+          github.event.action == 'opened' &&
+          github.repository != 'HiromiShikata/test-repository' &&
+          github.actor != 'dependabot[bot]' &&
+          github.actor != 'renovate[bot]' &&
+          github.actor != 'app/dependabot' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         uses: pozil/auto-assign-issue@d6e511896e5f1d2408e74db74416647d8ff80c8c # v4.1.0
         with:
           assignees: HiromiShikata
           repo-token: ${{ steps.app-token.outputs.token }}
+
+      - name: Checkout code
+        id: commit-lint-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Use Node.js
+        id: commit-lint-node
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: nearform-actions/github-action-check-linked-issues@da25b46705a9da660023ab77cb0e5672a65e2910 # v1.9.0
+        id: nearform-linked-issues
+        if: false
+        with:
+          exclude-branches: 'release/**, dependabot/**, project-common/**'
+          loose-matching: true
+      - name: Check for bare issue-number shorthand
+        id: bare-issue
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        continue-on-error: true
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git log --format=%s "origin/$DEFAULT_BRANCH..HEAD" > "$RUNNER_TEMP/commit-subjects.txt"
+          "$GITHUB_WORKSPACE/scripts/reject-bare-issue-number-references.sh" "$RUNNER_TEMP/commit-subjects.txt"
+      - name: Check PR title follows conventional commit format
+        id: commit-lint-title
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        continue-on-error: true
+        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            build
+            chore
+            ci
+            docs
+            feat
+            fix
+            perf
+            refactor
+            revert
+            style
+            test
+            autogen
+            prep
+            adapt
+      - name: Resolve commitlint cache key
+        id: commitlint-cache-key
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        run: |
+          set -euo pipefail
+          CLI_VERSION=$(npm view @commitlint/cli version)
+          CONFIG_VERSION=$(npm view @commitlint/config-conventional version)
+          {
+            echo "cli-version=${CLI_VERSION}"
+            echo "config-version=${CONFIG_VERSION}"
+            echo "key=${CLI_VERSION}-${CONFIG_VERSION}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Restore commitlint install
+        id: commitlint-cache-restore
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /tmp/commitlint-run
+          key: commitlint-${{ runner.os }}-${{ steps.commitlint-cache-key.outputs.key }}
+      - name: Install commitlint
+        id: commitlint-install
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        env:
+          CLI_VERSION: ${{ steps.commitlint-cache-key.outputs.cli-version }}
+          CONFIG_VERSION: ${{ steps.commitlint-cache-key.outputs.config-version }}
+        run: |
+          if [ -x /tmp/commitlint-run/node_modules/.bin/commitlint ]; then
+            echo "commitlint restored from cache"
+            exit 0
+          fi
+          mkdir -p /tmp/commitlint-run
+          cd /tmp/commitlint-run
+          npm init -y
+          npm install --no-fund --ignore-scripts --save-dev "@commitlint/cli@$CLI_VERSION" "@commitlint/config-conventional@$CONFIG_VERSION"
+      - name: Lint commits
+        id: commit-lint-run
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        continue-on-error: true
+        env:
+          NODE_PATH: /tmp/commitlint-run/node_modules
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH_REF: origin/${{ github.event.repository.default_branch }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          COMMITLINT_BIN: /tmp/commitlint-run/node_modules/.bin/commitlint
+          COMMITLINT_CONFIG: ${{ github.workspace }}/.github/workflows/configs/commitlint.config.cjs
+        run: bash scripts/pull-request-commit-lint.sh
+      - name: Download and verify gitleaks binary
+        id: gitleaks-download
+        continue-on-error: true
+        run: |
+          GITLEAKS_VERSION="8.30.1"
+          GITLEAKS_ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLf --retry 3 --retry-all-errors "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GITLEAKS_ARCHIVE}" -o "${GITLEAKS_ARCHIVE}"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${GITLEAKS_ARCHIVE}" | sha256sum --check
+          tar -xzf "${GITLEAKS_ARCHIVE}" gitleaks
+          chmod +x gitleaks
+          ./gitleaks version
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+      - name: Run gitleaks on PR commits
+        id: gitleaks-run
+        continue-on-error: true
+        run: |
+          ./gitleaks detect \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" \
+            --config=.gitleaks.toml \
+            --verbose \
+            --redact
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+      - name: Generate linked-issues app token
+        id: linked-issues-app-token
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
+          private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
+          owner: HiromiShikata
+          permission-contents: read
+          permission-issues: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: linked-issues-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: linked-issues-node
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          node-version: 24
+      - name: Check linked issues in pull request description
+        id: linked-issues
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        working-directory: base
+        run: bash scripts/check-pull-request-linked-issues-runner.sh
+        env:
+          GH_TOKEN: ${{ steps.linked-issues-app-token.outputs.token }}
+          ACCOUNT_OWNER: HiromiShikata
+      - name: Fail when a pull request check failed
+        if: >-
+          always() && github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        env:
+          BARE_ISSUE_OUTCOME: ${{ steps.bare-issue.outcome }}
+          COMMIT_LINT_CHECKOUT_OUTCOME: ${{ steps.commit-lint-checkout.outcome }}
+          COMMIT_LINT_TITLE_OUTCOME: ${{ steps.commit-lint-title.outcome }}
+          COMMIT_LINT_RUN_OUTCOME: ${{ steps.commit-lint-run.outcome }}
+          GITLEAKS_DOWNLOAD_OUTCOME: ${{ steps.gitleaks-download.outcome }}
+          GITLEAKS_RUN_OUTCOME: ${{ steps.gitleaks-run.outcome }}
+          LINKED_ISSUES_CHECKOUT_OUTCOME: ${{ steps.linked-issues-checkout.outcome }}
+          LINKED_ISSUES_OUTCOME: ${{ steps.linked-issues.outcome }}
+        run: bash scripts/pull-request-check-gate.sh
 
   check_pull_requests_to_link_issues:
     runs-on: ubuntu-slim
