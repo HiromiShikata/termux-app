@@ -39,3 +39,33 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           ISSUE_TITLE: ${{ steps.details.outputs.issue_title }}
           CHECK_RESULTS_URL: ${{ steps.details.outputs.check_results_url }}
+
+  close-resolved-issue:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == github.event.repository.default_branch && github.event.workflow_run.name != github.workflow
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Derive issue title and check results URL
+        id: details
+        run: scripts/ci-fetch-check-run-details.sh
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+      - name: Close resolved CI failure issue
+        run: scripts/ci-success-default-branch-close-issue.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_TITLE: ${{ steps.details.outputs.issue_title }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
