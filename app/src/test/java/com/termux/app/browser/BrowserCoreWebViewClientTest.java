@@ -201,6 +201,7 @@ public class BrowserCoreWebViewClientTest {
 
         final RecordingHost browserHost = new RecordingHost();
         final List<SettingsLinkTarget> openedTargets = new ArrayList<>();
+        final List<String> malformedReasons = new ArrayList<>();
         SettingsLinkRouter settingsLinkRouter;
 
         SettingsLinkRecordingHost() {
@@ -274,6 +275,7 @@ public class BrowserCoreWebViewClientTest {
 
         @Override
         public void reportMalformedLink(String url, String reason) {
+            malformedReasons.add(reason);
         }
     }
 
@@ -647,13 +649,45 @@ public class BrowserCoreWebViewClientTest {
     }
 
     @Test
-    public void settingsLookingUrlIsNotInterceptedWithoutRouter() {
-        RecordingHost host = new RecordingHost();
+    public void settingsLinkIsConsumedWithoutWebViewLoading() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
         String settingsUrl =
             "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
-        Assert.assertFalse(client.shouldOverrideUrlLoading(newWebView(), settingsUrl));
-        Assert.assertTrue(host.externalBrowserUrls.isEmpty());
+        Assert.assertTrue(client.shouldOverrideUrlLoading(webView, settingsUrl));
+        Assert.assertEquals(Collections.singletonList(SettingsLinkTarget.SETTINGS), host.openedTargets);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertTrue(host.browserHost.externalBrowserUrls.isEmpty());
+    }
+
+    @Test
+    public void httpSettingsLinksAreConsumedByBothNavigationCallbacksWithoutWebViewLoading() {
+        String[] urls = new String[] {
+            "http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
+            "HTTP://uminoseisaku.com/termux-app/open"
+        };
+        for (String url : urls) {
+            SettingsLinkRecordingHost requestHost = new SettingsLinkRecordingHost();
+            BrowserCoreWebViewClient requestClient = new BrowserCoreWebViewClient(requestHost);
+            RecordingWebView requestWebView = newRecordingWebView();
+            Assert.assertTrue(requestClient.shouldOverrideUrlLoading(requestWebView, tappedLink(url)));
+            Assert.assertTrue(requestHost.openedTargets.isEmpty());
+            Assert.assertEquals(Collections.singletonList("Settings link must use https"),
+                requestHost.malformedReasons);
+            Assert.assertTrue(requestWebView.loadedUrls.isEmpty());
+            Assert.assertTrue(requestHost.browserHost.externalBrowserUrls.isEmpty());
+
+            SettingsLinkRecordingHost stringHost = new SettingsLinkRecordingHost();
+            BrowserCoreWebViewClient stringClient = new BrowserCoreWebViewClient(stringHost);
+            RecordingWebView stringWebView = newRecordingWebView();
+            Assert.assertTrue(stringClient.shouldOverrideUrlLoading(stringWebView, url));
+            Assert.assertTrue(stringHost.openedTargets.isEmpty());
+            Assert.assertEquals(Collections.singletonList("Settings link must use https"),
+                stringHost.malformedReasons);
+            Assert.assertTrue(stringWebView.loadedUrls.isEmpty());
+            Assert.assertTrue(stringHost.browserHost.externalBrowserUrls.isEmpty());
+        }
     }
 
     @Test

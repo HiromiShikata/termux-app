@@ -42,8 +42,20 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
     private static final String PLAIN_URL = "https://github.com/HiromiShikata/termux-app/issues";
 
+    private static final String HTTP_UMINOSEISAKU_URL =
+        "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings";
+
+    private static final String UPPERCASE_GITHUB_URL =
+        "HTTPS://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
+
+    private static final String LOOKALIKE_URL =
+        "https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings";
+
     private static final String PAGE_HTML = "<!DOCTYPE html><html><body>"
         + "<a id=\"settings\" href=\"" + SETTINGS_URL + "\">settings</a>"
+        + "<a id=\"httpSettings\" href=\"" + HTTP_UMINOSEISAKU_URL + "\">http settings</a>"
+        + "<a id=\"uppercaseSettings\" href=\"" + UPPERCASE_GITHUB_URL + "\">uppercase settings</a>"
+        + "<a id=\"lookalike\" href=\"" + LOOKALIKE_URL + "\">lookalike</a>"
         + "<a id=\"plain\" href=\"" + PLAIN_URL + "\">plain</a>"
         + "<script>window.__pageHandled=[];document.addEventListener('click',function(event){"
         + "var anchor=event.target.closest('a[href]');if(anchor){event.preventDefault();"
@@ -80,6 +92,41 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         assertEquals("\"[]\"", evaluateJavascript(webViewRef.get(),
             "JSON.stringify(window.__pageHandled)"));
         assertEquals("\"" + BASE_URL + "\"", evaluateJavascript(webViewRef.get(), "location.href"));
+
+        runOnMainSync(() -> webViewRef.get().destroy());
+    }
+
+    @Test
+    public void schemeIndependentSettingsAnchorsAreInterceptedAndLookAlikeIsNot() throws InterruptedException {
+        CountDownLatch pageLatch = new CountDownLatch(1);
+        CountDownLatch settingsOverrideLatch = new CountDownLatch(2);
+        List<String> overrideUrls = new CopyOnWriteArrayList<>();
+        AtomicReference<WebView> webViewRef = new AtomicReference<>();
+        boolean documentStartSupported =
+            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+
+        runOnMainSync(() -> {
+            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
+                documentStartSupported);
+            if (documentStartSupported) {
+                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            }
+            webViewRef.set(webView);
+            webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
+        });
+
+        assertTrue("page did not finish loading within timeout",
+            pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        runOnMainSync(() -> webViewRef.get().evaluateJavascript(
+            "document.getElementById('httpSettings').click();"
+                + "document.getElementById('uppercaseSettings').click();"
+                + "document.getElementById('lookalike').click()", null));
+        assertTrue("settings links did not reach shouldOverrideUrlLoading within timeout",
+            settingsOverrideLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        assertEquals(java.util.Arrays.asList(HTTP_UMINOSEISAKU_URL, UPPERCASE_GITHUB_URL), overrideUrls);
+        assertEquals("[\"lookalike\"]", evaluateJavascript(webViewRef.get(),
+            "JSON.stringify(window.__pageHandled)"));
 
         runOnMainSync(() -> webViewRef.get().destroy());
     }
@@ -154,7 +201,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
     private static boolean recordOverride(String url, List<String> overrideUrls,
                                           CountDownLatch settingsOverrideLatch) {
         overrideUrls.add(url);
-        if (url.startsWith(SettingsLinkParser.SETTINGS_LINK_PREFIX)) {
+        if (SettingsLinkParser.isSettingsLinkUrl(url)) {
             settingsOverrideLatch.countDown();
         }
         return true;

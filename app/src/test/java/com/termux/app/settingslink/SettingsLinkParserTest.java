@@ -92,7 +92,13 @@ public class SettingsLinkParserTest {
             new ParseCase(BASE_URL + "hs-termux-open=settings|literal-pipe",
                 SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
             new ParseCase("http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
-                SettingsLinkParseKind.NOT_SETTINGS_LINK, null, Collections.<String, String>emptyMap(), null),
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase("HTTP://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2F",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase("http://uminoseisaku.com/termux-app/open#hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2F",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase("HTTP://uminoseisaku.com/termux-app/open",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
             new ParseCase("https://example.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
                 SettingsLinkParseKind.NOT_SETTINGS_LINK, null, Collections.<String, String>emptyMap(), null),
             new ParseCase("https://github.com/other/termux-app/releases/latest#hs-termux-open=settings",
@@ -110,6 +116,10 @@ public class SettingsLinkParserTest {
             Assert.assertEquals(testCase.minVersionCode, result.getMinVersionCode());
             if (testCase.kind == SettingsLinkParseKind.MALFORMED) {
                 Assert.assertNotNull(result.getMalformedReason());
+                if (testCase.url != null && (testCase.url.startsWith("http://")
+                    || testCase.url.startsWith("HTTP://"))) {
+                    Assert.assertEquals("Settings link must use https", result.getMalformedReason());
+                }
             } else {
                 Assert.assertNull(result.getMalformedReason());
             }
@@ -134,9 +144,15 @@ public class SettingsLinkParserTest {
             "https://github.com/example/project",
             "https://github.com/HiromiShikata/termux-app/releases/latest",
             "https://github.com/HiromiShikata/termux-app/releases/latest#assets",
+            "http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
+            "HTTP://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
+            "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings",
+            "HTTP://uminoseisaku.com/termux-app/open",
+            "http://github.com/HiromiShikata/termux-app/releases/latest",
+            "HTTP://github.com/HiromiShikata/termux-app/releases/latest",
             "https://example.com/x#hs-termux-open=settings"
         };
-        boolean[] expected = new boolean[] {true, true, true, true, true, false, false, false, false, false};
+        boolean[] expected = new boolean[] {true, true, true, true, true, false, false, false, false, true, true, true, true, false, false, false};
         for (int index = 0; index < cases.length; index++) {
             Assert.assertEquals(expected[index], SettingsLinkParser.isSettingsLinkUrl(cases[index]));
         }
@@ -166,12 +182,21 @@ public class SettingsLinkParserTest {
             "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings",
             "https://uminoseisaku.com/other-path#hs-termux-open=settings",
             "https://uminoseisaku.com/termux-app/openx#hs-termux-open=settings",
-            "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings"
+            "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings",
+            "https://github.com.evil.example/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
+            "http://github.com.evil.example/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings"
         };
         for (String url : urls) {
-            Assert.assertFalse(SettingsLinkParser.isSettingsLinkUrl(url));
-            Assert.assertEquals(SettingsLinkParseKind.NOT_SETTINGS_LINK,
-                SettingsLinkParser.parse(url).getKind());
+            if (url.startsWith("http://uminoseisaku.com")) {
+                Assert.assertTrue(SettingsLinkParser.isSettingsLinkUrl(url));
+                SettingsLinkParseResult result = SettingsLinkParser.parse(url);
+                Assert.assertEquals(SettingsLinkParseKind.MALFORMED, result.getKind());
+                Assert.assertEquals("Settings link must use https", result.getMalformedReason());
+            } else {
+                Assert.assertFalse(SettingsLinkParser.isSettingsLinkUrl(url));
+                Assert.assertEquals(SettingsLinkParseKind.NOT_SETTINGS_LINK,
+                    SettingsLinkParser.parse(url).getKind());
+            }
         }
     }
 
@@ -208,13 +233,16 @@ public class SettingsLinkParserTest {
                 SettingsLinkParseKind.NOT_SETTINGS_LINK, null,
                 Collections.<String, String>emptyMap(), null),
             new ParseCase("http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings",
-                SettingsLinkParseKind.NOT_SETTINGS_LINK, null,
+                SettingsLinkParseKind.MALFORMED, null,
                 Collections.<String, String>emptyMap(), null)
         };
         for (ParseCase testCase : cases) {
             SettingsLinkParseResult result = SettingsLinkParser.parse(testCase.url);
             Assert.assertEquals(testCase.kind, result.getKind());
             Assert.assertEquals(testCase.target, result.getTarget());
+            if (testCase.url.startsWith("http://UMINOSEISAKU.com")) {
+                Assert.assertEquals("Settings link must use https", result.getMalformedReason());
+            }
         }
     }
 }

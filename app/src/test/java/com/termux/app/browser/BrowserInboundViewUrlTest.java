@@ -101,7 +101,13 @@ public class BrowserInboundViewUrlTest {
             new SettingsLinkCase(Intent.ACTION_SEND, trailingSlashUrl, null),
             new SettingsLinkCase(Intent.ACTION_SEND, "  " + canonicalUrl + "  ", null),
             new SettingsLinkCase(Intent.ACTION_SEND,
-                "https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings", null)
+                "https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_SEND,
+                "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_SEND,
+                "HTTP://uminoseisaku.com/termux-app/open", null),
+            new SettingsLinkCase(Intent.ACTION_SEND,
+                "http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings", null)
         };
         for (SettingsLinkCase testCase : cases) {
             Assert.assertEquals(testCase.expectedUrl, BrowserInboundViewUrl.resolveInAppBrowserUrl(
@@ -135,7 +141,24 @@ public class BrowserInboundViewUrlTest {
             new SettingsLinkCase(Intent.ACTION_VIEW,
                 "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings", null),
             new SettingsLinkCase(Intent.ACTION_VIEW,
-                "http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings", null)
+                "http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings",
+                "http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "HTTP://uminoseisaku.com/termux-app/open",
+                "HTTP://uminoseisaku.com/termux-app/open"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "  http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings  ",
+                "http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://github.com.evil.example/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "http://github.com.evil.example/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://uminoseisaku.com/other-path#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://uminoseisaku.com/termux-app/openx#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings", null)
         };
         for (SettingsLinkCase testCase : cases) {
             Assert.assertEquals(testCase.expectedUrl, BrowserInboundViewUrl.resolveInAppBrowserUrl(
