@@ -11,10 +11,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class SettingsLinkParser {
+    private static final String SETTINGS_LINK_PREFIX =
+        SettingsLinkReleasePage.URL + "#hs-termux-open=";
     private static final String EXPECTED_HOST = "github.com";
     private static final String EXPECTED_PATH = "/HiromiShikata/termux-app/releases/latest";
 
     private SettingsLinkParser() {}
+
+    public static boolean isSettingsLinkUrl(String url) {
+        return parse(url).getKind() != SettingsLinkParseKind.NOT_SETTINGS_LINK;
+    }
 
     public static SettingsLinkParseResult parse(String url) {
         if (url == null) return SettingsLinkParseResult.notSettingsLink();
@@ -22,6 +28,9 @@ public final class SettingsLinkParser {
         try {
             uri = new URI(url);
         } catch (Exception exception) {
+            if (url.startsWith(SETTINGS_LINK_PREFIX)) {
+                return SettingsLinkParseResult.malformed("Settings link URL is malformed");
+            }
             return SettingsLinkParseResult.notSettingsLink();
         }
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null

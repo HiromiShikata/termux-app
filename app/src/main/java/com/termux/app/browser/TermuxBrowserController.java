@@ -275,7 +275,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         this.mActivity = activity;
         this.mSettingsLinkRouter = new SettingsLinkRouter(new BrowserSettingsLinkHost(mActivity,
             () -> new ApkUpdateUiController(mActivity).checkAndPrompt(true),
-            text -> mActivity.showToast(text, true)), BuildConfig.VERSION_CODE);
+            text -> mActivity.showToast(text, false)), BuildConfig.VERSION_CODE);
         this.mMediaCapturePermissionController =
             new BrowserMediaCapturePermissionController(() -> mActivity);
         this.mTabHistoryDirtyDebouncer = new MainThreadDebouncer(mMainHandler, TAB_HISTORY_PERSIST_DEBOUNCE_MS);

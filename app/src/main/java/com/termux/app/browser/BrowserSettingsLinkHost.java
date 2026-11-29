@@ -16,7 +16,7 @@ import java.util.Map;
 public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
 
     public interface Toaster {
-        void showLongToast(String text);
+        void showShortToast(String text);
     }
 
     private final Activity activity;
@@ -31,12 +31,17 @@ public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
 
     @Override
     public void openTarget(SettingsLinkTarget target, Map<String, String> parameters) {
-        if (target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG) {
-            Intent intent = new Intent(activity, SessionDefinitionConfigActivity.class);
-            intent.putExtra(SessionDefinitionConfigActivity.EXTRA_SESSION_DEFINITION_URL, parameters.get("url"));
-            activity.startActivity(intent);
-        } else if (target == SettingsLinkTarget.SETTINGS) {
-            activity.startActivity(new Intent(activity, SettingsActivity.class));
+        switch (target) {
+            case SESSION_DEFINITION_CONFIG:
+                Intent intent = new Intent(activity, SessionDefinitionConfigActivity.class);
+                intent.putExtra(SessionDefinitionConfigActivity.EXTRA_SESSION_DEFINITION_URL, parameters.get("url"));
+                activity.startActivity(intent);
+                break;
+            case SETTINGS:
+                activity.startActivity(new Intent(activity, SettingsActivity.class));
+                break;
+            default:
+                throw new IllegalStateException("Unhandled settings link target: " + target);
         }
     }
 
@@ -49,6 +54,6 @@ public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
     public void reportMalformedLink(String url, String reason) {
         DiagnosticEventLogHolder.record(DiagnosticEventType.MALFORMED_SETTINGS_LINK, reason);
         Logger.logWarn("BrowserSettingsLinkHost", "Malformed settings link: " + reason);
-        toaster.showLongToast(reason);
+        toaster.showShortToast(reason);
     }
 }

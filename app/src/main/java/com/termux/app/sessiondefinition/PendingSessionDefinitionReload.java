@@ -16,4 +16,8 @@ public final class PendingSessionDefinitionReload {
     public static boolean consume() {
         return PENDING.compareAndSet(true, false);
     }
+
+    public static void runIfPending(Runnable load) {
+        if (consume()) load.run();
+    }
 }

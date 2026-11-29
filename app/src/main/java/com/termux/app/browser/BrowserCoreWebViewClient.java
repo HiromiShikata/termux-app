@@ -12,6 +12,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import com.termux.app.settingslink.SettingsLinkRouter;
+import com.termux.app.settingslink.SettingsLinkParser;
+import com.termux.app.settingslink.SettingsLinkReleasePage;
 
 public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient {
 
@@ -102,6 +104,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
         super.onPageStarted(view, url, favicon);
         mCallbackGuard.run("onPageStarted", () -> {
+            if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
             mHost.onPageStarted(view, url);
             injectViewport(view, url);
         });
@@ -111,6 +114,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public void onPageCommitVisible(WebView view, String url) {
         super.onPageCommitVisible(view, url);
         mCallbackGuard.run("onPageCommitVisible", () -> {
+            if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
             mHost.onPageCommitVisible(view, url);
             injectViewport(view, url);
         });
@@ -120,6 +124,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         mCallbackGuard.run("onPageFinished", () -> {
+            if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
             boolean dismissed = mHost.onPageFinished(view, url);
             if (dismissed) return;
             injectViewport(view, url);
@@ -131,16 +136,17 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
         super.doUpdateVisitedHistory(view, url, isReload);
         mCallbackGuard.run("doUpdateVisitedHistory",
             () -> {
-                if (mSettingsLinkNavigation != null) {
+                if (SettingsLinkParser.isSettingsLinkUrl(url)) {
+                    if (mSettingsLinkNavigation == null) return;
                     BrowserVisitedHistoryDecision decision =
                         mSettingsLinkNavigation.consumeVisitedHistoryUpdate(url);
                     if (decision == BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK) {
-                        view.goBack();
+                        if (view.canGoBack()) view.goBack();
+                        else view.loadUrl(SettingsLinkReleasePage.URL);
                         return;
                     }
-                    if (decision == BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK) {
-                        return;
-                    }
+                    if (decision == BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK) return;
+                    return;
                 }
                 mHost.onVisitedHistoryUpdated(view, url, isReload);
             });
