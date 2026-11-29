@@ -18,6 +18,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 
 import java.util.Collections;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
@@ -65,6 +66,40 @@ public class BrowserSettingsLinkHostTest {
         Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
         Assert.assertEquals(SettingsActivity.class.getName(), started.getComponent().getClassName());
         Assert.assertTrue(started.getExtras() == null || started.getExtras().isEmpty());
+    }
+
+    @Test
+    public void everySettingsLinkTargetHasAHandler() {
+        for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
+            Assert.assertTrue(target.toString(), BrowserSettingsLinkHost.isHandled(target));
+        }
+    }
+
+    @Test
+    public void openTargetStartsExactlyOneActivityForEveryTargetWithoutMalformedReport() {
+        for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
+            Activity activity = Robolectric.buildActivity(Activity.class).create().get();
+            final AtomicInteger malformedReports = new AtomicInteger();
+            BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+                @Override
+                public void run() {
+                }
+            }, new BrowserSettingsLinkHost.Toaster() {
+                @Override
+                public void showShortToast(String text) {
+                    malformedReports.incrementAndGet();
+                }
+            });
+            Map<String, String> parameters = target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG
+                ? Collections.singletonMap("url", "https://example.test/session.json")
+                : Collections.<String, String>emptyMap();
+
+            host.openTarget(target, parameters);
+
+            Assert.assertNotNull(target.toString(), Shadows.shadowOf(activity).getNextStartedActivity());
+            Assert.assertNull(target.toString(), Shadows.shadowOf(activity).getNextStartedActivity());
+            Assert.assertEquals(target.toString(), 0, malformedReports.get());
+        }
     }
 
     @Test

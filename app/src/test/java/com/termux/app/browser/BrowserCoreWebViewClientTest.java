@@ -766,6 +766,33 @@ public class BrowserCoreWebViewClientTest {
     }
 
     @Test
+    public void ordinaryPageFinishedBeforeHandledSettingsLinkDoesNotClearHistory() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+
+        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
+
+        Assert.assertEquals(0, webView.clearHistoryCalls);
+    }
+
+    @Test
+    public void handledThenDuplicateSettingsHistoryClearsOnceAfterOrdinaryPageFinishes() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        webView.canGoBackValue = true;
+        String settingsUrl = SettingsLinkReleasePage.URL + "#hs-termux-open=settings";
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
+
+        Assert.assertEquals(1, webView.goBackCalls);
+        Assert.assertEquals(1, webView.clearHistoryCalls);
+    }
+
+    @Test
     public void pageStartedNotifiesHostForOrdinaryUrlButNotSettingsLink() {
         SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
