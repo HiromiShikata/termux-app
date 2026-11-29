@@ -71,7 +71,7 @@ public final class SessionDefinitionController {
             }
             activity.setGroupingRefreshFailing(result.hasFailedGroups());
         }, exception -> {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load session definition from " + baseUrl, exception);
+            Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.loadFailed(baseUrl), exception);
             try {
                 activity.showToast(activity.getString(R.string.msg_session_definition_load_failed), true);
             } finally {
@@ -100,7 +100,7 @@ public final class SessionDefinitionController {
                 notifyPartialLoad(result);
             }
         }, exception -> {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load session definition from " + baseUrl, exception);
+            Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.loadFailed(baseUrl), exception);
             boolean wasFailing = activity.isGroupingRefreshFailing();
             activity.setGroupingRefreshFailing(true);
             if (!wasFailing) {

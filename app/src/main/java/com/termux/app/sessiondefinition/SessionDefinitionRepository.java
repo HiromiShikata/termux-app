@@ -104,7 +104,7 @@ public final class SessionDefinitionRepository {
                     finishSuccessfulLoad(loadResult);
                 });
             } catch (Exception exception) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load session definition entries from " + baseUrl, exception);
+                Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.entriesLoadFailed(baseUrl), exception);
                 mainThreadHandler.post(() -> {
                     finishFailedLoad(exception);
                 });
