@@ -208,6 +208,11 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Check for DONTMERGE
+        id: dont-merge
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        continue-on-error: true
+        run: bash scripts/check-dont-merge-marker.sh .
       - uses: nearform-actions/github-action-check-linked-issues@da25b46705a9da660023ab77cb0e5672a65e2910 # v1.9.0
         id: nearform-linked-issues
         if: false
@@ -370,55 +375,5 @@ jobs:
           GITLEAKS_RUN_OUTCOME: ${{ steps.gitleaks-run.outcome }}
           LINKED_ISSUES_CHECKOUT_OUTCOME: ${{ steps.linked-issues-checkout.outcome }}
           LINKED_ISSUES_OUTCOME: ${{ steps.linked-issues.outcome }}
+          DONT_MERGE_OUTCOME: ${{ steps.dont-merge.outcome }}
         run: bash scripts/pull-request-check-gate.sh
-
-  check_pull_requests_to_link_issues:
-    runs-on: ubuntu-slim
-    timeout-minutes: 7
-    name: Check linked issues in pull requests
-    if: >-
-      vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' &&
-      github.repository != 'HiromiShikata/test-repository' &&
-      (github.event_name == 'pull_request') &&
-      (github.event.action == 'edited' ||
-       github.event.action == 'synchronize' ||
-       github.event.action == 'reopened') &&
-      github.actor != 'dependabot[bot]' &&
-      github.actor != 'renovate[bot]' &&
-      github.actor != 'app/dependabot' &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
-    steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-      - name: Generate hs-bot-gh-ap installation token
-        id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
-          private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
-          owner: HiromiShikata
-          permission-contents: read
-          permission-issues: read
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        with:
-          node-version: 24
-      - name: Check linked issues in pull request description
-        id: check-linked-issues
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        run: bash scripts/check-pull-request-linked-issues-runner.sh
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          ACCOUNT_OWNER: HiromiShikata
