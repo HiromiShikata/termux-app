@@ -22,17 +22,17 @@ public final class BrowserSettingsLinkNavigation {
         return result == SettingsLinkRouteResult.HANDLED;
     }
 
-    public boolean consumeVisitedHistoryUpdate(String url) {
+    public BrowserVisitedHistoryDecision consumeVisitedHistoryUpdate(String url) {
         if (url != null && url.equals(rememberedConsumedUrl)) {
             rememberedConsumedUrl = null;
-            return false;
+            return BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK;
         }
         rememberedConsumedUrl = null;
-        if (url == null) return false;
+        if (url == null) return BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK;
         if (router.route(url) == SettingsLinkRouteResult.HANDLED) {
             rememberedConsumedUrl = url;
-            return true;
+            return BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK;
         }
-        return false;
+        return BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK;
     }
 }

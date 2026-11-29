@@ -58,13 +58,17 @@ public class BrowserSettingsLinkNavigationTest {
     public void visitedHistoryHandlesTurboLinksOnceAndRetriesAfterDuplicate() {
         RecordingHost host = new RecordingHost();
         BrowserSettingsLinkNavigation navigation = navigation(host);
-        Assert.assertTrue(navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(1, host.calls.size());
-        Assert.assertFalse(navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(1, host.calls.size());
-        Assert.assertTrue(navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(2, host.calls.size());
-        Assert.assertFalse(navigation.consumeVisitedHistoryUpdate(ORDINARY_GITHUB_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(ORDINARY_GITHUB_URL));
         Assert.assertEquals(2, host.calls.size());
     }
 
@@ -73,7 +77,8 @@ public class BrowserSettingsLinkNavigationTest {
         RecordingHost host = new RecordingHost();
         BrowserSettingsLinkNavigation navigation = navigation(host);
         Assert.assertTrue(navigation.consumeOverrideUrlLoading(SETTINGS_URL));
-        Assert.assertFalse(navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
+        Assert.assertEquals(BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK,
+            navigation.consumeVisitedHistoryUpdate(SETTINGS_URL));
         Assert.assertEquals(1, host.calls.size());
     }
 }

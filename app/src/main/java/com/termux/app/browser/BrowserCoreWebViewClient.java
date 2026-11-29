@@ -131,9 +131,16 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
         super.doUpdateVisitedHistory(view, url, isReload);
         mCallbackGuard.run("doUpdateVisitedHistory",
             () -> {
-                if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeVisitedHistoryUpdate(url)) {
-                    view.goBack();
-                    return;
+                if (mSettingsLinkNavigation != null) {
+                    BrowserVisitedHistoryDecision decision =
+                        mSettingsLinkNavigation.consumeVisitedHistoryUpdate(url);
+                    if (decision == BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK) {
+                        view.goBack();
+                        return;
+                    }
+                    if (decision == BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK) {
+                        return;
+                    }
                 }
                 mHost.onVisitedHistoryUpdated(view, url, isReload);
             });
