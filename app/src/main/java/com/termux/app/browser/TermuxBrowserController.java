@@ -700,10 +700,14 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     private void navigateCurrentTabToUrl(@Nullable String input) {
-        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.ADDRESS_BAR, input)) return;
+        BrowserAddressBarTarget target = BrowserAddressBarTarget.resolve(input);
+        if (target.isSettingsLink()) {
+            mSettingsLinkRouter.route(target.getUrl());
+            return;
+        }
         BrowserTab activeTab = getActiveTab();
         if (activeTab == null) return;
-        String targetUrl = normalizeUrl(input);
+        String targetUrl = target.getUrl();
         activeTab.setUrl(targetUrl);
         renderFrame(activeTab);
         notifyTabsUpdated();
@@ -925,20 +929,13 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         BrowserWebViewAutofill.apply(webView, Build.VERSION.SDK_INT);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         BrowserMeetLowPowerVideoInjector.applyDocumentStart(webView, resolveMeetLowPowerVideoSettings());
-        String documentStartViewportScript = BrowserViewportInjector.scriptFor(tab.getViewMode(), false);
-        if (!BrowserViewportInjector.supportsDocumentStartInjection()) {
-            BrowserViewportInjector.applyDocumentStart(webView, tab.getViewMode(), false);
-        } else {
-            String combinedDocumentStartScript = (documentStartViewportScript == null ? ""
-                : documentStartViewportScript + "\n") + BrowserSettingsLinkInterceptScript.source();
-            try {
-                WebViewCompat.addDocumentStartJavaScript(webView, combinedDocumentStartScript,
-                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
-            } catch (RuntimeException exception) {
-                Logger.logStackTraceWithMessage("TermuxBrowserController",
-                    "Failed to add document-start browser settings link interception", exception);
-            }
-        }
+        String documentStartViewportScript = BrowserDocumentStartViewportRegistration.registeredScript(
+            BrowserViewportInjector.scriptFor(tab.getViewMode(), false),
+            BrowserViewportInjector.supportsDocumentStartInjection(),
+            combinedScript -> WebViewCompat.addDocumentStartJavaScript(
+                webView, combinedScript, BrowserViewportInjector.ALLOWED_ORIGIN_RULES),
+            exception -> Logger.logStackTraceWithMessage("TermuxBrowserController",
+                "Failed to add document-start browser settings link interception", exception));
         webView.setWebViewClient(new BrowserCoreWebViewClient(new BrowserCoreWebViewClient.Host() {
             @NonNull
             @Override
