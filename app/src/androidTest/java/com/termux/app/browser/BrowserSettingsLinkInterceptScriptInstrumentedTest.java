@@ -115,6 +115,13 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         runOnMainSync(() -> webViewRef.get().destroy());
     }
 
+    @Test
+    public void generatedScriptContainsUminoseisakuPrefixes() {
+        String source = BrowserSettingsLinkInterceptScript.source();
+        assertTrue(source.contains("https://uminoseisaku.com/termux-app/open#hs-termux-open="));
+        assertTrue(source.contains("https://uminoseisaku.com/termux-app/open/#hs-termux-open="));
+    }
+
     private static WebView createWebView(CountDownLatch pageLatch, CountDownLatch settingsOverrideLatch,
                                          List<String> overrideUrls, boolean documentStartSupported) {
         WebView webView = new WebView(targetContext());

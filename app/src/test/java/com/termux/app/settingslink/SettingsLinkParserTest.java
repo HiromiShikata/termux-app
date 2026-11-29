@@ -141,4 +141,48 @@ public class SettingsLinkParserTest {
             Assert.assertEquals(expected[index], SettingsLinkParser.isSettingsLinkUrl(cases[index]));
         }
     }
+
+    @Test
+    public void canonicalUminoseisakuSettingsLinksMatchGitHubParsing() {
+        String fragment = "#hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2Fa%2Bb&min-version-code=120";
+        String[] urls = new String[] {
+            "https://uminoseisaku.com/termux-app/open" + fragment,
+            "https://uminoseisaku.com/termux-app/open/" + fragment
+        };
+        for (String url : urls) {
+            Assert.assertTrue(SettingsLinkParser.isSettingsLinkUrl(url));
+            SettingsLinkParseResult result = SettingsLinkParser.parse(url);
+            Assert.assertEquals(SettingsLinkParseKind.VALID, result.getKind());
+            Assert.assertEquals(SettingsLinkTarget.SESSION_DEFINITION_CONFIG, result.getTarget());
+            Assert.assertEquals(Collections.singletonMap("url", "https://example.com/a+b"), result.getParameters());
+            Assert.assertEquals(Integer.valueOf(120), result.getMinVersionCode());
+        }
+    }
+
+    @Test
+    public void uminoseisakuLookAlikesAreNotSettingsLinks() {
+        String[] urls = new String[] {
+            "https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings",
+            "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings",
+            "https://uminoseisaku.com/other-path#hs-termux-open=settings",
+            "https://uminoseisaku.com/termux-app/openx#hs-termux-open=settings",
+            "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings"
+        };
+        for (String url : urls) {
+            Assert.assertFalse(SettingsLinkParser.isSettingsLinkUrl(url));
+            Assert.assertEquals(SettingsLinkParseKind.NOT_SETTINGS_LINK,
+                SettingsLinkParser.parse(url).getKind());
+        }
+    }
+
+    @Test
+    public void uminoseisakuMissingOrUnknownTargetIsMalformed() {
+        String[] urls = new String[] {
+            "https://uminoseisaku.com/termux-app/open",
+            "https://uminoseisaku.com/termux-app/open#hs-termux-open=unknown-target"
+        };
+        for (String url : urls) {
+            Assert.assertEquals(SettingsLinkParseKind.MALFORMED, SettingsLinkParser.parse(url).getKind());
+        }
+    }
 }
