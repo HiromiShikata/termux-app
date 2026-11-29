@@ -111,39 +111,46 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         boolean documentStartSupported =
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
 
-        runOnMainSync(() -> {
-            WebView webView = createWebView(pageLatch, null, overrideUrls, settingsOverrideUrls,
-                documentStartSupported);
-            if (documentStartSupported) {
-                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
-                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
-            }
-            webViewRef.set(webView);
-            webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
-        });
+        try {
+            runOnMainSync(() -> {
+                WebView webView = createWebView(pageLatch, null, overrideUrls, settingsOverrideUrls,
+                    documentStartSupported);
+                if (documentStartSupported) {
+                    WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                        BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+                }
+                webViewRef.set(webView);
+                webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
+            });
 
-        assertTrue("page did not finish loading within timeout",
-            pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        String[][] anchors = {
-            {"httpSettings", HTTP_UMINOSEISAKU_URL},
-            {"uppercaseSettings", UPPERCASE_GITHUB_URL},
-            {"trailingSlashSettings", TRAILING_SLASH_UMINOSEISAKU_URL},
-            {"lookalike", null}
-        };
-        for (String[] anchor : anchors) {
-            runOnMainSync(() -> webViewRef.get().evaluateJavascript(
-                "document.getElementById('" + anchor[0] + "').click()", null));
-            String overrideUrl = settingsOverrideUrls.poll(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (anchor[1] == null) {
-                assertEquals(null, overrideUrl);
-                assertEquals("\"true\"", evaluateJavascript(webViewRef.get(),
-                    "String(window.__pageHandled.includes('" + anchor[0] + "'))"));
-            } else {
-                assertSettingsUrlEquals(anchor[1], overrideUrl);
+            assertTrue("page did not finish loading within timeout",
+                pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            String[][] anchors = {
+                {"httpSettings", HTTP_UMINOSEISAKU_URL},
+                {"uppercaseSettings", UPPERCASE_GITHUB_URL},
+                {"trailingSlashSettings", TRAILING_SLASH_UMINOSEISAKU_URL},
+                {"lookalike", null}
+            };
+            for (String[] anchor : anchors) {
+                runOnMainSync(() -> webViewRef.get().evaluateJavascript(
+                    "document.getElementById('" + anchor[0] + "').click()", null));
+                String overrideUrl = settingsOverrideUrls.poll(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                if (anchor[1] == null) {
+                    assertEquals(null, overrideUrl);
+                    assertEquals("\"true\"", evaluateJavascript(webViewRef.get(),
+                        "String(window.__pageHandled.includes('" + anchor[0] + "'))"));
+                } else {
+                    assertSettingsUrlEquals(anchor[1], overrideUrl);
+                }
             }
+        } finally {
+            runOnMainSync(() -> {
+                if (webViewRef.get() != null) {
+                    webViewRef.get().stopLoading();
+                    webViewRef.get().destroy();
+                }
+            });
         }
-
-        runOnMainSync(() -> webViewRef.get().destroy());
     }
 
     @Test
@@ -155,26 +162,33 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         boolean documentStartSupported =
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
 
-        runOnMainSync(() -> {
-            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
-                null, documentStartSupported);
-            if (documentStartSupported) {
-                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
-                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
-            }
-            webViewRef.set(webView);
-            webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
-        });
+        try {
+            runOnMainSync(() -> {
+                WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
+                    null, documentStartSupported);
+                if (documentStartSupported) {
+                    WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                        BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+                }
+                webViewRef.set(webView);
+                webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
+            });
 
-        assertTrue("page did not finish loading within timeout",
-            pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        runOnMainSync(() -> webViewRef.get().evaluateJavascript(
-            "document.getElementById('plain').click()", null));
-        assertEquals("\"[\\\"plain\\\"]\"", evaluateJavascript(webViewRef.get(),
-            "JSON.stringify(window.__pageHandled)"));
-        assertTrue(!overrideUrls.contains(PLAIN_URL));
-
-        runOnMainSync(() -> webViewRef.get().destroy());
+            assertTrue("page did not finish loading within timeout",
+                pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            runOnMainSync(() -> webViewRef.get().evaluateJavascript(
+                "document.getElementById('plain').click()", null));
+            assertEquals("\"[\\\"plain\\\"]\"", evaluateJavascript(webViewRef.get(),
+                "JSON.stringify(window.__pageHandled)"));
+            assertTrue(!overrideUrls.contains(PLAIN_URL));
+        } finally {
+            runOnMainSync(() -> {
+                if (webViewRef.get() != null) {
+                    webViewRef.get().stopLoading();
+                    webViewRef.get().destroy();
+                }
+            });
+        }
     }
 
     private static WebView createWebView(CountDownLatch pageLatch, CountDownLatch settingsOverrideLatch,
