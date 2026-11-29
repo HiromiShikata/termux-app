@@ -11,6 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.termux.app.settingslink.SettingsLinkRouter;
+
 public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient {
 
     public interface Host {
@@ -40,11 +42,17 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
         void openInExternalBrowser(@NonNull String url);
 
         boolean openInMatchingNativeApp(@NonNull String url);
+
+        default SettingsLinkRouter getSettingsLinkRouter() {
+            return null;
+        }
     }
 
     private final Host mHost;
 
     private final BrowserWebViewCallbackGuard mCallbackGuard;
+
+    private final BrowserSettingsLinkNavigation mSettingsLinkNavigation;
 
     public BrowserCoreWebViewClient(@NonNull Host host) {
         this(host, new BrowserWebViewCallbackGuard("BrowserCoreWebViewClient"));
@@ -53,12 +61,15 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     BrowserCoreWebViewClient(@NonNull Host host, @NonNull BrowserWebViewCallbackGuard callbackGuard) {
         this.mHost = host;
         this.mCallbackGuard = callbackGuard;
+        SettingsLinkRouter router = host.getSettingsLinkRouter();
+        this.mSettingsLinkNavigation = router == null ? null : new BrowserSettingsLinkNavigation(router);
     }
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return mCallbackGuard.runReturning("shouldOverrideUrlLoading", false, () -> {
             String url = request == null || request.getUrl() == null ? null : request.getUrl().toString();
+            if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeOverrideUrlLoading(url)) return true;
             if (routeToExternalBrowserIfRequired(url)) return true;
             return routeToMatchingNativeAppIfRequired(url, request);
         });
@@ -68,7 +79,10 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     @SuppressWarnings("deprecation")
     public boolean shouldOverrideUrlLoading(WebView view, String url) {
         return mCallbackGuard.runReturning("shouldOverrideUrlLoading", false,
-            () -> routeToExternalBrowserIfRequired(url));
+            () -> {
+                if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeOverrideUrlLoading(url)) return true;
+                return routeToExternalBrowserIfRequired(url);
+            });
     }
 
     private boolean routeToExternalBrowserIfRequired(@Nullable String url) {
@@ -116,7 +130,13 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
         super.doUpdateVisitedHistory(view, url, isReload);
         mCallbackGuard.run("doUpdateVisitedHistory",
-            () -> mHost.onVisitedHistoryUpdated(view, url, isReload));
+            () -> {
+                if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeVisitedHistoryUpdate(url)) {
+                    view.goBack();
+                    return;
+                }
+                mHost.onVisitedHistoryUpdated(view, url, isReload);
+            });
     }
 
     @Override

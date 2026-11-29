@@ -52,6 +52,12 @@ import com.google.android.material.snackbar.Snackbar;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
+import com.termux.BuildConfig;
+import com.termux.app.activities.SessionDefinitionConfigActivity;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.apkupdate.ApkUpdateUiController;
+import com.termux.app.diagnostics.DiagnosticEventLogHolder;
+import com.termux.app.diagnostics.DiagnosticEventType;
 import com.termux.app.handedness.Handedness;
 import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.link.NativeAppLink;
@@ -67,6 +73,8 @@ import com.termux.shared.theme.ThemeUtils;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.shared.logger.Logger;
+import com.termux.app.settingslink.SettingsLinkRouter;
+import com.termux.app.settingslink.SettingsLinkTarget;
 
 import org.json.JSONException;
 
@@ -112,6 +120,8 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     private static final int HEADER_SECONDARY_TEXT_ALPHA = 0xB3;
 
     private final TermuxActivity mActivity;
+
+    private final SettingsLinkRouter mSettingsLinkRouter;
 
     private final BrowserTabManager mTabManager = new BrowserTabManager();
 
@@ -266,6 +276,30 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
     public TermuxBrowserController(@NonNull TermuxActivity activity) {
         this.mActivity = activity;
+        this.mSettingsLinkRouter = new SettingsLinkRouter(new SettingsLinkRouter.Host() {
+            @Override
+            public void openTarget(SettingsLinkTarget target, Map<String, String> parameters) {
+                if (target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG) {
+                    Intent intent = new Intent(mActivity, SessionDefinitionConfigActivity.class);
+                    intent.putExtra(SessionDefinitionConfigActivity.EXTRA_SESSION_DEFINITION_URL, parameters.get("url"));
+                    mActivity.startActivity(intent);
+                } else if (target == SettingsLinkTarget.SETTINGS) {
+                    mActivity.startActivity(new Intent(mActivity, SettingsActivity.class));
+                }
+            }
+
+            @Override
+            public void startAppUpdate() {
+                new ApkUpdateUiController(mActivity).checkAndPrompt(true);
+            }
+
+            @Override
+            public void reportMalformedLink(String url, String reason) {
+                DiagnosticEventLogHolder.record(DiagnosticEventType.MALFORMED_SETTINGS_LINK, reason);
+                Logger.logWarn(LOG_TAG, "Malformed settings link: " + reason + " (" + url + ")");
+                mActivity.showToast(reason, true);
+            }
+        }, BuildConfig.VERSION_CODE);
         this.mMediaCapturePermissionController =
             new BrowserMediaCapturePermissionController(() -> mActivity);
         this.mTabHistoryDirtyDebouncer = new MainThreadDebouncer(mMainHandler, TAB_HISTORY_PERSIST_DEBOUNCE_MS);
@@ -994,6 +1028,11 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             @Override
             public boolean openInMatchingNativeApp(@NonNull String url) {
                 return TermuxBrowserController.this.openInMatchingNativeApp(url);
+            }
+
+            @Override
+            public SettingsLinkRouter getSettingsLinkRouter() {
+                return mSettingsLinkRouter;
             }
         }));
 
