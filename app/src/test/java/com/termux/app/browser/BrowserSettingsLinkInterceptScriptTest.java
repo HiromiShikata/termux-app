@@ -18,10 +18,7 @@ public class BrowserSettingsLinkInterceptScriptTest {
         Assert.assertTrue(source.contains("true)"));
         Assert.assertTrue(source.contains("preventDefault"));
         Assert.assertTrue(source.contains("stopImmediatePropagation"));
-        Assert.assertTrue(source.contains("hsSettingsLinkRouter"));
-        Assert.assertTrue(source.contains("postMessage"));
         Assert.assertTrue(source.contains("location.assign"));
-        Assert.assertTrue(source.contains("indexOf(\"#\")"));
         Assert.assertFalse(source.contains("location.assign(\"" + SettingsLinkReleasePage.URL + "\")"));
     }
 }

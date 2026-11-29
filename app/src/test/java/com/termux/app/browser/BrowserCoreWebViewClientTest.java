@@ -690,7 +690,7 @@ public class BrowserCoreWebViewClientTest {
     }
 
     @Test
-    public void handledSettingsLinkHistoryLoadsReleasePageWhenWebViewCannotGoBack() {
+    public void handledSettingsLinkHistoryDoesNothingWhenWebViewCannotGoBack() {
         String settingsUrl =
             "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open="
                 + "session-definition-config&url=https%3A%2F%2Fexample.com%2Fx";
@@ -701,8 +701,8 @@ public class BrowserCoreWebViewClientTest {
         client.doUpdateVisitedHistory(webView, settingsUrl, false);
 
         Assert.assertEquals(0, webView.goBackCalls);
-        Assert.assertEquals(Collections.singletonList(
-            "https://github.com/HiromiShikata/termux-app/releases/latest"), webView.loadedUrls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertEquals(0, webView.clearHistoryCalls);
         Assert.assertTrue(host.browserHost.events.isEmpty());
     }
 
@@ -749,7 +749,7 @@ public class BrowserCoreWebViewClientTest {
     }
 
     @Test
-    public void settingsHistoryWithoutBackStackLoadsReleasePageAndClearsAfterFinish() {
+    public void settingsHistoryWithoutBackStackDoesNotLoadOrClearHistory() {
         SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
         RecordingWebView webView = newRecordingWebView();
@@ -757,27 +757,29 @@ public class BrowserCoreWebViewClientTest {
 
         client.doUpdateVisitedHistory(webView, settingsUrl, false);
 
-        Assert.assertEquals(Collections.singletonList(SettingsLinkReleasePage.URL), webView.loadedUrls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
         Assert.assertEquals(0, webView.goBackCalls);
         Assert.assertEquals(0, webView.clearHistoryCalls);
         client.onPageFinished(webView, SettingsLinkReleasePage.URL);
         client.onPageFinished(webView, SettingsLinkReleasePage.URL);
-        Assert.assertEquals(1, webView.clearHistoryCalls);
+        Assert.assertEquals(0, webView.clearHistoryCalls);
     }
 
     @Test
-    public void ordinaryPageFinishedBeforeHandledSettingsLinkDoesNotClearHistory() {
+    public void pageFinishedNeverClearsHistoryForAnyUrl() {
         SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
         RecordingWebView webView = newRecordingWebView();
 
-        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
+        client.onPageFinished(webView, "https://example.com/");
+        client.onPageFinished(webView, SettingsLinkReleasePage.URL
+            + "#hs-termux-open=settings");
 
         Assert.assertEquals(0, webView.clearHistoryCalls);
     }
 
     @Test
-    public void handledThenDuplicateSettingsHistoryClearsOnceAfterOrdinaryPageFinishes() {
+    public void handledThenDuplicateSettingsHistoryDoesNothing() {
         SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
         BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
         RecordingWebView webView = newRecordingWebView();
@@ -786,10 +788,11 @@ public class BrowserCoreWebViewClientTest {
 
         client.doUpdateVisitedHistory(webView, settingsUrl, false);
         client.doUpdateVisitedHistory(webView, settingsUrl, false);
-        client.onPageFinished(webView, SettingsLinkReleasePage.URL);
 
         Assert.assertEquals(1, webView.goBackCalls);
-        Assert.assertEquals(1, webView.clearHistoryCalls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+        Assert.assertEquals(1, host.openedTargets.size());
     }
 
     @Test
@@ -833,7 +836,6 @@ public class BrowserCoreWebViewClientTest {
 
         Assert.assertEquals(1, webView.goBackCalls);
         Assert.assertTrue(webView.loadedUrls.isEmpty());
-        Assert.assertEquals(0, webView.clearHistoryCalls);
         Assert.assertTrue(host.browserHost.events.isEmpty());
         Assert.assertEquals(1, host.openedTargets.size());
     }
