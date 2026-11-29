@@ -14,7 +14,15 @@ public final class BrowserSettingsLinkInterceptScript {
             + "if (!trimmedHref.startsWith(\"" + prefix + "\")) return;"
             + "event.preventDefault();"
             + "event.stopImmediatePropagation();"
+            + "var hrefHash = trimmedHref.indexOf(\"#\");"
+            + "var locationHash = location.href.indexOf(\"#\");"
+            + "var hrefDocument = hrefHash < 0 ? trimmedHref : trimmedHref.substring(0, hrefHash);"
+            + "var locationDocument = locationHash < 0 ? location.href : location.href.substring(0, locationHash);"
+            + "if (hrefDocument === locationDocument) {"
+            + "window.hsSettingsLinkRouter.postMessage(trimmedHref);"
+            + "} else {"
             + "location.assign(trimmedHref);"
+            + "}"
             + "}, true);";
     }
 

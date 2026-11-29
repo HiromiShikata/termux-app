@@ -29,6 +29,10 @@ public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
         this.toaster = toaster;
     }
 
+    static boolean isHandled(SettingsLinkTarget target) {
+        return target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG || target == SettingsLinkTarget.SETTINGS;
+    }
+
     @Override
     public void openTarget(SettingsLinkTarget target, Map<String, String> parameters) {
         switch (target) {
@@ -41,8 +45,15 @@ public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
                 activity.startActivity(new Intent(activity, SettingsActivity.class));
                 break;
             default:
-                throw new IllegalStateException("Unhandled settings link target: " + target);
+                reportUnhandled(target);
         }
+    }
+
+    private void reportUnhandled(SettingsLinkTarget target) {
+        String reason = "Unhandled settings link target";
+        DiagnosticEventLogHolder.record(DiagnosticEventType.MALFORMED_SETTINGS_LINK, reason);
+        Logger.logWarn("BrowserSettingsLinkHost", reason);
+        toaster.showShortToast(reason);
     }
 
     @Override

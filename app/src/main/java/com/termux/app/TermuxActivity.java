@@ -944,7 +944,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (getCurrentSession() == null) return;
         String inboundUrl = mPendingInboundBrowserUrl;
         mPendingInboundBrowserUrl = null;
-        mMainThreadHandler.post(() -> mTermuxBrowserController.openUrlInNewTab(inboundUrl));
+        mMainThreadHandler.post(() -> mTermuxBrowserController.openInboundBrowserUrl(inboundUrl));
     }
 
     @Override
