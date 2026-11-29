@@ -14,6 +14,10 @@ public final class BrowserSettingsLinkNavigation {
 
     public boolean consumeOverrideUrlLoading(String url) {
         String trimmedUrl = url == null ? null : url.trim();
+        if (!SettingsLinkParser.isSettingsLinkUrl(trimmedUrl)) {
+            pendingUrl = null;
+            return false;
+        }
         SettingsLinkRouteResult result = router.route(trimmedUrl);
         if (result == SettingsLinkRouteResult.HANDLED) {
             pendingUrl = trimmedUrl;

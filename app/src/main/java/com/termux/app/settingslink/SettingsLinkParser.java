@@ -14,58 +14,34 @@ import java.util.List;
 import java.util.Map;
 
 public final class SettingsLinkParser {
-    private static final List<String> SETTINGS_LINK_PREFIXES = Collections.unmodifiableList(Arrays.asList(
-        SettingsLinkReleasePage.URL + "#hs-termux-open=",
-        "https://uminoseisaku.com/termux-app/open#hs-termux-open=",
-        "https://uminoseisaku.com/termux-app/open/#hs-termux-open="));
-    public static final String SETTINGS_LINK_PREFIX = SETTINGS_LINK_PREFIXES.get(0);
-    private static final String EXPECTED_HOST = "github.com";
-    private static final String EXPECTED_PATH = "/HiromiShikata/termux-app/releases/latest";
+    private static final List<SettingsLinkLocation> SETTINGS_LINK_LOCATIONS = Collections.unmodifiableList(Arrays.asList(
+        new SettingsLinkLocation("github.com", "/HiromiShikata/termux-app/releases/latest", true),
+        new SettingsLinkLocation("uminoseisaku.com", "/termux-app/open", false),
+        new SettingsLinkLocation("uminoseisaku.com", "/termux-app/open/", false)));
 
     private SettingsLinkParser() {}
 
-    public static List<String> settingsLinkPrefixes() {
-        return SETTINGS_LINK_PREFIXES;
+    public static List<SettingsLinkLocation> settingsLinkLocations() {
+        return SETTINGS_LINK_LOCATIONS;
     }
 
     public static boolean isSettingsLinkUrl(String url) {
-        return acceptedPrefixExists(url == null ? null : url.trim());
-    }
-
-    public static boolean uminoseisakuSettingsLinkPathMatches(String url) {
-        if (url == null) return false;
-        URI uri;
-        try {
-            uri = new URI(url.trim());
-        } catch (Exception exception) {
-            return false;
-        }
-        return "https".equalsIgnoreCase(uri.getScheme())
-            && "uminoseisaku.com".equalsIgnoreCase(uri.getHost())
-            && ("/termux-app/open".equals(uri.getPath()) || "/termux-app/open/".equals(uri.getPath()));
+        return settingsLinkLocationFind(url == null ? null : url.trim()) != null;
     }
 
     public static SettingsLinkParseResult parse(String url) {
         if (url == null) return SettingsLinkParseResult.notSettingsLink();
         String trimmedUrl = url.trim();
-        boolean acceptedPrefix = acceptedPrefixExists(trimmedUrl);
-        boolean uminoseisakuPath = uminoseisakuSettingsLinkPathMatches(trimmedUrl);
-        if (!acceptedPrefix && !uminoseisakuPath) {
-            return SettingsLinkParseResult.notSettingsLink();
-        }
-        if (uminoseisakuPath && !acceptedPrefix) {
-            return SettingsLinkParseResult.malformed("Settings link URL must use the canonical prefix");
-        }
+        SettingsLinkLocation location = settingsLinkLocationFind(trimmedUrl);
+        if (location == null) return SettingsLinkParseResult.notSettingsLink();
         URI uri;
         try {
             uri = new URI(trimmedUrl);
         } catch (Exception exception) {
             return SettingsLinkParseResult.malformed("Settings link URL is malformed");
         }
-        boolean githubSettingsLink = acceptedPrefix && !uminoseisakuPath;
-        if (githubSettingsLink && (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-            || !EXPECTED_HOST.equalsIgnoreCase(uri.getHost()) || !EXPECTED_PATH.equals(uri.getPath()))) {
-            return SettingsLinkParseResult.notSettingsLink();
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            return SettingsLinkParseResult.malformed("Settings link must use https");
         }
         String rawFragment = uri.getRawFragment();
         if (rawFragment == null) return SettingsLinkParseResult.malformed("Missing link fragment");
@@ -86,7 +62,7 @@ public final class SettingsLinkParser {
             values.put(key, value);
         }
         if (!values.containsKey("hs-termux-open")) {
-            return uminoseisakuPath
+            return !location.fragmentRequired
                 ? SettingsLinkParseResult.malformed("Missing hs-termux-open target")
                 : SettingsLinkParseResult.notSettingsLink();
         }
@@ -123,19 +99,45 @@ public final class SettingsLinkParser {
         return SettingsLinkParseResult.valid(target, values, minVersionCode);
     }
 
-    private static boolean acceptedPrefixExists(String url) {
-        if (url == null) return false;
-        for (String prefix : SETTINGS_LINK_PREFIXES) {
-            if (url.startsWith(prefix)) return true;
-        }
-        if (!uminoseisakuSettingsLinkPathMatches(url)) return false;
+    private static SettingsLinkLocation settingsLinkLocationFind(String url) {
+        if (url == null) return null;
+        URI uri;
+        String rawFragment = null;
         try {
-            URI uri = new URI(url);
-            String rawFragment = uri.getRawFragment();
-            return rawFragment != null && rawFragment.startsWith("hs-termux-open=");
+            uri = new URI(url);
         } catch (Exception exception) {
-            return false;
+            int fragmentStart = url.indexOf('#');
+            if (fragmentStart < 0) return null;
+            try {
+                uri = new URI(url.substring(0, fragmentStart));
+                rawFragment = url.substring(fragmentStart + 1);
+            } catch (Exception nestedException) {
+                return null;
+            }
         }
+        for (SettingsLinkLocation location : SETTINGS_LINK_LOCATIONS) {
+            if (!location.host.equalsIgnoreCase(uri.getHost()) || !location.path.equals(uri.getPath())) continue;
+            if (!location.fragmentRequired) return location;
+            String locationFragment = rawFragment == null ? uri.getRawFragment() : rawFragment;
+            if (locationFragment != null && locationFragment.startsWith("hs-termux-open=")) return location;
+        }
+        return null;
+    }
+
+    public static final class SettingsLinkLocation {
+        private final String host;
+        private final String path;
+        private final boolean fragmentRequired;
+
+        private SettingsLinkLocation(String host, String path, boolean fragmentRequired) {
+            this.host = host;
+            this.path = path;
+            this.fragmentRequired = fragmentRequired;
+        }
+
+        public String getHost() { return host; }
+        public String getPath() { return path; }
+        public boolean isFragmentRequired() { return fragmentRequired; }
     }
 
     private static String decode(String value) {
