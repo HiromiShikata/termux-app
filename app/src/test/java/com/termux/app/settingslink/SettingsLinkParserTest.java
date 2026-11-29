@@ -185,4 +185,36 @@ public class SettingsLinkParserTest {
             Assert.assertEquals(SettingsLinkParseKind.MALFORMED, SettingsLinkParser.parse(url).getKind());
         }
     }
+
+    @Test
+    public void uminoseisakuHostMatchIsCaseInsensitiveAndLookAlikesAreRejected() {
+        ParseCase[] cases = new ParseCase[] {
+            new ParseCase("https://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings",
+                SettingsLinkParseKind.VALID, SettingsLinkTarget.SETTINGS,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://UMINOSEISAKU.com/termux-app/open/#hs-termux-open=settings",
+                SettingsLinkParseKind.VALID, SettingsLinkTarget.SETTINGS,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://Uminoseisaku.Com/termux-app/open#hs-termux-open=settings",
+                SettingsLinkParseKind.VALID, SettingsLinkTarget.SETTINGS,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://Uminoseisaku.Com/termux-app/open/#hs-termux-open=settings",
+                SettingsLinkParseKind.VALID, SettingsLinkTarget.SETTINGS,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings",
+                SettingsLinkParseKind.NOT_SETTINGS_LINK, null,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings",
+                SettingsLinkParseKind.NOT_SETTINGS_LINK, null,
+                Collections.<String, String>emptyMap(), null),
+            new ParseCase("http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings",
+                SettingsLinkParseKind.NOT_SETTINGS_LINK, null,
+                Collections.<String, String>emptyMap(), null)
+        };
+        for (ParseCase testCase : cases) {
+            SettingsLinkParseResult result = SettingsLinkParser.parse(testCase.url);
+            Assert.assertEquals(testCase.kind, result.getKind());
+            Assert.assertEquals(testCase.target, result.getTarget());
+        }
+    }
 }

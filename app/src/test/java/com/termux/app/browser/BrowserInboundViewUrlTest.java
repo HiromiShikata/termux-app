@@ -114,4 +114,32 @@ public class BrowserInboundViewUrlTest {
         String url = "https://uminoseisaku.com/termux-app/open";
         Assert.assertEquals(url, BrowserInboundViewUrl.resolveInAppBrowserUrl(Intent.ACTION_VIEW, url));
     }
+
+    @Test
+    public void uminoseisakuHostMatchIsCaseInsensitiveAndLookAlikesAreRejected() {
+        SettingsLinkCase[] cases = new SettingsLinkCase[] {
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings",
+                "https://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://UMINOSEISAKU.com/termux-app/open/#hs-termux-open=settings",
+                "https://UMINOSEISAKU.com/termux-app/open/#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://Uminoseisaku.Com/termux-app/open#hs-termux-open=settings",
+                "https://Uminoseisaku.Com/termux-app/open#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://Uminoseisaku.Com/termux-app/open/#hs-termux-open=settings",
+                "https://Uminoseisaku.Com/termux-app/open/#hs-termux-open=settings"),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://uminoseisaku.com.evil.example/termux-app/open#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "https://uminoseisaku.com@evil.example/termux-app/open#hs-termux-open=settings", null),
+            new SettingsLinkCase(Intent.ACTION_VIEW,
+                "http://UMINOSEISAKU.com/termux-app/open#hs-termux-open=settings", null)
+        };
+        for (SettingsLinkCase testCase : cases) {
+            Assert.assertEquals(testCase.expectedUrl, BrowserInboundViewUrl.resolveInAppBrowserUrl(
+                testCase.action, testCase.dataString));
+        }
+    }
 }
