@@ -2,7 +2,7 @@ package com.termux.app.browser;
 
 public final class BrowserDocumentStartViewportRegistration {
     public interface Registrar {
-        void register(String combinedScript);
+        void register(String script);
     }
 
     public interface FailureReporter {
@@ -12,14 +12,12 @@ public final class BrowserDocumentStartViewportRegistration {
     private BrowserDocumentStartViewportRegistration() {
     }
 
-    public static String registeredScript(String viewportScript, boolean documentStartSupported,
+    public static String registeredScript(String script, boolean documentStartSupported,
             Registrar registrar, FailureReporter failureReporter) {
-        if (!documentStartSupported) return null;
-        String combinedScript = (viewportScript == null ? "" : viewportScript + "\n")
-            + BrowserSettingsLinkInterceptScript.source();
+        if (script == null || !documentStartSupported) return null;
         try {
-            registrar.register(combinedScript);
-            return viewportScript;
+            registrar.register(script);
+            return script;
         } catch (RuntimeException exception) {
             failureReporter.report(exception);
             return null;

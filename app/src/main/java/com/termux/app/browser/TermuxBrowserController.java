@@ -929,13 +929,17 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         BrowserWebViewAutofill.apply(webView, Build.VERSION.SDK_INT);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         BrowserMeetLowPowerVideoInjector.applyDocumentStart(webView, resolveMeetLowPowerVideoSettings());
-        String documentStartViewportScript = BrowserDocumentStartViewportRegistration.registeredScript(
-            BrowserViewportInjector.scriptFor(tab.getViewMode(), false),
-            BrowserViewportInjector.supportsDocumentStartInjection(),
-            combinedScript -> WebViewCompat.addDocumentStartJavaScript(
-                webView, combinedScript, BrowserViewportInjector.ALLOWED_ORIGIN_RULES),
-            exception -> Logger.logStackTraceWithMessage("TermuxBrowserController",
-                "Failed to add document-start browser settings link interception", exception));
+        String documentStartViewportScript = BrowserViewportInjector.applyDocumentStart(webView,
+            tab.getViewMode(), false);
+        if (BrowserViewportInjector.supportsDocumentStartInjection()) {
+            try {
+                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            } catch (RuntimeException exception) {
+                Logger.logStackTraceWithMessage("TermuxBrowserController",
+                    "Failed to add document-start browser settings link interception", exception);
+            }
+        }
         webView.setWebViewClient(new BrowserCoreWebViewClient(new BrowserCoreWebViewClient.Host() {
             @NonNull
             @Override
