@@ -78,7 +78,7 @@ jobs:
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened')
         with:
-          node-version: 24
+          node-version: 26.13.1
       - name: Select project board
         id: board
         run: |
@@ -354,7 +354,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         with:
-          node-version: 24
+          node-version: 26.13.1
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
