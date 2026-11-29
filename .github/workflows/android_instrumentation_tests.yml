@@ -61,6 +61,9 @@ concurrency:
   group: android-instrumentation-tests-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   select-tests:
     name: Select affected instrumentation tests
