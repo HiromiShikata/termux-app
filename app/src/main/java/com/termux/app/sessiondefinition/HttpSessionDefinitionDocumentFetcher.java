@@ -46,7 +46,7 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
     }
 
     static String redactAccessToken(String url) {
-        return url.replaceAll("([?&]k=)[^&]*", "$1<redacted>");
+        return SessionDefinitionUrlRedactor.redactAccessToken(url);
     }
 
     static String unsupportedProtocolMessage(String url) {

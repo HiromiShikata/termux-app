@@ -30,16 +30,12 @@ public final class BrowserViewportInjector {
             @NonNull WebView webView,
             @NonNull BrowserViewMode viewMode,
             boolean injectMobileViewport) {
-        if (!supportsDocumentStartInjection()) return null;
-        String script = scriptFor(viewMode, injectMobileViewport);
-        if (script == null) return null;
-        try {
-            WebViewCompat.addDocumentStartJavaScript(webView, script, ALLOWED_ORIGIN_RULES);
-            return script;
-        } catch (RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to add document-start viewport shim", e);
-            return null;
-        }
+        return BrowserDocumentStartViewportRegistration.registeredScript(
+            scriptFor(viewMode, injectMobileViewport),
+            supportsDocumentStartInjection(),
+            script -> WebViewCompat.addDocumentStartJavaScript(webView, script, ALLOWED_ORIGIN_RULES),
+            exception -> Logger.logStackTraceWithMessage(
+                LOG_TAG, "Failed to add document-start viewport shim", exception));
     }
 
     @Nullable

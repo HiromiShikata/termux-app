@@ -15,6 +15,10 @@ import com.termux.R;
 import com.termux.app.link.NativeAppLink;
 import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.interact.ShareUtils;
+import com.termux.app.settingslink.SettingsLinkEntryPoint;
+import com.termux.app.settingslink.SettingsLinkEntryDecision;
+import com.termux.app.settingslink.SettingsLinkEntryPolicy;
+import com.termux.app.settingslink.SettingsLinkRouter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,15 +38,23 @@ public final class BrowserLinkContextMenuController {
     private final WebView mWebView;
 
     private final Actions mActions;
+    private final SettingsLinkRouter mSettingsLinkRouter;
 
     private final BrowserWebViewCallbackGuard mCallbackGuard =
         new BrowserWebViewCallbackGuard("BrowserLinkContextMenuController");
 
     public BrowserLinkContextMenuController(@NonNull Context context, @NonNull WebView webView,
                                             @NonNull Actions actions) {
+        this(context, webView, actions, null);
+    }
+
+    public BrowserLinkContextMenuController(@NonNull Context context, @NonNull WebView webView,
+                                            @NonNull Actions actions,
+                                            @Nullable SettingsLinkRouter settingsLinkRouter) {
         this.mContext = context;
         this.mWebView = webView;
         this.mActions = actions;
+        this.mSettingsLinkRouter = settingsLinkRouter;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -121,8 +133,10 @@ public final class BrowserLinkContextMenuController {
                         nativeAppTarget.getAppDisplayName()))) {
                     openLinkInNativeApp(linkUrl, nativeAppTarget);
                 } else if (selected.equals(mContext.getString(R.string.action_browser_open_in_chrome))) {
+                    if (route(SettingsLinkEntryPoint.EXTERNAL_BROWSER, linkUrl)) return;
                     ShareUtils.openUrlInChrome(mContext, linkUrl);
                 } else {
+                    if (route(SettingsLinkEntryPoint.SESSION_CREATE, linkUrl)) return;
                     copyLinkUrl(linkUrl);
                     mActions.createSessionForLink(linkUrl);
                 }
@@ -131,19 +145,31 @@ public final class BrowserLinkContextMenuController {
 
     private void openLinkInNativeApp(@NonNull String linkUrl,
                                      @NonNull NativeAppLink.NativeAppTarget nativeAppTarget) {
+        if (route(SettingsLinkEntryPoint.NATIVE_APP, linkUrl)) return;
         if (!NativeAppLink.openInNativeApp(mContext, linkUrl, nativeAppTarget)) {
             mActions.openLinkInBrowser(linkUrl);
         }
     }
 
     private void copyLinkText(@NonNull String linkUrl, @Nullable String anchorText) {
+        if (route(SettingsLinkEntryPoint.CLIPBOARD, linkUrl)) return;
         ShareUtils.copyTextToClipboard(mContext,
             BrowserLinkLongPress.linkTextClipboardValue(linkUrl, anchorText),
             mContext.getString(R.string.msg_browser_link_text_copied));
     }
 
     private void copyLinkUrl(@NonNull String linkUrl) {
+        if (route(SettingsLinkEntryPoint.CLIPBOARD, linkUrl)) return;
         ShareUtils.copyTextToClipboard(mContext, linkUrl,
             mContext.getString(R.string.msg_browser_url_copied));
+    }
+
+    private boolean route(SettingsLinkEntryPoint point, String url) {
+        if (mSettingsLinkRouter == null) return false;
+        if (SettingsLinkEntryPolicy.decide(point, url) == SettingsLinkEntryDecision.ROUTE_INSTEAD) {
+            mSettingsLinkRouter.route(url);
+            return true;
+        }
+        return false;
     }
 }

@@ -13,6 +13,10 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.shared.interact.ShareUtils;
+import com.termux.app.settingslink.SettingsLinkEntryPoint;
+import com.termux.app.settingslink.SettingsLinkEntryDecision;
+import com.termux.app.settingslink.SettingsLinkEntryPolicy;
+import com.termux.app.settingslink.SettingsLinkRouter;
 
 public final class BrowserUrlActions {
 
@@ -34,10 +38,17 @@ public final class BrowserUrlActions {
     private final Context mContext;
 
     private final Host mHost;
+    private final SettingsLinkRouter mSettingsLinkRouter;
 
     public BrowserUrlActions(@NonNull Context context, @NonNull Host host) {
+        this(context, host, null);
+    }
+
+    public BrowserUrlActions(@NonNull Context context, @NonNull Host host,
+                             @Nullable SettingsLinkRouter settingsLinkRouter) {
         this.mContext = context;
         this.mHost = host;
+        this.mSettingsLinkRouter = settingsLinkRouter;
     }
 
     public void promptEditCurrentPageUrl() {
@@ -110,6 +121,11 @@ public final class BrowserUrlActions {
             mHost.showNoCurrentUrlMessage();
             return;
         }
+        if (mSettingsLinkRouter != null && SettingsLinkEntryPolicy.decide(
+            SettingsLinkEntryPoint.CLIPBOARD, url) == SettingsLinkEntryDecision.ROUTE_INSTEAD) {
+            mSettingsLinkRouter.route(url);
+            return;
+        }
         ShareUtils.copyTextToClipboard(mContext, url,
             mContext.getString(R.string.msg_browser_url_copied));
     }
@@ -118,6 +134,11 @@ public final class BrowserUrlActions {
         String url = BrowserEditedUrl.trimmedOrNull(editedUrl);
         if (url == null) {
             mHost.showNoCurrentUrlMessage();
+            return;
+        }
+        if (mSettingsLinkRouter != null && SettingsLinkEntryPolicy.decide(
+            SettingsLinkEntryPoint.EXTERNAL_BROWSER, url) == SettingsLinkEntryDecision.ROUTE_INSTEAD) {
+            mSettingsLinkRouter.route(url);
             return;
         }
         ShareUtils.openUrlInChrome(mContext, url);

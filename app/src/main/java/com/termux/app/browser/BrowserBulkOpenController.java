@@ -11,6 +11,10 @@ import androidx.annotation.NonNull;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.shared.logger.Logger;
+import com.termux.app.settingslink.SettingsLinkEntryPoint;
+import com.termux.app.settingslink.SettingsLinkEntryDecision;
+import com.termux.app.settingslink.SettingsLinkEntryPolicy;
+import com.termux.app.settingslink.SettingsLinkRouter;
 
 import org.json.JSONException;
 
@@ -22,9 +26,16 @@ public final class BrowserBulkOpenController {
     private static final String LOG_TAG = "BrowserBulkOpenController";
 
     private final TermuxActivity mActivity;
+    private final SettingsLinkRouter mSettingsLinkRouter;
 
     public BrowserBulkOpenController(@NonNull TermuxActivity activity) {
+        this(activity, null);
+    }
+
+    public BrowserBulkOpenController(@NonNull TermuxActivity activity,
+                                     @NonNull SettingsLinkRouter settingsLinkRouter) {
         this.mActivity = activity;
+        this.mSettingsLinkRouter = settingsLinkRouter;
     }
 
     public void openDisplayedTaskUrls(@NonNull WebView webView, int limit) {
@@ -48,7 +59,16 @@ public final class BrowserBulkOpenController {
             mActivity.showToast(mActivity.getString(R.string.msg_browser_no_task_urls_found), false);
             return;
         }
-        for (Intent viewIntent : buildViewIntents(urls)) {
+        List<String> routableUrls = new ArrayList<>();
+        for (String url : urls) {
+            if (mSettingsLinkRouter != null && SettingsLinkEntryPolicy.decide(
+                SettingsLinkEntryPoint.BULK_OPEN, url) == SettingsLinkEntryDecision.ROUTE_INSTEAD) {
+                mSettingsLinkRouter.route(url);
+            } else {
+                routableUrls.add(url);
+            }
+        }
+        for (Intent viewIntent : buildViewIntents(routableUrls)) {
             try {
                 mActivity.startActivity(viewIntent);
             } catch (ActivityNotFoundException e) {

@@ -7,12 +7,19 @@ import android.widget.EditText;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
+import com.termux.app.diagnostics.TermuxActivityHolder;
+import com.termux.app.sessiondefinition.SessionDefinitionSaveReloadAction;
+import com.termux.app.sessiondefinition.SessionDefinitionSaveReloadPlanner;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.theme.NightMode;
 
 public class SessionDefinitionConfigActivity extends AppCompatActivity {
+
+    public static final String EXTRA_SESSION_DEFINITION_URL =
+        "com.termux.app.activities.extra.SESSION_DEFINITION_URL";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +44,8 @@ public class SessionDefinitionConfigActivity extends AppCompatActivity {
             return;
         }
 
-        urlInput.setText(preferences.getSessionDefinitionUrl());
+        String initialUrl = getIntent().getStringExtra(EXTRA_SESSION_DEFINITION_URL);
+        urlInput.setText(initialUrl == null ? preferences.getSessionDefinitionUrl() : initialUrl);
         reloadIntervalInput.setText(String.valueOf(preferences.getSessionDefinitionReloadIntervalMinutes()));
         maxSessionsInput.setText(String.valueOf(preferences.getSessionDefinitionMaxSessions()));
         removeGithubSessionsNotInListCheckbox.setChecked(preferences.shouldRemoveGithubSessionsNotInList());
@@ -49,6 +57,12 @@ public class SessionDefinitionConfigActivity extends AppCompatActivity {
             preferences.setSessionDefinitionMaxSessions(
                 parseMaxSessions(maxSessionsInput.getText().toString()));
             preferences.setRemoveGithubSessionsNotInList(removeGithubSessionsNotInListCheckbox.isChecked());
+            TermuxActivity termuxActivity = TermuxActivityHolder.get();
+            SessionDefinitionSaveReloadAction action =
+                SessionDefinitionSaveReloadPlanner.onSaved(termuxActivity != null);
+            if (action == SessionDefinitionSaveReloadAction.RELOAD_NOW) {
+                termuxActivity.reloadSessionsAndRefreshAllState();
+            }
             finish();
         });
     }

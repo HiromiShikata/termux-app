@@ -46,12 +46,17 @@ import androidx.annotation.Nullable;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
+import com.termux.BuildConfig;
+import com.termux.app.activities.SessionDefinitionConfigActivity;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.apkupdate.ApkUpdateUiController;
 import com.termux.app.handedness.Handedness;
 import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.link.NativeAppLink;
@@ -67,6 +72,10 @@ import com.termux.shared.theme.ThemeUtils;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.shared.logger.Logger;
+import com.termux.app.settingslink.SettingsLinkRouter;
+import com.termux.app.settingslink.SettingsLinkEntryDecision;
+import com.termux.app.settingslink.SettingsLinkEntryPoint;
+import com.termux.app.settingslink.SettingsLinkEntryPolicy;
 
 import org.json.JSONException;
 
@@ -112,6 +121,8 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     private static final int HEADER_SECONDARY_TEXT_ALPHA = 0xB3;
 
     private final TermuxActivity mActivity;
+
+    private final SettingsLinkRouter mSettingsLinkRouter;
 
     private final BrowserTabManager mTabManager = new BrowserTabManager();
 
@@ -266,6 +277,9 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
     public TermuxBrowserController(@NonNull TermuxActivity activity) {
         this.mActivity = activity;
+        this.mSettingsLinkRouter = new SettingsLinkRouter(new BrowserSettingsLinkHost(mActivity,
+            () -> new ApkUpdateUiController(mActivity).checkAndPrompt(true),
+            text -> mActivity.showToast(text, false)), BuildConfig.VERSION_CODE);
         this.mMediaCapturePermissionController =
             new BrowserMediaCapturePermissionController(() -> mActivity);
         this.mTabHistoryDirtyDebouncer = new MainThreadDebouncer(mMainHandler, TAB_HISTORY_PERSIST_DEBOUNCE_MS);
@@ -321,7 +335,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             public void showBookmarksList() {
                 TermuxBrowserController.this.showBookmarksList();
             }
-        });
+        }, mSettingsLinkRouter);
         configureWebView();
         configureCookies();
         configureDrawerControls();
@@ -394,8 +408,17 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         if (mTabManager.hasTabs(sessionHandle)) return;
         BrowserPersistedSessionTabs persistedSessionTabs = mPersistedTabsBySessionName.get(sessionName);
         if (persistedSessionTabs == null) return;
-        mTabManager.restoreTabs(
-            sessionHandle, persistedSessionTabs.getTabs(), persistedSessionTabs.getActiveTabIndex());
+        List<BrowserPersistedTab> persistedTabs = new ArrayList<>();
+        int activeTabIndex = persistedSessionTabs.getActiveTabIndex();
+        for (int index = 0; index < persistedSessionTabs.getTabs().size(); index++) {
+            BrowserPersistedTab persistedTab = persistedSessionTabs.getTabs().get(index);
+            if (routeSettingsLinkInstead(SettingsLinkEntryPoint.RESTORE, persistedTab.getUrl())) {
+                if (index < activeTabIndex) activeTabIndex--;
+                continue;
+            }
+            persistedTabs.add(persistedTab);
+        }
+        mTabManager.restoreTabs(sessionHandle, persistedTabs, activeTabIndex);
     }
 
     private void preloadProjectOverviewTabForSession(@Nullable String sessionHandle, @Nullable String sessionName) {
@@ -544,6 +567,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             mActivity.showToast(mActivity.getString(R.string.msg_browser_no_current_url), false);
             return true;
         }
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.CLIPBOARD, currentUrl)) return true;
         ShareUtils.copyTextToClipboard(mActivity, currentUrl,
             mActivity.getString(R.string.msg_browser_url_copied));
         return true;
@@ -555,6 +579,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     private void createSessionForEditedUrl(@Nullable String editedUrl) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.SESSION_CREATE, editedUrl)) return;
         String sessionName = BrowserEditedUrl.sessionNameFor(editedUrl);
         if (sessionName == null) {
             mActivity.showToast(mActivity.getString(R.string.msg_browser_no_current_url), false);
@@ -675,9 +700,14 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     private void navigateCurrentTabToUrl(@Nullable String input) {
+        BrowserAddressBarTarget target = BrowserAddressBarTarget.resolve(input);
+        if (target.isSettingsLink()) {
+            mSettingsLinkRouter.route(target.getUrl());
+            return;
+        }
         BrowserTab activeTab = getActiveTab();
         if (activeTab == null) return;
-        String targetUrl = normalizeUrl(input);
+        String targetUrl = target.getUrl();
         activeTab.setUrl(targetUrl);
         renderFrame(activeTab);
         notifyTabsUpdated();
@@ -899,9 +929,17 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         BrowserWebViewAutofill.apply(webView, Build.VERSION.SDK_INT);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         BrowserMeetLowPowerVideoInjector.applyDocumentStart(webView, resolveMeetLowPowerVideoSettings());
-        String documentStartViewportScript =
-            BrowserViewportInjector.applyDocumentStart(webView, tab.getViewMode(), false);
-
+        String documentStartViewportScript = BrowserViewportInjector.applyDocumentStart(webView,
+            tab.getViewMode(), false);
+        if (BrowserViewportInjector.supportsDocumentStartInjection()) {
+            try {
+                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            } catch (RuntimeException exception) {
+                Logger.logStackTraceWithMessage("TermuxBrowserController",
+                    "Failed to add document-start browser settings link interception", exception);
+            }
+        }
         webView.setWebViewClient(new BrowserCoreWebViewClient(new BrowserCoreWebViewClient.Host() {
             @NonNull
             @Override
@@ -988,12 +1026,19 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
             @Override
             public void openInExternalBrowser(@NonNull String url) {
+                if (routeSettingsLinkInstead(SettingsLinkEntryPoint.EXTERNAL_BROWSER, url)) return;
                 ShareUtils.openUrlInChrome(mActivity, url);
             }
 
             @Override
             public boolean openInMatchingNativeApp(@NonNull String url) {
+                if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NATIVE_APP, url)) return true;
                 return TermuxBrowserController.this.openInMatchingNativeApp(url);
+            }
+
+            @Override
+            public SettingsLinkRouter getSettingsLinkRouter() {
+                return mSettingsLinkRouter;
             }
         }));
 
@@ -1082,9 +1127,10 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
             @Override
             public void createSessionForLink(@NonNull String linkUrl) {
+                if (routeSettingsLinkInstead(SettingsLinkEntryPoint.SESSION_CREATE, linkUrl)) return;
                 mActivity.getTermuxTerminalSessionClient().addNewSessionForBrowserUrl(linkUrl);
             }
-        }).attach();
+        }, mSettingsLinkRouter).attach();
 
         mScrollTracker.attach(webView);
         webView.addJavascriptInterface(
@@ -1137,6 +1183,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     private boolean openNewWindowUrlInNewTab(@NonNull WebView requestingWebView, @NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.WINDOW_OPEN, url)) return true;
         if (openInMatchingNativeApp(url)) return true;
         if (openUrlInNewTab(url)) return true;
         requestingWebView.loadUrl(normalizeUrl(url));
@@ -1551,11 +1598,12 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             mActivity.showToast(mActivity.getString(R.string.msg_browser_no_current_url), false);
             return;
         }
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.EXTERNAL_BROWSER, currentUrl)) return;
         ShareUtils.openUrlInChrome(mActivity, currentUrl);
     }
 
     private void configureProjectOverviewActions() {
-        mBulkOpenController = new BrowserBulkOpenController(mActivity);
+        mBulkOpenController = new BrowserBulkOpenController(mActivity, mSettingsLinkRouter);
         mActivity.findViewById(R.id.browser_open_all_tasks_button)
             .setOnClickListener(v -> openDisplayedTaskUrls(0));
         mActivity.findViewById(R.id.browser_open_first_ten_tasks_button)
@@ -1939,6 +1987,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     public void reopenLastClosedTab() {
         BrowserClosedTab closedTab = mRecentlyClosedTabs.pop();
         if (closedTab == null) return;
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.TAB_URL, closedTab.getUrl())) return;
         BrowserTab tab = mTabManager.insertTab(
             closedTab.getSessionHandle(), normalizeUrl(closedTab.getUrl()), closedTab.getListIndex());
         tab.setTitle(closedTab.getTitle());
@@ -1954,6 +2003,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public boolean openUrlInNewTab(@NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return true;
         String sessionHandle = resolveSessionHandleForNewTab();
         if (sessionHandle == null) return false;
         BrowserTab tab = mTabManager.addTab(sessionHandle, normalizeUrl(url));
@@ -1962,6 +2012,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public boolean openUrlInNewBackgroundTab(@NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return true;
         String sessionHandle = resolveSessionHandleForNewTab();
         if (sessionHandle == null) return false;
         BrowserTab tab = mTabManager.addBackgroundTab(sessionHandle, normalizeUrl(url));
@@ -1972,6 +2023,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public void openUrlInNewTab(@NonNull String url, @NonNull BrowserViewMode viewMode) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return;
         String sessionHandle = resolveSessionHandleForNewTab();
         if (sessionHandle == null) return;
         BrowserTab tab = mTabManager.addTab(sessionHandle, normalizeUrl(url));
@@ -1990,6 +2042,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public void openUrlInTabForSession(@NonNull String sessionHandle, @NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.TAB_URL, url)) return;
         restorePersistedTabsForSession(sessionHandle, resolveSessionName(sessionHandle));
         BrowserTab tab = mTabManager.addTab(sessionHandle, normalizeUrl(url));
         if (sessionHandle.equals(mCurrentSessionHandle)) {
@@ -2001,6 +2054,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public void attachBackgroundTab(@NonNull String sessionHandle, @NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.TAB_URL, url)) return;
         restorePersistedTabsForSession(sessionHandle, resolveSessionName(sessionHandle));
         mTabManager.attachOrActivateTab(sessionHandle, normalizeUrl(url));
         mSessionVisibilityState.setBrowserVisible(sessionHandle, resolveSessionName(sessionHandle), true);
@@ -2087,13 +2141,28 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
     private void openTypedUrlInNewTab(@NonNull String typedText) {
         if (mCurrentSessionHandle == null) return;
-        String url = normalizeUrl(typedText);
+        String url = BrowserAddressBarTarget.resolve(typedText).getUrl();
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return;
         BrowserTab tab = mTabManager.addTab(mCurrentSessionHandle, url);
         openTab(tab);
     }
 
     private static String normalizeUrl(@Nullable String input) {
         return BrowserUrlInput.normalize(input);
+    }
+
+    private boolean routeSettingsLinkInstead(SettingsLinkEntryPoint point, String url) {
+        SettingsLinkEntryDecision decision = SettingsLinkEntryPolicy.decide(point, url);
+        if (decision == SettingsLinkEntryDecision.ROUTE_INSTEAD) {
+            mSettingsLinkRouter.route(url);
+            return true;
+        }
+        return decision == SettingsLinkEntryDecision.DROP_ON_RESTORE;
+    }
+
+    public void openInboundBrowserUrl(@NonNull String url) {
+        if (routeSettingsLinkInstead(SettingsLinkEntryPoint.INBOUND_INTENT, url)) return;
+        openUrlInNewTab(url);
     }
 
     private void loadActiveTab() {

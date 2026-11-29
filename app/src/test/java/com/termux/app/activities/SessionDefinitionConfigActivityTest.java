@@ -13,6 +13,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 
+import java.util.Arrays;
+import java.util.List;
+
 @RunWith(RobolectricTestRunner.class)
 public class SessionDefinitionConfigActivityTest {
 
@@ -153,6 +156,23 @@ public class SessionDefinitionConfigActivityTest {
     }
 
     @Test
+    public void parseReloadIntervalMinutesPreservesCurrentOutputs() {
+        List<String[]> cases = Arrays.asList(
+            new String[] {"12", "12"},
+            new String[] {"  3  ", "3"},
+            new String[] {"-3", "0"},
+            new String[] {"abc", "0"},
+            new String[] {"", "0"},
+            new String[] {"   ", "0"},
+            new String[] {null, "0"}
+        );
+        for (String[] testCase : cases) {
+            Assert.assertEquals(Integer.parseInt(testCase[1]),
+                SessionDefinitionConfigActivity.parseReloadIntervalMinutes(testCase[0]));
+        }
+    }
+
+    @Test
     public void maxSessionsKeyIsStable() {
         Assert.assertEquals("session_definition_max_sessions",
             TermuxPreferenceConstants.TERMUX_APP.KEY_SESSION_DEFINITION_MAX_SESSIONS);
@@ -243,6 +263,26 @@ public class SessionDefinitionConfigActivityTest {
     public void parseMaxSessionsParsesValidNumber() {
         Assert.assertEquals(50, SessionDefinitionConfigActivity.parseMaxSessions("50"));
         Assert.assertEquals(8, SessionDefinitionConfigActivity.parseMaxSessions("  8  "));
+    }
+
+    @Test
+    public void parseMaxSessionsPreservesCurrentOutputs() {
+        int defaultMaxSessions =
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_KEY_SESSION_DEFINITION_MAX_SESSIONS;
+        List<String[]> cases = Arrays.asList(
+            new String[] {"50", "50"},
+            new String[] {"  8  ", "8"},
+            new String[] {"0", "1"},
+            new String[] {"-7", "1"},
+            new String[] {"abc", String.valueOf(defaultMaxSessions)},
+            new String[] {"", String.valueOf(defaultMaxSessions)},
+            new String[] {"   ", String.valueOf(defaultMaxSessions)},
+            new String[] {null, String.valueOf(defaultMaxSessions)}
+        );
+        for (String[] testCase : cases) {
+            Assert.assertEquals(Integer.parseInt(testCase[1]),
+                SessionDefinitionConfigActivity.parseMaxSessions(testCase[0]));
+        }
     }
 
     @Test
