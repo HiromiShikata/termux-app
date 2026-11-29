@@ -84,6 +84,7 @@ import com.termux.app.voiceconsole.VoiceConsoleToolbarLabel;
 import com.termux.app.voiceconsole.WebRtcLiveVoiceConnectionFactory;
 import com.termux.app.ownercall.OwnerCallUnansweredSelection;
 import com.termux.app.sessiondefinition.SessionDefinitionAutoReloadScheduler;
+import com.termux.app.sessiondefinition.PendingSessionDefinitionReload;
 import com.termux.app.sessiondefinition.SessionReconnectScheduler;
 import com.termux.app.sessiondefinition.SessionDefinitionController;
 import com.termux.app.sessiondefinition.SessionDefinitionEntry;
@@ -701,6 +702,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onResume() {
         super.onResume();
+        if (PendingSessionDefinitionReload.consume()) loadSessionsFromDefinition();
         updateVoiceConsoleButtonLabel();
 
         applyLeftHandedModeFromPreferences();

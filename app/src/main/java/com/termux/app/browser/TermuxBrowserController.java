@@ -56,8 +56,6 @@ import com.termux.BuildConfig;
 import com.termux.app.activities.SessionDefinitionConfigActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.apkupdate.ApkUpdateUiController;
-import com.termux.app.diagnostics.DiagnosticEventLogHolder;
-import com.termux.app.diagnostics.DiagnosticEventType;
 import com.termux.app.handedness.Handedness;
 import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.link.NativeAppLink;
@@ -74,7 +72,6 @@ import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.shared.logger.Logger;
 import com.termux.app.settingslink.SettingsLinkRouter;
-import com.termux.app.settingslink.SettingsLinkTarget;
 
 import org.json.JSONException;
 
@@ -276,30 +273,9 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
     public TermuxBrowserController(@NonNull TermuxActivity activity) {
         this.mActivity = activity;
-        this.mSettingsLinkRouter = new SettingsLinkRouter(new SettingsLinkRouter.Host() {
-            @Override
-            public void openTarget(SettingsLinkTarget target, Map<String, String> parameters) {
-                if (target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG) {
-                    Intent intent = new Intent(mActivity, SessionDefinitionConfigActivity.class);
-                    intent.putExtra(SessionDefinitionConfigActivity.EXTRA_SESSION_DEFINITION_URL, parameters.get("url"));
-                    mActivity.startActivity(intent);
-                } else if (target == SettingsLinkTarget.SETTINGS) {
-                    mActivity.startActivity(new Intent(mActivity, SettingsActivity.class));
-                }
-            }
-
-            @Override
-            public void startAppUpdate() {
-                new ApkUpdateUiController(mActivity).checkAndPrompt(true);
-            }
-
-            @Override
-            public void reportMalformedLink(String url, String reason) {
-                DiagnosticEventLogHolder.record(DiagnosticEventType.MALFORMED_SETTINGS_LINK, reason);
-                Logger.logWarn(LOG_TAG, "Malformed settings link: " + reason);
-                mActivity.showToast(reason, true);
-            }
-        }, BuildConfig.VERSION_CODE);
+        this.mSettingsLinkRouter = new SettingsLinkRouter(new BrowserSettingsLinkHost(mActivity,
+            () -> new ApkUpdateUiController(mActivity).checkAndPrompt(true),
+            text -> mActivity.showToast(text, true)), BuildConfig.VERSION_CODE);
         this.mMediaCapturePermissionController =
             new BrowserMediaCapturePermissionController(() -> mActivity);
         this.mTabHistoryDirtyDebouncer = new MainThreadDebouncer(mMainHandler, TAB_HISTORY_PERSIST_DEBOUNCE_MS);

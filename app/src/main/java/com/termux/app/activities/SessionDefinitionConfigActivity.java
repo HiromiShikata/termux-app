@@ -9,6 +9,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.diagnostics.TermuxActivityHolder;
+import com.termux.app.sessiondefinition.SessionDefinitionSaveReloadAction;
+import com.termux.app.sessiondefinition.SessionDefinitionSaveReloadPlanner;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -56,7 +58,11 @@ public class SessionDefinitionConfigActivity extends AppCompatActivity {
                 parseMaxSessions(maxSessionsInput.getText().toString()));
             preferences.setRemoveGithubSessionsNotInList(removeGithubSessionsNotInListCheckbox.isChecked());
             TermuxActivity termuxActivity = TermuxActivityHolder.get();
-            if (termuxActivity != null) termuxActivity.reloadSessionsAndRefreshAllState();
+            SessionDefinitionSaveReloadAction action =
+                SessionDefinitionSaveReloadPlanner.onSaved(termuxActivity != null);
+            if (action == SessionDefinitionSaveReloadAction.RELOAD_NOW) {
+                termuxActivity.reloadSessionsAndRefreshAllState();
+            }
             finish();
         });
     }
