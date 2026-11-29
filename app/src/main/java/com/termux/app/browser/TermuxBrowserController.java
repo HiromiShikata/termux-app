@@ -2141,7 +2141,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
 
     private void openTypedUrlInNewTab(@NonNull String typedText) {
         if (mCurrentSessionHandle == null) return;
-        String url = normalizeUrl(typedText);
+        String url = BrowserAddressBarTarget.resolve(typedText).getUrl();
         if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return;
         BrowserTab tab = mTabManager.addTab(mCurrentSessionHandle, url);
         openTab(tab);
