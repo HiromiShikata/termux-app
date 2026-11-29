@@ -19,8 +19,8 @@ public class BrowserDocumentStartViewportRegistrationTest {
                 null, 0, 0),
             new RegistrationCase(false, true, BrowserDesktopViewport.INJECTION_SCRIPT,
                 null, 0, 0),
-            new RegistrationCase(true, false, null, null, 1, 0),
-            new RegistrationCase(true, true, null, null, 1, 1),
+            new RegistrationCase(true, false, null, null, 0, 0),
+            new RegistrationCase(true, true, null, null, 0, 0),
             new RegistrationCase(false, false, null, null, 0, 0),
             new RegistrationCase(false, true, null, null, 0, 0)
         };
@@ -39,16 +39,11 @@ public class BrowserDocumentStartViewportRegistrationTest {
             Assert.assertEquals(caseName, testCase.expectedResult, result);
             Assert.assertEquals(caseName, testCase.expectedRegistrarCalls, registrar.scripts.size());
             if (testCase.expectedRegistrarCalls == 1) {
-                Assert.assertTrue(caseName,
-                    registrar.scripts.get(0).contains(BrowserSettingsLinkInterceptScript.source()));
-                if (testCase.viewportScript != null) {
-                    Assert.assertTrue(caseName,
-                        registrar.scripts.get(0).startsWith(testCase.viewportScript + "\n"));
-                }
+                Assert.assertEquals(caseName, testCase.viewportScript, registrar.scripts.get(0));
             }
             Assert.assertEquals(caseName, testCase.expectedFailureReports,
                 failureReporter.exceptions.size());
-            if (testCase.throwsOnRegister) {
+            if (testCase.expectedFailureReports == 1) {
                 Assert.assertSame(caseName, registrar.exception, failureReporter.exceptions.get(0));
             }
         }
