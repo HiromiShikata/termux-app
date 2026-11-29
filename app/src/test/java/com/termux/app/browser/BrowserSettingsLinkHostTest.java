@@ -32,7 +32,7 @@ public class BrowserSettingsLinkHostTest {
             }
         }, new BrowserSettingsLinkHost.Toaster() {
             @Override
-            public void showLongToast(String text) {
+            public void showShortToast(String text) {
             }
         });
         String url = "https://example.test/session.json";
@@ -56,7 +56,7 @@ public class BrowserSettingsLinkHostTest {
             }
         }, new BrowserSettingsLinkHost.Toaster() {
             @Override
-            public void showLongToast(String text) {
+            public void showShortToast(String text) {
             }
         });
 
@@ -78,7 +78,7 @@ public class BrowserSettingsLinkHostTest {
             }
         }, new BrowserSettingsLinkHost.Toaster() {
             @Override
-            public void showLongToast(String text) {
+            public void showShortToast(String text) {
             }
         });
 
@@ -102,7 +102,7 @@ public class BrowserSettingsLinkHostTest {
             }
         }, new BrowserSettingsLinkHost.Toaster() {
             @Override
-            public void showLongToast(String text) {
+            public void showShortToast(String text) {
                 toastCalls.incrementAndGet();
                 toastText[0] = text;
             }

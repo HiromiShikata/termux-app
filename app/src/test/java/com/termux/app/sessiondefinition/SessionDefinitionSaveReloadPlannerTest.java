@@ -8,6 +8,8 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class SessionDefinitionSaveReloadPlannerTest {
 
     @Before
@@ -55,5 +57,24 @@ public class SessionDefinitionSaveReloadPlannerTest {
             Assert.assertEquals(testCase[1], PendingSessionDefinitionReload.consume());
             Assert.assertEquals(testCase[2], PendingSessionDefinitionReload.consume());
         }
+    }
+
+    @Test
+    public void deferredReloadRunsExactlyOnceWhenPending() {
+        SessionDefinitionSaveReloadPlanner.onSaved(false);
+        final AtomicInteger loadCalls = new AtomicInteger();
+        Runnable load = new Runnable() {
+            @Override
+            public void run() {
+                loadCalls.incrementAndGet();
+            }
+        };
+
+        PendingSessionDefinitionReload.runIfPending(load);
+        PendingSessionDefinitionReload.runIfPending(load);
+        Assert.assertEquals(1, loadCalls.get());
+
+        PendingSessionDefinitionReload.runIfPending(load);
+        Assert.assertEquals(1, loadCalls.get());
     }
 }

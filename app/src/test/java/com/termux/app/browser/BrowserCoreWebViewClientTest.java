@@ -33,6 +33,8 @@ public class BrowserCoreWebViewClientTest {
 
         final List<String> injectedScripts = new ArrayList<>();
         int goBackCalls;
+        final List<String> loadedUrls = new ArrayList<>();
+        boolean canGoBackValue;
 
         RecordingWebView(Context context) {
             super(context);
@@ -46,6 +48,16 @@ public class BrowserCoreWebViewClientTest {
         @Override
         public void goBack() {
             goBackCalls++;
+        }
+
+        @Override
+        public boolean canGoBack() {
+            return canGoBackValue;
+        }
+
+        @Override
+        public void loadUrl(String url) {
+            loadedUrls.add(url);
         }
 
         boolean injectedMobileViewport() {
@@ -634,5 +646,82 @@ public class BrowserCoreWebViewClientTest {
             "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
         Assert.assertFalse(client.shouldOverrideUrlLoading(newWebView(), settingsUrl));
         Assert.assertTrue(host.externalBrowserUrls.isEmpty());
+    }
+
+    @Test
+    public void settingsLinkPageCallbacksDoNotReachHost() {
+        String settingsUrl =
+            "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open="
+                + "session-definition-config&url=https%3A%2F%2Fexample.com%2Fx";
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+
+        client.onPageStarted(webView, settingsUrl, null);
+        client.onPageCommitVisible(webView, settingsUrl);
+        client.onPageFinished(webView, settingsUrl);
+
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+    }
+
+    @Test
+    public void handledSettingsLinkHistoryGoesBackWhenWebViewCanGoBack() {
+        String settingsUrl =
+            "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open="
+                + "session-definition-config&url=https%3A%2F%2Fexample.com%2Fx";
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        webView.canGoBackValue = true;
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+
+        Assert.assertEquals(1, webView.goBackCalls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+    }
+
+    @Test
+    public void handledSettingsLinkHistoryLoadsReleasePageWhenWebViewCannotGoBack() {
+        String settingsUrl =
+            "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open="
+                + "session-definition-config&url=https%3A%2F%2Fexample.com%2Fx";
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+
+        client.doUpdateVisitedHistory(webView, settingsUrl, false);
+
+        Assert.assertEquals(0, webView.goBackCalls);
+        Assert.assertEquals(Collections.singletonList(
+            "https://github.com/HiromiShikata/termux-app/releases/latest"), webView.loadedUrls);
+        Assert.assertTrue(host.browserHost.events.isEmpty());
+    }
+
+    @Test
+    public void ordinaryGithubHistoryUpdateReachesHostWithoutNavigationChange() {
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+        RecordingWebView webView = newRecordingWebView();
+        String ordinaryUrl = "https://github.com/HiromiShikata/termux-app/releases";
+
+        client.doUpdateVisitedHistory(webView, ordinaryUrl, true);
+
+        Assert.assertEquals(Collections.singletonList("history:" + ordinaryUrl + ":true"),
+            host.browserHost.events);
+        Assert.assertEquals(0, webView.goBackCalls);
+        Assert.assertTrue(webView.loadedUrls.isEmpty());
+    }
+
+    @Test
+    public void malformedSettingsLinkIsConsumedWithoutHostPageCallbacks() {
+        String malformedUrl =
+            "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open="
+                + "session-definition-config&url=https%3A%2F%2Fexample.com%2Fa b";
+        SettingsLinkRecordingHost host = new SettingsLinkRecordingHost();
+        BrowserCoreWebViewClient client = new BrowserCoreWebViewClient(host);
+
+        Assert.assertTrue(client.shouldOverrideUrlLoading(newWebView(), malformedUrl));
+        Assert.assertTrue(host.browserHost.events.isEmpty());
     }
 }

@@ -73,6 +73,12 @@ public class SettingsLinkParserTest {
                 SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
             new ParseCase(BASE_URL + "hs-termux-open=session-definition-config&url=example.com%2Fpath",
                 SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase(BASE_URL + "hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2Fa%zz",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase(BASE_URL + "hs-termux-open=settings literal space",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
+            new ParseCase(BASE_URL + "hs-termux-open=settings|literal-pipe",
+                SettingsLinkParseKind.MALFORMED, null, Collections.<String, String>emptyMap(), null),
             new ParseCase("http://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
                 SettingsLinkParseKind.NOT_SETTINGS_LINK, null, Collections.<String, String>emptyMap(), null),
             new ParseCase("https://example.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings",
@@ -95,6 +101,29 @@ public class SettingsLinkParserTest {
             } else {
                 Assert.assertNull(result.getMalformedReason());
             }
+        }
+
+        String invalidEscapeUrl = BASE_URL
+            + "hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2Fa%zz";
+        String malformedReason = SettingsLinkParser.parse(invalidEscapeUrl).getMalformedReason();
+        Assert.assertFalse(malformedReason.contains(invalidEscapeUrl));
+        Assert.assertFalse(malformedReason.contains("https%3A%2F%2Fexample.com%2Fa%zz"));
+    }
+
+    @Test
+    public void isSettingsLinkUrlRecognizesPrefixedSettingsLinksOnly() {
+        String[] cases = new String[] {
+            BASE_URL + "hs-termux-open=settings",
+            BASE_URL + "hs-termux-open=session-definition-config&url=https%3A%2F%2Fexample.com%2Fa%zz",
+            BASE_URL + "hs-termux-open=settings literal space",
+            BASE_URL + "hs-termux-open=settings|literal-pipe",
+            null,
+            "https://github.com/example/project",
+            "https://example.com/x#hs-termux-open=settings"
+        };
+        boolean[] expected = new boolean[] {true, true, true, true, false, false, false};
+        for (int index = 0; index < cases.length; index++) {
+            Assert.assertEquals(expected[index], SettingsLinkParser.isSettingsLinkUrl(cases[index]));
         }
     }
 }
