@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
@@ -32,6 +33,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
     private static final long CALLBACK_TIMEOUT_SECONDS = 15L;
+
+    private static final long TEARDOWN_SETTLE_MILLIS = 2000L;
 
     private static final int WEB_VIEW_PHYSICAL_WIDTH_PX = 1080;
 
@@ -102,7 +105,6 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         runOnMainSync(() -> webViewRef.get().destroy());
     }
 
-    @org.junit.Ignore("diagnostic bisect: drawer edge test interaction")
     @Test
     public void schemeIndependentSettingsAnchorsAreInterceptedAndLookAlikeIsNot() throws InterruptedException {
         CountDownLatch pageLatch = new CountDownLatch(1);
@@ -151,6 +153,9 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
                     webViewRef.get().destroy();
                 }
             });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            SystemClock.sleep(TEARDOWN_SETTLE_MILLIS);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         }
     }
 
@@ -189,6 +194,9 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
                     webViewRef.get().destroy();
                 }
             });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            SystemClock.sleep(TEARDOWN_SETTLE_MILLIS);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         }
     }
 
