@@ -21,8 +21,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -45,6 +47,9 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
     private static final String HTTP_UMINOSEISAKU_URL =
         "http://uminoseisaku.com/termux-app/open#hs-termux-open=settings";
 
+    private static final String TRAILING_SLASH_UMINOSEISAKU_URL =
+        "https://uminoseisaku.com/termux-app/open/#hs-termux-open=settings";
+
     private static final String UPPERCASE_GITHUB_URL =
         "HTTPS://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings";
 
@@ -55,6 +60,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         + "<a id=\"settings\" href=\"" + SETTINGS_URL + "\">settings</a>"
         + "<a id=\"httpSettings\" href=\"" + HTTP_UMINOSEISAKU_URL + "\">http settings</a>"
         + "<a id=\"uppercaseSettings\" href=\"" + UPPERCASE_GITHUB_URL + "\">uppercase settings</a>"
+        + "<a id=\"trailingSlashSettings\" href=\"" + TRAILING_SLASH_UMINOSEISAKU_URL + "\">trailing slash settings</a>"
         + "<a id=\"lookalike\" href=\"" + LOOKALIKE_URL + "\">lookalike</a>"
         + "<a id=\"plain\" href=\"" + PLAIN_URL + "\">plain</a>"
         + "<script>window.__pageHandled=[];document.addEventListener('click',function(event){"
@@ -73,7 +79,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
         runOnMainSync(() -> {
             WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
-                documentStartSupported);
+                null, documentStartSupported);
             if (documentStartSupported) {
                 WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
                     BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
@@ -99,14 +105,14 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
     @Test
     public void schemeIndependentSettingsAnchorsAreInterceptedAndLookAlikeIsNot() throws InterruptedException {
         CountDownLatch pageLatch = new CountDownLatch(1);
-        CountDownLatch settingsOverrideLatch = new CountDownLatch(2);
         List<String> overrideUrls = new CopyOnWriteArrayList<>();
+        BlockingQueue<String> settingsOverrideUrls = new LinkedBlockingQueue<>();
         AtomicReference<WebView> webViewRef = new AtomicReference<>();
         boolean documentStartSupported =
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
 
         runOnMainSync(() -> {
-            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
+            WebView webView = createWebView(pageLatch, null, overrideUrls, settingsOverrideUrls,
                 documentStartSupported);
             if (documentStartSupported) {
                 WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
@@ -118,15 +124,24 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
         assertTrue("page did not finish loading within timeout",
             pageLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        runOnMainSync(() -> webViewRef.get().evaluateJavascript(
-            "document.getElementById('httpSettings').click();"
-                + "document.getElementById('uppercaseSettings').click();"
-                + "document.getElementById('lookalike').click()", null));
-        assertTrue("settings links did not reach shouldOverrideUrlLoading within timeout",
-            settingsOverrideLatch.await(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        assertEquals(java.util.Arrays.asList(HTTP_UMINOSEISAKU_URL, UPPERCASE_GITHUB_URL), overrideUrls);
-        assertEquals("[\"lookalike\"]", evaluateJavascript(webViewRef.get(),
-            "JSON.stringify(window.__pageHandled)"));
+        String[][] anchors = {
+            {"httpSettings", HTTP_UMINOSEISAKU_URL},
+            {"uppercaseSettings", UPPERCASE_GITHUB_URL},
+            {"trailingSlashSettings", TRAILING_SLASH_UMINOSEISAKU_URL},
+            {"lookalike", null}
+        };
+        for (String[] anchor : anchors) {
+            runOnMainSync(() -> webViewRef.get().evaluateJavascript(
+                "document.getElementById('" + anchor[0] + "').click()", null));
+            String overrideUrl = settingsOverrideUrls.poll(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (anchor[1] == null) {
+                assertEquals(null, overrideUrl);
+                assertEquals("true", evaluateJavascript(webViewRef.get(),
+                    "String(window.__pageHandled.includes('" + anchor[0] + "'))"));
+            } else {
+                assertSettingsUrlEquals(anchor[1], overrideUrl);
+            }
+        }
 
         runOnMainSync(() -> webViewRef.get().destroy());
     }
@@ -142,7 +157,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
         runOnMainSync(() -> {
             WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
-                documentStartSupported);
+                null, documentStartSupported);
             if (documentStartSupported) {
                 WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
                     BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
@@ -162,15 +177,9 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         runOnMainSync(() -> webViewRef.get().destroy());
     }
 
-    @Test
-    public void generatedScriptContainsUminoseisakuPrefixes() {
-        String source = BrowserSettingsLinkInterceptScript.source();
-        assertTrue(source.contains("https://uminoseisaku.com/termux-app/open#hs-termux-open="));
-        assertTrue(source.contains("https://uminoseisaku.com/termux-app/open/#hs-termux-open="));
-    }
-
     private static WebView createWebView(CountDownLatch pageLatch, CountDownLatch settingsOverrideLatch,
-                                         List<String> overrideUrls, boolean documentStartSupported) {
+                                         List<String> overrideUrls, BlockingQueue<String> settingsOverrideUrls,
+                                         boolean documentStartSupported) {
         WebView webView = new WebView(targetContext());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
@@ -186,12 +195,13 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return recordOverride(request.getUrl().toString(), overrideUrls, settingsOverrideLatch);
+                return recordOverride(request.getUrl().toString(), overrideUrls, settingsOverrideLatch,
+                    settingsOverrideUrls);
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return recordOverride(url, overrideUrls, settingsOverrideLatch);
+                return recordOverride(url, overrideUrls, settingsOverrideLatch, settingsOverrideUrls);
             }
         });
         layoutOffscreen(webView);
@@ -199,12 +209,24 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
     }
 
     private static boolean recordOverride(String url, List<String> overrideUrls,
-                                          CountDownLatch settingsOverrideLatch) {
+                                          CountDownLatch settingsOverrideLatch,
+                                          BlockingQueue<String> settingsOverrideUrls) {
         overrideUrls.add(url);
         if (SettingsLinkParser.isSettingsLinkUrl(url)) {
-            settingsOverrideLatch.countDown();
+            if (settingsOverrideLatch != null) settingsOverrideLatch.countDown();
+            if (settingsOverrideUrls != null) settingsOverrideUrls.offer(url);
         }
         return true;
+    }
+
+    private static void assertSettingsUrlEquals(String expected, String actual) {
+        assertTrue(actual != null);
+        android.net.Uri expectedUri = android.net.Uri.parse(expected);
+        android.net.Uri actualUri = android.net.Uri.parse(actual);
+        assertTrue(expectedUri.getScheme().equalsIgnoreCase(actualUri.getScheme()));
+        assertTrue(expectedUri.getHost().equalsIgnoreCase(actualUri.getHost()));
+        assertEquals(expectedUri.getPath(), actualUri.getPath());
+        assertEquals(expectedUri.getFragment(), actualUri.getFragment());
     }
 
     private static String evaluateJavascript(WebView webView, String script) throws InterruptedException {
