@@ -136,7 +136,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
             String overrideUrl = settingsOverrideUrls.poll(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (anchor[1] == null) {
                 assertEquals(null, overrideUrl);
-                assertEquals("true", evaluateJavascript(webViewRef.get(),
+                assertEquals("\"true\"", evaluateJavascript(webViewRef.get(),
                     "String(window.__pageHandled.includes('" + anchor[0] + "'))"));
             } else {
                 assertSettingsUrlEquals(anchor[1], overrideUrl);
