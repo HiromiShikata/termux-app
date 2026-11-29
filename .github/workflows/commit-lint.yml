@@ -43,6 +43,8 @@ jobs:
           result=$(find . \
             -type f \
             ! -path './.github/workflows/commit-lint.yml' \
+            ! -path './.github/workflows/umino-project.yml' \
+            ! -path './scripts/check-dont-merge-marker.sh' \
             ! -name '*.snap' \
             -exec grep -Hn 'DONTMERGE' {} \;)
           if [[ ! -z "$result" ]]; then

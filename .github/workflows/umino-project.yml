@@ -208,6 +208,11 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Check for DONTMERGE
+        id: dont-merge
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        continue-on-error: true
+        run: bash scripts/check-dont-merge-marker.sh .
       - uses: nearform-actions/github-action-check-linked-issues@da25b46705a9da660023ab77cb0e5672a65e2910 # v1.9.0
         id: nearform-linked-issues
         if: false
@@ -370,6 +375,7 @@ jobs:
           GITLEAKS_RUN_OUTCOME: ${{ steps.gitleaks-run.outcome }}
           LINKED_ISSUES_CHECKOUT_OUTCOME: ${{ steps.linked-issues-checkout.outcome }}
           LINKED_ISSUES_OUTCOME: ${{ steps.linked-issues.outcome }}
+          DONT_MERGE_OUTCOME: ${{ steps.dont-merge.outcome }}
         run: bash scripts/pull-request-check-gate.sh
 
   check_pull_requests_to_link_issues:
