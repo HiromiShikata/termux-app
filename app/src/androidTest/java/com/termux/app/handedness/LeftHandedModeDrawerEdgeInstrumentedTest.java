@@ -141,8 +141,21 @@ public class LeftHandedModeDrawerEdgeInstrumentedTest {
 
     private static void assertDrawerOpen(@NonNull ActivityScenario<TermuxActivity> scenario,
                                          int edge, boolean expectedOpen, String message) {
-        scenario.onActivity(activity -> Assert.assertEquals(message + " at edge " + edge,
-            expectedOpen, activity.getDrawer().isDrawerOpen(edge)));
+        long deadline = SystemClock.uptimeMillis() + 5000L;
+        boolean[] lastObservedState = {false};
+        while (true) {
+            scenario.onActivity(activity -> lastObservedState[0] = activity.getDrawer().isDrawerOpen(edge));
+            if (lastObservedState[0] == expectedOpen || SystemClock.uptimeMillis() >= deadline) {
+                break;
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            long remaining = deadline - SystemClock.uptimeMillis();
+            if (remaining <= 0) {
+                break;
+            }
+            SystemClock.sleep(Math.min(50L, remaining));
+        }
+        Assert.assertEquals(message + " at edge " + edge, expectedOpen, lastObservedState[0]);
     }
 
     private static void settle() {
