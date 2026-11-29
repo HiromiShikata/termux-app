@@ -296,7 +296,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             @Override
             public void reportMalformedLink(String url, String reason) {
                 DiagnosticEventLogHolder.record(DiagnosticEventType.MALFORMED_SETTINGS_LINK, reason);
-                Logger.logWarn(LOG_TAG, "Malformed settings link: " + reason + " (" + url + ")");
+                Logger.logWarn(LOG_TAG, "Malformed settings link: " + reason);
                 mActivity.showToast(reason, true);
             }
         }, BuildConfig.VERSION_CODE);
