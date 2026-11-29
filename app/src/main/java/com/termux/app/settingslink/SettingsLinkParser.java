@@ -41,7 +41,7 @@ public final class SettingsLinkParser {
             return false;
         }
         return "https".equalsIgnoreCase(uri.getScheme())
-            && "uminoseisaku.com".equals(uri.getHost())
+            && "uminoseisaku.com".equalsIgnoreCase(uri.getHost())
             && ("/termux-app/open".equals(uri.getPath()) || "/termux-app/open/".equals(uri.getPath()));
     }
 
@@ -128,7 +128,14 @@ public final class SettingsLinkParser {
         for (String prefix : SETTINGS_LINK_PREFIXES) {
             if (url.startsWith(prefix)) return true;
         }
-        return false;
+        if (!uminoseisakuSettingsLinkPathMatches(url)) return false;
+        try {
+            URI uri = new URI(url);
+            String rawFragment = uri.getRawFragment();
+            return rawFragment != null && rawFragment.startsWith("hs-termux-open=");
+        } catch (Exception exception) {
+            return false;
+        }
     }
 
     private static String decode(String value) {
