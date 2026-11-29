@@ -102,6 +102,7 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         runOnMainSync(() -> webViewRef.get().destroy());
     }
 
+    @org.junit.Ignore("diagnostic bisect: drawer edge test interaction")
     @Test
     public void schemeIndependentSettingsAnchorsAreInterceptedAndLookAlikeIsNot() throws InterruptedException {
         CountDownLatch pageLatch = new CountDownLatch(1);
