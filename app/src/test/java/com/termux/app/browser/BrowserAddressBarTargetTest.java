@@ -20,7 +20,15 @@ public class BrowserAddressBarTargetTest {
             new AddressBarCase(
                 "https://github.com/HiromiShikata/termux-app/releases/latest",
                 false,
-                "https://github.com/HiromiShikata/termux-app/releases/latest")
+                "https://github.com/HiromiShikata/termux-app/releases/latest"),
+            new AddressBarCase(
+                "github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=session-definition-config&url=https://example.test/path?k=TOKEN",
+                true,
+                "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=session-definition-config&url=https://example.test/path?k=TOKEN"),
+            new AddressBarCase(
+                "https://example.test/page?r=https://x",
+                false,
+                "https://example.test/page?r=https://x")
         };
 
         for (AddressBarCase testCase : cases) {

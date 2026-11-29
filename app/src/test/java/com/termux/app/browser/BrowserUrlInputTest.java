@@ -59,4 +59,21 @@ public class BrowserUrlInputTest {
             "ftp://example.com/file",
             BrowserUrlInput.normalize("ftp://example.com/file"));
     }
+
+    @Test
+    public void normalizesSchemesOnlyAtTheStartOfTheInput() {
+        String[][] cases = {
+            {
+                "github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=session-definition-config&url=https://example.test/path?k=TOKEN",
+                "https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=session-definition-config&url=https://example.test/path?k=TOKEN"
+            },
+            {"example.com/?r=https://x", "https://example.com/?r=https://x"},
+            {"https://example.com/?r=https://x", "https://example.com/?r=https://x"},
+            {"ftp://example.com/file", "ftp://example.com/file"}
+        };
+
+        for (String[] testCase : cases) {
+            Assert.assertEquals(testCase[0], testCase[1], BrowserUrlInput.normalize(testCase[0]));
+        }
+    }
 }
