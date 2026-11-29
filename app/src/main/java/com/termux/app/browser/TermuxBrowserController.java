@@ -48,8 +48,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
-import androidx.webkit.JavaScriptReplyProxy;
-import androidx.webkit.WebMessageCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.termux.R;
@@ -87,7 +85,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -942,26 +939,6 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
                     "Failed to add document-start browser settings link interception", exception);
             }
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            try {
-                BrowserSettingsLinkMessageHandler messageHandler =
-                    new BrowserSettingsLinkMessageHandler(mSettingsLinkRouter);
-                WebViewCompat.addWebMessageListener(webView, "hsSettingsLinkRouter",
-                    Collections.singleton("https://github.com"),
-                    new WebViewCompat.WebMessageListener() {
-                        @Override
-                        public void onPostMessage(@NonNull WebView view, @NonNull WebMessageCompat message,
-                                                  @NonNull Uri sourceOrigin, boolean isMainFrame,
-                                                  @NonNull JavaScriptReplyProxy replyProxy) {
-                            messageHandler.handle(message.getData());
-                        }
-                    });
-            } catch (RuntimeException exception) {
-                Logger.logStackTraceWithMessage("TermuxBrowserController",
-                    "Failed to add browser settings link message listener", exception);
-            }
-        }
-
         webView.setWebViewClient(new BrowserCoreWebViewClient(new BrowserCoreWebViewClient.Host() {
             @NonNull
             @Override
