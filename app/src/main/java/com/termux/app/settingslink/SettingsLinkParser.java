@@ -7,26 +7,54 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class SettingsLinkParser {
-    public static final String SETTINGS_LINK_PREFIX =
-        SettingsLinkReleasePage.URL + "#hs-termux-open=";
+    private static final List<String> SETTINGS_LINK_PREFIXES = Collections.unmodifiableList(Arrays.asList(
+        SettingsLinkReleasePage.URL + "#hs-termux-open=",
+        "https://uminoseisaku.com/termux-app/open#hs-termux-open=",
+        "https://uminoseisaku.com/termux-app/open/#hs-termux-open="));
+    public static final String SETTINGS_LINK_PREFIX = SETTINGS_LINK_PREFIXES.get(0);
     private static final String EXPECTED_HOST = "github.com";
     private static final String EXPECTED_PATH = "/HiromiShikata/termux-app/releases/latest";
 
     private SettingsLinkParser() {}
 
+    public static List<String> settingsLinkPrefixes() {
+        return SETTINGS_LINK_PREFIXES;
+    }
+
     public static boolean isSettingsLinkUrl(String url) {
-        return url != null && url.trim().startsWith(SETTINGS_LINK_PREFIX);
+        return acceptedPrefixExists(url == null ? null : url.trim());
+    }
+
+    public static boolean uminoseisakuSettingsLinkPathMatches(String url) {
+        if (url == null) return false;
+        URI uri;
+        try {
+            uri = new URI(url.trim());
+        } catch (Exception exception) {
+            return false;
+        }
+        return "https".equalsIgnoreCase(uri.getScheme())
+            && "uminoseisaku.com".equals(uri.getHost())
+            && ("/termux-app/open".equals(uri.getPath()) || "/termux-app/open/".equals(uri.getPath()));
     }
 
     public static SettingsLinkParseResult parse(String url) {
         if (url == null) return SettingsLinkParseResult.notSettingsLink();
         String trimmedUrl = url.trim();
-        if (!trimmedUrl.startsWith(SETTINGS_LINK_PREFIX)) {
+        boolean acceptedPrefix = acceptedPrefixExists(trimmedUrl);
+        boolean uminoseisakuPath = uminoseisakuSettingsLinkPathMatches(trimmedUrl);
+        if (!acceptedPrefix && !uminoseisakuPath) {
             return SettingsLinkParseResult.notSettingsLink();
+        }
+        if (uminoseisakuPath && !acceptedPrefix) {
+            return SettingsLinkParseResult.malformed("Settings link URL must use the canonical prefix");
         }
         URI uri;
         try {
@@ -34,8 +62,9 @@ public final class SettingsLinkParser {
         } catch (Exception exception) {
             return SettingsLinkParseResult.malformed("Settings link URL is malformed");
         }
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-            || !EXPECTED_HOST.equalsIgnoreCase(uri.getHost()) || !EXPECTED_PATH.equals(uri.getPath())) {
+        boolean githubSettingsLink = acceptedPrefix && !uminoseisakuPath;
+        if (githubSettingsLink && (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+            || !EXPECTED_HOST.equalsIgnoreCase(uri.getHost()) || !EXPECTED_PATH.equals(uri.getPath()))) {
             return SettingsLinkParseResult.notSettingsLink();
         }
         String rawFragment = uri.getRawFragment();
@@ -56,7 +85,11 @@ public final class SettingsLinkParser {
             if (values.containsKey(key)) return SettingsLinkParseResult.malformed("Fragment contains duplicate keys");
             values.put(key, value);
         }
-        if (!values.containsKey("hs-termux-open")) return SettingsLinkParseResult.notSettingsLink();
+        if (!values.containsKey("hs-termux-open")) {
+            return uminoseisakuPath
+                ? SettingsLinkParseResult.malformed("Missing hs-termux-open target")
+                : SettingsLinkParseResult.notSettingsLink();
+        }
         String targetName = values.remove("hs-termux-open");
         SettingsLinkTarget target = SettingsLinkTarget.fromWireName(targetName);
         if (target == null) return SettingsLinkParseResult.malformed("Unknown hs-termux-open target");
@@ -88,6 +121,14 @@ public final class SettingsLinkParser {
             }
         }
         return SettingsLinkParseResult.valid(target, values, minVersionCode);
+    }
+
+    private static boolean acceptedPrefixExists(String url) {
+        if (url == null) return false;
+        for (String prefix : SETTINGS_LINK_PREFIXES) {
+            if (url.startsWith(prefix)) return true;
+        }
+        return false;
     }
 
     private static String decode(String value) {

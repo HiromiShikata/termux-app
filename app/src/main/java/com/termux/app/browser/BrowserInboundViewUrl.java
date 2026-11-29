@@ -23,7 +23,8 @@ public final class BrowserInboundViewUrl {
         if (dataString == null) return null;
         String trimmed = dataString.trim();
         if (trimmed.isEmpty()) return null;
-        if (SettingsLinkParser.isSettingsLinkUrl(trimmed)) return trimmed;
+        if (SettingsLinkParser.isSettingsLinkUrl(trimmed)
+            || SettingsLinkParser.uminoseisakuSettingsLinkPathMatches(trimmed)) return trimmed;
 
         Uri uri = Uri.parse(trimmed);
         String scheme = uri.getScheme();

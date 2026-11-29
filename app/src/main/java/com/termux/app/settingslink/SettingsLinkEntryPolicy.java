@@ -4,7 +4,9 @@ public final class SettingsLinkEntryPolicy {
     private SettingsLinkEntryPolicy() {}
 
     public static SettingsLinkEntryDecision decide(SettingsLinkEntryPoint point, String url) {
-        if (!SettingsLinkParser.isSettingsLinkUrl(url == null ? null : url.trim())) {
+        String trimmedUrl = url == null ? null : url.trim();
+        if (!SettingsLinkParser.isSettingsLinkUrl(trimmedUrl)
+            && !SettingsLinkParser.uminoseisakuSettingsLinkPathMatches(trimmedUrl)) {
             return SettingsLinkEntryDecision.ALLOW;
         }
         return point == SettingsLinkEntryPoint.RESTORE
