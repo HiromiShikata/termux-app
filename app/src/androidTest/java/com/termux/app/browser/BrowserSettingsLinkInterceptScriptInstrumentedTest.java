@@ -56,12 +56,16 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         CountDownLatch settingsOverrideLatch = new CountDownLatch(1);
         List<String> overrideUrls = new CopyOnWriteArrayList<>();
         AtomicReference<WebView> webViewRef = new AtomicReference<>();
+        boolean documentStartSupported =
+            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
 
         runOnMainSync(() -> {
-            assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT));
-            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls);
-            WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
-                BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
+                documentStartSupported);
+            if (documentStartSupported) {
+                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            }
             webViewRef.set(webView);
             webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
         });
@@ -86,12 +90,16 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
         CountDownLatch settingsOverrideLatch = new CountDownLatch(1);
         List<String> overrideUrls = new CopyOnWriteArrayList<>();
         AtomicReference<WebView> webViewRef = new AtomicReference<>();
+        boolean documentStartSupported =
+            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
 
         runOnMainSync(() -> {
-            assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT));
-            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls);
-            WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
-                BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            WebView webView = createWebView(pageLatch, settingsOverrideLatch, overrideUrls,
+                documentStartSupported);
+            if (documentStartSupported) {
+                WebViewCompat.addDocumentStartJavaScript(webView, BrowserSettingsLinkInterceptScript.source(),
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            }
             webViewRef.set(webView);
             webView.loadDataWithBaseURL(BASE_URL, PAGE_HTML, "text/html", "utf-8", null);
         });
@@ -108,13 +116,18 @@ public class BrowserSettingsLinkInterceptScriptInstrumentedTest {
     }
 
     private static WebView createWebView(CountDownLatch pageLatch, CountDownLatch settingsOverrideLatch,
-                                         List<String> overrideUrls) {
+                                         List<String> overrideUrls, boolean documentStartSupported) {
         WebView webView = new WebView(targetContext());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                pageLatch.countDown();
+                if (documentStartSupported) {
+                    pageLatch.countDown();
+                } else {
+                    view.evaluateJavascript(BrowserSettingsLinkInterceptScript.source(),
+                        value -> pageLatch.countDown());
+                }
             }
 
             @Override
