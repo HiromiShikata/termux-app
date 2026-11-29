@@ -1,60 +1,47 @@
 package com.termux.app.browser;
 
 import com.termux.app.settingslink.SettingsLinkRouteResult;
+import com.termux.app.settingslink.SettingsLinkParser;
 import com.termux.app.settingslink.SettingsLinkRouter;
 
 public final class BrowserSettingsLinkNavigation {
-    private static final long DUPLICATE_WINDOW_MILLIS = 500L;
-
-    public interface Clock {
-        long nowMillis();
-    }
-
     private final SettingsLinkRouter router;
-    private String rememberedConsumedUrl;
-    private long rememberedConsumedAtMillis;
+    private String pendingUrl;
 
     public BrowserSettingsLinkNavigation(SettingsLinkRouter router) {
-        this(router, System::currentTimeMillis);
-    }
-
-    public BrowserSettingsLinkNavigation(SettingsLinkRouter router, Clock clock) {
         this.router = router;
-        this.clock = clock;
     }
-
-    private final Clock clock;
 
     public boolean consumeOverrideUrlLoading(String url) {
-        if (url == null) {
-            rememberedConsumedUrl = null;
-            return false;
-        }
-        SettingsLinkRouteResult result = router.route(url);
+        String trimmedUrl = url == null ? null : url.trim();
+        SettingsLinkRouteResult result = router.route(trimmedUrl);
         if (result == SettingsLinkRouteResult.HANDLED) {
-            rememberedConsumedUrl = url;
-            rememberedConsumedAtMillis = clock.nowMillis();
+            pendingUrl = trimmedUrl;
             return true;
         }
-        rememberedConsumedUrl = null;
+        pendingUrl = null;
         return false;
     }
 
     public BrowserVisitedHistoryDecision consumeVisitedHistoryUpdate(String url) {
-        if (url == null) {
-            rememberedConsumedUrl = null;
+        String trimmedUrl = url == null ? null : url.trim();
+        if (trimmedUrl == null) {
+            pendingUrl = null;
             return BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK;
         }
-        long elapsedMillis = clock.nowMillis() - rememberedConsumedAtMillis;
-        if (url.equals(rememberedConsumedUrl) && elapsedMillis < DUPLICATE_WINDOW_MILLIS) {
+        if (trimmedUrl.equals(pendingUrl) && SettingsLinkParser.isSettingsLinkUrl(trimmedUrl)) {
+            pendingUrl = null;
             return BrowserVisitedHistoryDecision.DUPLICATE_SETTINGS_LINK;
         }
-        rememberedConsumedUrl = null;
-        if (router.route(url) == SettingsLinkRouteResult.HANDLED) {
-            rememberedConsumedUrl = url;
-            rememberedConsumedAtMillis = clock.nowMillis();
+        pendingUrl = null;
+        if (router.route(trimmedUrl) == SettingsLinkRouteResult.HANDLED) {
+            pendingUrl = trimmedUrl;
             return BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK;
         }
         return BrowserVisitedHistoryDecision.NOT_SETTINGS_LINK;
+    }
+
+    public void onNavigationStarted() {
+        pendingUrl = null;
     }
 }

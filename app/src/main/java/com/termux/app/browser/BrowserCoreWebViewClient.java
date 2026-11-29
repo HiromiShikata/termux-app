@@ -56,6 +56,8 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
 
     private final BrowserSettingsLinkNavigation mSettingsLinkNavigation;
 
+    private boolean mCleanupPending;
+
     public BrowserCoreWebViewClient(@NonNull Host host) {
         this(host, new BrowserWebViewCallbackGuard("BrowserCoreWebViewClient"));
     }
@@ -104,6 +106,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
         super.onPageStarted(view, url, favicon);
         mCallbackGuard.run("onPageStarted", () -> {
+            if (mSettingsLinkNavigation != null) mSettingsLinkNavigation.onNavigationStarted();
             if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
             mHost.onPageStarted(view, url);
             injectViewport(view, url);
@@ -115,6 +118,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
         super.onPageCommitVisible(view, url);
         mCallbackGuard.run("onPageCommitVisible", () -> {
             if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
+            if (mSettingsLinkNavigation != null) mSettingsLinkNavigation.onNavigationStarted();
             mHost.onPageCommitVisible(view, url);
             injectViewport(view, url);
         });
@@ -125,6 +129,10 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
         super.onPageFinished(view, url);
         mCallbackGuard.run("onPageFinished", () -> {
             if (SettingsLinkParser.isSettingsLinkUrl(url)) return;
+            if (mCleanupPending) {
+                view.clearHistory();
+                mCleanupPending = false;
+            }
             boolean dismissed = mHost.onPageFinished(view, url);
             if (dismissed) return;
             injectViewport(view, url);
@@ -141,6 +149,7 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
                     BrowserVisitedHistoryDecision decision =
                         mSettingsLinkNavigation.consumeVisitedHistoryUpdate(url);
                     if (decision == BrowserVisitedHistoryDecision.HANDLED_SETTINGS_LINK) {
+                        mCleanupPending = true;
                         if (view.canGoBack()) view.goBack();
                         else view.loadUrl(SettingsLinkReleasePage.URL);
                         return;

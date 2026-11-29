@@ -46,6 +46,7 @@ import androidx.annotation.Nullable;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -922,8 +923,20 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         BrowserWebViewAutofill.apply(webView, Build.VERSION.SDK_INT);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         BrowserMeetLowPowerVideoInjector.applyDocumentStart(webView, resolveMeetLowPowerVideoSettings());
-        String documentStartViewportScript =
+        String documentStartViewportScript = BrowserViewportInjector.scriptFor(tab.getViewMode(), false);
+        if (!BrowserViewportInjector.supportsDocumentStartInjection()) {
             BrowserViewportInjector.applyDocumentStart(webView, tab.getViewMode(), false);
+        } else {
+            String combinedDocumentStartScript = (documentStartViewportScript == null ? ""
+                : documentStartViewportScript + "\n") + BrowserSettingsLinkInterceptScript.source();
+            try {
+                WebViewCompat.addDocumentStartJavaScript(webView, combinedDocumentStartScript,
+                    BrowserViewportInjector.ALLOWED_ORIGIN_RULES);
+            } catch (RuntimeException exception) {
+                Logger.logStackTraceWithMessage("TermuxBrowserController",
+                    "Failed to add document-start browser settings link interception", exception);
+            }
+        }
 
         webView.setWebViewClient(new BrowserCoreWebViewClient(new BrowserCoreWebViewClient.Host() {
             @NonNull

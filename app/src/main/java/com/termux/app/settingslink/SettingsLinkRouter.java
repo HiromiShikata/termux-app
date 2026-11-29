@@ -18,12 +18,13 @@ public final class SettingsLinkRouter {
     }
 
     public SettingsLinkRouteResult route(String url) {
-        SettingsLinkParseResult result = SettingsLinkParser.parse(url);
+        String trimmedUrl = url == null ? null : url.trim();
+        SettingsLinkParseResult result = SettingsLinkParser.parse(trimmedUrl);
         if (result.getKind() == SettingsLinkParseKind.NOT_SETTINGS_LINK) {
             return SettingsLinkRouteResult.NOT_A_SETTINGS_LINK;
         }
         if (result.getKind() == SettingsLinkParseKind.MALFORMED) {
-            host.reportMalformedLink(url, result.getMalformedReason());
+            host.reportMalformedLink(trimmedUrl, result.getMalformedReason());
             return SettingsLinkRouteResult.HANDLED;
         }
         if (SettingsLinkUpdateGate.decide(result.getMinVersionCode(), installedVersionCode)

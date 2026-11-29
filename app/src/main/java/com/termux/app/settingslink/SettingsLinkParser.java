@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class SettingsLinkParser {
-    private static final String SETTINGS_LINK_PREFIX =
+    public static final String SETTINGS_LINK_PREFIX =
         SettingsLinkReleasePage.URL + "#hs-termux-open=";
     private static final String EXPECTED_HOST = "github.com";
     private static final String EXPECTED_PATH = "/HiromiShikata/termux-app/releases/latest";
@@ -19,19 +19,20 @@ public final class SettingsLinkParser {
     private SettingsLinkParser() {}
 
     public static boolean isSettingsLinkUrl(String url) {
-        return parse(url).getKind() != SettingsLinkParseKind.NOT_SETTINGS_LINK;
+        return url != null && url.trim().startsWith(SETTINGS_LINK_PREFIX);
     }
 
     public static SettingsLinkParseResult parse(String url) {
         if (url == null) return SettingsLinkParseResult.notSettingsLink();
+        String trimmedUrl = url.trim();
+        if (!trimmedUrl.startsWith(SETTINGS_LINK_PREFIX)) {
+            return SettingsLinkParseResult.notSettingsLink();
+        }
         URI uri;
         try {
-            uri = new URI(url);
+            uri = new URI(trimmedUrl);
         } catch (Exception exception) {
-            if (url.startsWith(SETTINGS_LINK_PREFIX)) {
-                return SettingsLinkParseResult.malformed("Settings link URL is malformed");
-            }
-            return SettingsLinkParseResult.notSettingsLink();
+            return SettingsLinkParseResult.malformed("Settings link URL is malformed");
         }
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
             || !EXPECTED_HOST.equalsIgnoreCase(uri.getHost()) || !EXPECTED_PATH.equals(uri.getPath())) {
