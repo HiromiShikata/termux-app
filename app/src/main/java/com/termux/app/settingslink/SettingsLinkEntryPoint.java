@@ -1,0 +1,10 @@
+package com.termux.app.settingslink;
+
+public enum SettingsLinkEntryPoint {
+    ADDRESS_BAR,
+    NEW_TAB,
+    TAB_URL,
+    LOAD_URL,
+    WINDOW_OPEN,
+    RESTORE
+}

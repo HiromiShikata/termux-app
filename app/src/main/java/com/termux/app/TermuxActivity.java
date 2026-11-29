@@ -702,7 +702,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onResume() {
         super.onResume();
-        PendingSessionDefinitionReload.runIfPending(this::loadSessionsFromDefinition);
+        PendingSessionDefinitionReload.runIfPending(this::reloadSessionsAndRefreshAllState);
         updateVoiceConsoleButtonLabel();
 
         applyLeftHandedModeFromPreferences();
