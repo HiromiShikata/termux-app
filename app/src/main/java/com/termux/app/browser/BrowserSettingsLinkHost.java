@@ -29,10 +29,6 @@ public final class BrowserSettingsLinkHost implements SettingsLinkRouter.Host {
         this.toaster = toaster;
     }
 
-    static boolean isHandled(SettingsLinkTarget target) {
-        return target == SettingsLinkTarget.SESSION_DEFINITION_CONFIG || target == SettingsLinkTarget.SETTINGS;
-    }
-
     @Override
     public void openTarget(SettingsLinkTarget target, Map<String, String> parameters) {
         switch (target) {

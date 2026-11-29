@@ -69,13 +69,6 @@ public class BrowserSettingsLinkHostTest {
     }
 
     @Test
-    public void everySettingsLinkTargetHasAHandler() {
-        for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
-            Assert.assertTrue(target.toString(), BrowserSettingsLinkHost.isHandled(target));
-        }
-    }
-
-    @Test
     public void openTargetStartsExactlyOneActivityForEveryTargetWithoutMalformedReport() {
         for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
             Activity activity = Robolectric.buildActivity(Activity.class).create().get();
