@@ -70,7 +70,10 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return mCallbackGuard.runReturning("shouldOverrideUrlLoading", false, () -> {
             String url = request == null || request.getUrl() == null ? null : request.getUrl().toString();
-            if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeOverrideUrlLoading(url)) return true;
+            if (SettingsLinkParser.isSettingsLinkUrl(url)) {
+                if (mSettingsLinkNavigation != null) mSettingsLinkNavigation.consumeOverrideUrlLoading(url);
+                return true;
+            }
             if (routeToExternalBrowserIfRequired(url)) return true;
             return routeToMatchingNativeAppIfRequired(url, request);
         });
@@ -81,7 +84,10 @@ public final class BrowserCoreWebViewClient extends BrowserHttpAuthWebViewClient
     public boolean shouldOverrideUrlLoading(WebView view, String url) {
         return mCallbackGuard.runReturning("shouldOverrideUrlLoading", false,
             () -> {
-                if (mSettingsLinkNavigation != null && mSettingsLinkNavigation.consumeOverrideUrlLoading(url)) return true;
+                if (SettingsLinkParser.isSettingsLinkUrl(url)) {
+                    if (mSettingsLinkNavigation != null) mSettingsLinkNavigation.consumeOverrideUrlLoading(url);
+                    return true;
+                }
                 return routeToExternalBrowserIfRequired(url);
             });
     }

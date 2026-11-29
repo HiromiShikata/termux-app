@@ -99,6 +99,21 @@
                 <data android:scheme="https" android:host="meet.google.com" />
                 <data android:scheme="http" android:host="meet.google.com" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
+                    android:host="uminoseisaku.com"
+                    android:path="/termux-app/open" />
+                <data
+                    android:scheme="https"
+                    android:host="uminoseisaku.com"
+                    android:path="/termux-app/open/" />
+            </intent-filter>
 
             <meta-data
                 android:name="android.app.shortcuts"

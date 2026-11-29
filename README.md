@@ -142,6 +142,11 @@ The in-app browser recognizes settings links using this format:
 `https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=<target>`.
 The supported targets are `settings` and `session-definition-config`. The latter also accepts a percent-encoded `url` parameter containing an absolute HTTP or HTTPS URL. An optional `min-version-code` parameter starts the app update flow when the installed version is older than the requested version.
 
+The canonical App Link form is:
+`https://uminoseisaku.com/termux-app/open#hs-termux-open=<target>[&url=<percent-encoded>][&min-version-code=<int>]`
+and the same form with a trailing slash is accepted. When the app is installed and the link is verified, it opens the app directly; otherwise, the fallback page at that path opens. The GitHub form remains accepted. A malformed link under this path shows a malformed-link message.
+HTTP variants are recognised as settings links and rejected with a malformed-link message.
+
 https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=settings
 
 ## Important Links
