@@ -22,9 +22,6 @@ public final class LiveSessionOfferExchange {
             if (networkFailure instanceof InsecureConsoleUrlException) {
                 return LiveSessionAnswer.failed(networkFailure.getMessage());
             }
-            if (networkFailure instanceof com.termux.app.voiceconsole.InsecureConsoleUrlException) {
-                return LiveSessionAnswer.failed(networkFailure.getMessage());
-            }
             return LiveSessionAnswer.failed(NETWORK_ERROR_REASON);
         }
     }
