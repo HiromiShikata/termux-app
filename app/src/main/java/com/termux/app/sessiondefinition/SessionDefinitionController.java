@@ -73,7 +73,7 @@ public final class SessionDefinitionController {
         }, exception -> {
             Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.loadFailed(baseUrl), exception);
             try {
-                activity.showToast(activity.getString(R.string.msg_session_definition_load_failed), true);
+                activity.showToast(exception.getMessage(), true);
             } finally {
                 setLoadingProgressVisible(false);
             }
@@ -104,7 +104,7 @@ public final class SessionDefinitionController {
             boolean wasFailing = activity.isGroupingRefreshFailing();
             activity.setGroupingRefreshFailing(true);
             if (!wasFailing) {
-                activity.showToast(activity.getString(R.string.msg_session_definition_load_failed), true);
+                activity.showToast(exception.getMessage(), true);
             }
         });
     }

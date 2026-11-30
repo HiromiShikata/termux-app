@@ -1,5 +1,6 @@
 package com.termux.app.sessiondefinition;
 
+import com.termux.app.consoleurl.InsecureConsoleUrlException;
 import com.termux.shared.logger.Logger;
 
 import org.json.JSONException;
@@ -32,6 +33,9 @@ public final class SessionDefinitionLoader {
                 String groupJson = fetcher.fetch(groupUrl);
                 entries.addAll(parser.parseGroup(groupReference.getLabel(), groupJson));
             } catch (IOException | JSONException groupException) {
+                if (groupException instanceof InsecureConsoleUrlException) {
+                    throw (InsecureConsoleUrlException) groupException;
+                }
                 failedGroupLabels.add(groupReference.getLabel());
                 Logger.logStackTraceWithMessage(LOG_TAG,
                     "Skipping session definition group that failed to load: " + groupReference.getLabel(),

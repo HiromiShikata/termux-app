@@ -2,6 +2,8 @@ package com.termux.app.ownercall;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.consoleurl.ConsoleUrlTransportPolicy;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,6 +58,7 @@ public final class HttpOwnerCallFileTransport implements OwnerCallFileTransport 
     @NonNull
     private static HttpURLConnection openConnection(@NonNull String url, @NonNull String method)
         throws IOException {
+        ConsoleUrlTransportPolicy.requireHttpsOrLoopback(url);
         URLConnection urlConnection;
         try {
             urlConnection = new URL(url).openConnection();

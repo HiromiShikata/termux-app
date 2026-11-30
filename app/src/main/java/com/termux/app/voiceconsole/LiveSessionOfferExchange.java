@@ -1,5 +1,7 @@
 package com.termux.app.voiceconsole;
 
+import com.termux.app.consoleurl.InsecureConsoleUrlException;
+
 import java.io.IOException;
 
 public final class LiveSessionOfferExchange {
@@ -17,6 +19,12 @@ public final class LiveSessionOfferExchange {
             LiveSessionHttpResponse response = mClient.post(endpoint, offerSdp);
             return LiveSessionAnswer.fromHttpResponse(response.getStatusCode(), response.getBody());
         } catch (IOException networkFailure) {
+            if (networkFailure instanceof InsecureConsoleUrlException) {
+                return LiveSessionAnswer.failed(networkFailure.getMessage());
+            }
+            if (networkFailure instanceof com.termux.app.voiceconsole.InsecureConsoleUrlException) {
+                return LiveSessionAnswer.failed(networkFailure.getMessage());
+            }
             return LiveSessionAnswer.failed(NETWORK_ERROR_REASON);
         }
     }

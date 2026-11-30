@@ -1,5 +1,7 @@
 package com.termux.app.voiceconsole;
 
+import com.termux.app.consoleurl.ConsoleUrlTransportPolicy;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +19,11 @@ public final class HttpUrlLiveSessionHttpClient implements LiveSessionHttpClient
 
     @Override
     public LiveSessionHttpResponse post(VoiceConsoleEndpoint endpoint, String offerSdp) throws IOException {
+        try {
+            ConsoleUrlTransportPolicy.requireHttpsOrLoopback(endpoint.getUrl());
+        } catch (com.termux.app.consoleurl.InsecureConsoleUrlException insecureUrl) {
+            throw new com.termux.app.voiceconsole.InsecureConsoleUrlException(insecureUrl.getMessage());
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(endpoint.getUrl()).openConnection();
         connection.setInstanceFollowRedirects(false);
         try {

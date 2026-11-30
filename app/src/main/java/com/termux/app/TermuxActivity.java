@@ -1478,7 +1478,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void onVoiceConsoleFailed(String reason) {
         Logger.logWarn(LOG_TAG, "voice console failed: " + reason);
-        Logger.showToast(this, getString(VoiceConsoleFailureMessages.stringResourceFor(reason)), true);
+        if (reason.startsWith("Console URL scheme ")) {
+            Logger.showToast(this, reason, true);
+        } else {
+            Logger.showToast(this, getString(VoiceConsoleFailureMessages.stringResourceFor(reason)), true);
+        }
         stopVoiceConsole();
     }
 
