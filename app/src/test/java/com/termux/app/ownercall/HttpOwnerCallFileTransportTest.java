@@ -109,6 +109,17 @@ public class HttpOwnerCallFileTransportTest {
     }
 
     @Test
+    public void loopbackHttpFetchAndDeleteRemainAvailable() throws IOException {
+        server.answerWith(200, OWNER_CALL_FILE);
+
+        Assert.assertEquals(OWNER_CALL_FILE, transport.fetch(server.url()));
+
+        server.answerWith(204, "");
+        transport.delete(server.url());
+        Assert.assertEquals(java.util.Arrays.asList("GET", "DELETE"), server.receivedMethods());
+    }
+
+    @Test
     public void reportsThatTheFileCannotBeDeletedWhenTheServerFails() {
         server.answerWith(500, "");
 

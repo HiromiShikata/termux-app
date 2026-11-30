@@ -33,6 +33,15 @@ public class HttpSessionDefinitionDocumentFetcherTest {
     }
 
     @Test
+    public void httpsUrlRedactionRemainsUnchanged() {
+        String url = "https://example.test:9443/in-tmux-by-human/alpha.v3.json?k=SECRET";
+
+        Assert.assertEquals(
+            "https://example.test:9443/in-tmux-by-human/alpha.v3.json?k=<redacted>",
+            HttpSessionDefinitionDocumentFetcher.redactAccessToken(url));
+    }
+
+    @Test
     public void errorMessagesNeverCarryTheAccessTokenValue() {
         String[][] inputAndExpected = {
             {"file:///etc/hostname?k=SECRET", "Unsupported protocol for session definition URL: file:///etc/hostname?k=<redacted>"},
