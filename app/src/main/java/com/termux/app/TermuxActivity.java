@@ -50,6 +50,7 @@ import com.termux.app.browser.BrowserInboundViewUrl;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.link.OpenTagUrlNativeAppOpener;
 import com.termux.app.browser.OpenTagBrowserController;
+import com.termux.app.consoleurl.InsecureConsoleUrlException;
 import com.termux.app.diagnostics.ActivityWindowRecorderHolder;
 import com.termux.app.diagnostics.WindowDrawTimeObserver;
 import com.termux.app.diagnostics.WindowDrawTimeRecorderHolder;
@@ -1478,7 +1479,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void onVoiceConsoleFailed(String reason) {
         Logger.logWarn(LOG_TAG, "voice console failed: " + reason);
-        if (reason.startsWith("Console URL scheme ")) {
+        if (reason.startsWith(InsecureConsoleUrlException.MESSAGE_PREFIX)) {
             Logger.showToast(this, reason, true);
         } else {
             Logger.showToast(this, getString(VoiceConsoleFailureMessages.stringResourceFor(reason)), true);
