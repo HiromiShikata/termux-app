@@ -1,5 +1,7 @@
 package com.termux.app.sessiondefinition;
 
+import com.termux.app.consoleurl.ConsoleUrlTransportPolicy;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,6 +23,10 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
             parsedUrl = new URL(url);
         } catch (MalformedURLException malformed) {
             throw new MalformedURLException("Malformed session definition URL: " + redactAccessToken(url));
+        }
+        if ("http".equalsIgnoreCase(parsedUrl.getProtocol())
+            || "https".equalsIgnoreCase(parsedUrl.getProtocol())) {
+            ConsoleUrlTransportPolicy.requireHttpsOrLoopback(url);
         }
         URLConnection urlConnection = parsedUrl.openConnection();
         if (!(urlConnection instanceof HttpURLConnection)) {

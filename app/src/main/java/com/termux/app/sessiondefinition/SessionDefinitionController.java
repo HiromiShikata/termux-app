@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
+import com.termux.app.consoleurl.InsecureConsoleUrlException;
 import com.termux.app.terminal.DisplayedSessionOrderBeforeRebuild;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -73,7 +74,7 @@ public final class SessionDefinitionController {
         }, exception -> {
             Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.loadFailed(baseUrl), exception);
             try {
-                activity.showToast(activity.getString(R.string.msg_session_definition_load_failed), true);
+                activity.showToast(failureToastMessage(activity, exception), true);
             } finally {
                 setLoadingProgressVisible(false);
             }
@@ -104,7 +105,7 @@ public final class SessionDefinitionController {
             boolean wasFailing = activity.isGroupingRefreshFailing();
             activity.setGroupingRefreshFailing(true);
             if (!wasFailing) {
-                activity.showToast(activity.getString(R.string.msg_session_definition_load_failed), true);
+                activity.showToast(failureToastMessage(activity, exception), true);
             }
         });
     }
@@ -115,6 +116,11 @@ public final class SessionDefinitionController {
         }
         activity.showToast(activity.getString(R.string.msg_session_definition_load_partial,
             result.getFailedGroupCount(), result.getTotalGroupCount()), true);
+    }
+
+    private static String failureToastMessage(TermuxActivity activity, Exception exception) {
+        return exception instanceof InsecureConsoleUrlException
+            ? exception.getMessage() : activity.getString(R.string.msg_session_definition_load_failed);
     }
 
     private void setLoadingProgressVisible(boolean visible) {

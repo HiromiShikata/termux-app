@@ -93,6 +93,17 @@ public class HttpOwnerCallFileTransportTest {
     }
 
     @Test
+    public void refusesNonLoopbackHttpFetchBeforeConnection() {
+        IOException failure = Assert.assertThrows(IOException.class, () -> transport.fetch(
+            "http://example.invalid/in-tmux-by-human/call-to-user/NA/secretary.yaml?k="
+                + ACCESS_TOKEN));
+
+        Assert.assertEquals(
+            com.termux.app.consoleurl.InsecureConsoleUrlException.class, failure.getClass());
+        assertCarriesNoAccessToken(failure);
+    }
+
+    @Test
     public void deletesTheFileTheOwnerAnswered() throws IOException {
         server.answerWith(204, "");
 
@@ -102,10 +113,32 @@ public class HttpOwnerCallFileTransportTest {
     }
 
     @Test
+    public void refusesNonLoopbackHttpDeleteBeforeConnection() {
+        IOException failure = Assert.assertThrows(IOException.class, () -> transport.delete(
+            "http://example.invalid/in-tmux-by-human/call-to-user/NA/secretary.yaml?k="
+                + ACCESS_TOKEN));
+
+        Assert.assertEquals(
+            com.termux.app.consoleurl.InsecureConsoleUrlException.class, failure.getClass());
+        assertCarriesNoAccessToken(failure);
+    }
+
+    @Test
     public void treatsAnAlreadyDeletedFileAsDeleted() throws IOException {
         server.answerWith(404, "");
 
         transport.delete(server.url());
+    }
+
+    @Test
+    public void loopbackHttpFetchAndDeleteRemainAvailable() throws IOException {
+        server.answerWith(200, OWNER_CALL_FILE);
+
+        Assert.assertEquals(OWNER_CALL_FILE, transport.fetch(server.url()));
+
+        server.answerWith(204, "");
+        transport.delete(server.url());
+        Assert.assertEquals(java.util.Arrays.asList("GET", "DELETE"), server.receivedMethods());
     }
 
     @Test

@@ -33,6 +33,15 @@ public class HttpSessionDefinitionDocumentFetcherTest {
     }
 
     @Test
+    public void httpsUrlRedactionRemainsUnchanged() {
+        String url = "https://example.test:9443/in-tmux-by-human/alpha.v3.json?k=SECRET";
+
+        Assert.assertEquals(
+            "https://example.test:9443/in-tmux-by-human/alpha.v3.json?k=<redacted>",
+            HttpSessionDefinitionDocumentFetcher.redactAccessToken(url));
+    }
+
+    @Test
     public void errorMessagesNeverCarryTheAccessTokenValue() {
         String[][] inputAndExpected = {
             {"file:///etc/hostname?k=SECRET", "Unsupported protocol for session definition URL: file:///etc/hostname?k=<redacted>"},
@@ -68,5 +77,15 @@ public class HttpSessionDefinitionDocumentFetcherTest {
         } catch (IOException unexpected) {
             Assert.fail("Expected MalformedURLException but got " + unexpected);
         }
+    }
+
+    @Test
+    public void fetchOfNonLoopbackHttpUrlIsRefusedWithoutItsToken() {
+        IOException failure = Assert.assertThrows(IOException.class, () ->
+            fetcher.fetch("http://example.invalid/alpha.v3.json?k=session-token"));
+
+        Assert.assertEquals(
+            com.termux.app.consoleurl.InsecureConsoleUrlException.class, failure.getClass());
+        Assert.assertFalse(failure.getMessage().contains("session-token"));
     }
 }
