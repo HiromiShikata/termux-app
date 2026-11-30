@@ -1,5 +1,6 @@
 package com.termux.app.voiceconsole;
 
+import com.termux.app.consoleurl.InsecureConsoleUrlException;
 import org.junit.Assert;
 import org.junit.Test;
 
