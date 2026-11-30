@@ -78,4 +78,14 @@ public class HttpSessionDefinitionDocumentFetcherTest {
             Assert.fail("Expected MalformedURLException but got " + unexpected);
         }
     }
+
+    @Test
+    public void fetchOfNonLoopbackHttpUrlIsRefusedWithoutItsToken() {
+        IOException failure = Assert.assertThrows(IOException.class, () ->
+            fetcher.fetch("http://example.invalid/alpha.v3.json?k=session-token"));
+
+        Assert.assertEquals(
+            com.termux.app.consoleurl.InsecureConsoleUrlException.class, failure.getClass());
+        Assert.assertFalse(failure.getMessage().contains("session-token"));
+    }
 }
