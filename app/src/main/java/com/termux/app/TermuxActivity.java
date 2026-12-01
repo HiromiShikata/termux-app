@@ -82,6 +82,7 @@ import com.termux.app.voiceconsole.VoiceConsoleFailureMessages;
 import com.termux.app.voiceconsole.VoiceConsoleRuntime;
 import com.termux.app.voiceconsole.VoiceConsoleService;
 import com.termux.app.voiceconsole.VoiceConsoleToolbarLabel;
+import com.termux.app.voiceconsole.VoiceConsoleToolbarTint;
 import com.termux.app.voiceconsole.WebRtcLiveVoiceConnectionFactory;
 import com.termux.app.ownercall.OwnerCallUnansweredSelection;
 import com.termux.app.sessiondefinition.SessionDefinitionAutoReloadScheduler;
@@ -704,7 +705,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onResume() {
         super.onResume();
         PendingSessionDefinitionReload.runIfPending(this::reloadSessionsAndRefreshAllState);
-        updateVoiceConsoleButtonLabel();
+        updateVoiceConsoleButtonAppearance();
 
         applyLeftHandedModeFromPreferences();
 
@@ -1437,15 +1438,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setVoiceConsoleButtonView() {
         findViewById(R.id.terminal_toolbar_voice_console_button).setOnClickListener(v -> toggleVoiceConsole());
         VoiceConsoleRuntime.addListener(mVoiceConsoleRunningListener);
-        updateVoiceConsoleButtonLabel();
+        updateVoiceConsoleButtonAppearance();
     }
 
     private final VoiceConsoleRuntime.Listener mVoiceConsoleRunningListener =
-        running -> updateVoiceConsoleButtonLabel();
+        running -> updateVoiceConsoleButtonAppearance();
 
-    private void updateVoiceConsoleButtonLabel() {
-        findViewById(R.id.terminal_toolbar_voice_console_button).setContentDescription(getString(
-            VoiceConsoleToolbarLabel.stringResourceFor(VoiceConsoleRuntime.isRunning())));
+    private void updateVoiceConsoleButtonAppearance() {
+        ImageButton voiceConsoleButton = findViewById(R.id.terminal_toolbar_voice_console_button);
+        boolean consoleRunning = VoiceConsoleRuntime.isRunning();
+        voiceConsoleButton.setContentDescription(getString(VoiceConsoleToolbarLabel.stringResourceFor(consoleRunning)));
+        VoiceConsoleToolbarTint.applyTo(voiceConsoleButton, consoleRunning);
     }
 
     private void toggleVoiceConsole() {
@@ -1474,7 +1477,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ContextCompat.startForegroundService(this, VoiceConsoleService.startIntent(this));
         VoiceConsoleRuntime.start(new VoiceConsoleController(endpoint,
             new WebRtcLiveVoiceConnectionFactory(this), this::onVoiceConsoleFailed));
-        updateVoiceConsoleButtonLabel();
+        updateVoiceConsoleButtonAppearance();
     }
 
     private void onVoiceConsoleFailed(String reason) {
@@ -1490,7 +1493,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void stopVoiceConsole() {
         VoiceConsoleRuntime.stop();
         stopService(new Intent(this, VoiceConsoleService.class));
-        updateVoiceConsoleButtonLabel();
+        updateVoiceConsoleButtonAppearance();
     }
 
     private void jumpToTopmostCallingSession() {
