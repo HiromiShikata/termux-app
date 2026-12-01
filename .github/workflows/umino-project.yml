@@ -32,9 +32,10 @@ jobs:
     if: >-
       (github.event_name == 'pull_request' &&
        (github.event.action == 'opened' ||
-        github.event.action == 'reopened' ||
-        github.event.action == 'edited' ||
-        github.event.action == 'synchronize')) ||
+        ((github.event.action == 'reopened' ||
+          github.event.action == 'edited' ||
+          github.event.action == 'synchronize') &&
+         vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'))) ||
       (github.repository != 'HiromiShikata/test-repository' &&
        github.actor != 'dependabot[bot]' &&
        github.actor != 'renovate[bot]' &&
