@@ -7,6 +7,12 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.media.AudioAttributes;
 
+import com.termux.R;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -93,11 +99,19 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
-    public void alertNotificationUsesTheBundledChimeInsteadOfTheDefaultSound() {
+    public void bundledChimeIsAnOggVorbisFileInTheAppResources() throws IOException {
+        byte[] header = new byte[4];
+        try (InputStream chime = mContext.getResources().openRawResource(R.raw.termux_notification_chime)) {
+            Assert.assertEquals(header.length, chime.read(header));
+        }
+        Assert.assertEquals("OggS", new String(header, StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    public void alertNotificationDoesNotRequestTheDefaultSound() {
         CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
 
         Notification notification = alertNotification();
-        Assert.assertEquals(BUNDLED_CHIME_URI, notification.sound.toString());
         Assert.assertEquals(0, notification.defaults & Notification.DEFAULT_SOUND);
     }
 

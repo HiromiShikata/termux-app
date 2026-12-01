@@ -4,14 +4,23 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.logger.Logger;
 
 public class NotificationUtils {
+
+    /**
+     * Name of the notification sound bundled in the app module as {@code res/raw/termux_notification_chime.ogg}.
+     */
+    public static final String NOTIFICATION_SOUND_RESOURCE_NAME = "termux_notification_chime";
 
     /** Do not show notification */
     public static final int NOTIFICATION_MODE_NONE = 0;
@@ -105,6 +114,60 @@ public class NotificationUtils {
         NotificationManager notificationManager = getNotificationManager(context);
         if (notificationManager != null)
             notificationManager.createNotificationChannel(channel);
+    }
+
+    /**
+     * Setup a notification channel that plays the app's bundled notification sound, and delete the channel
+     * it replaces. Android does not change the sound of an existing channel, so the replacement uses a new
+     * {@code channelId}.
+     *
+     * @param context The {@link Context} for operations. Its package must contain the bundled sound.
+     * @param channelId The id of the channel. Must be unique per package.
+     * @param channelName The user visible name of the channel.
+     * @param importance The importance of the channel.
+     * @param replacedChannelId The id of the channel this one replaces, which is deleted.
+     */
+    public static void setupNotificationChannelWithSound(final Context context, final String channelId,
+                                                         final CharSequence channelName, final int importance,
+                                                         final String replacedChannelId) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+
+        NotificationManager notificationManager = getNotificationManager(context);
+        if (notificationManager == null) return;
+
+        NotificationChannel channel = new NotificationChannel(channelId, channelName, importance);
+        channel.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
+        notificationManager.createNotificationChannel(channel);
+        notificationManager.deleteNotificationChannel(replacedChannelId);
+    }
+
+    /**
+     * Get the {@link Uri} of the notification sound bundled in the package of {@code context}.
+     *
+     * @param context The {@link Context} for operations.
+     * @return Returns the {@code android.resource://} {@link Uri} of the bundled sound.
+     */
+    @NonNull
+    public static Uri getNotificationSoundUri(@NonNull final Context context) {
+        return new Uri.Builder()
+            .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+            .authority(context.getPackageName())
+            .appendPath("raw")
+            .appendPath(NOTIFICATION_SOUND_RESOURCE_NAME)
+            .build();
+    }
+
+    /**
+     * Get the {@link AudioAttributes} for the notification sound, which plays on the notification stream.
+     *
+     * @return Returns the {@link AudioAttributes}.
+     */
+    @NonNull
+    public static AudioAttributes getNotificationSoundAttributes() {
+        return new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
     }
 
     public static Notification.Builder setNotificationDefaults(Notification.Builder builder, final int notificationMode) {

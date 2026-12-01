@@ -24,7 +24,8 @@ import java.util.List;
 public final class ApkUpdateNotifier {
 
     private static final String LOG_TAG = "ApkUpdateNotifier";
-    private static final String CHANNEL_ID = "apk_update_available";
+    private static final String CHANNEL_ID = "apk_update_available_v2";
+    private static final String REPLACED_CHANNEL_ID = "apk_update_available";
     private static final int NOTIFICATION_ID = 1345;
 
     public static void notify(Context context, ApkUpdateAvailability availability) {
@@ -81,9 +82,9 @@ public final class ApkUpdateNotifier {
             return null;
         }
 
-        NotificationUtils.setupNotificationChannel(context, CHANNEL_ID,
+        NotificationUtils.setupNotificationChannelWithSound(context, CHANNEL_ID,
             context.getString(R.string.apk_update_notification_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationManager.IMPORTANCE_DEFAULT, REPLACED_CHANNEL_ID);
         return notificationManager;
     }
 
