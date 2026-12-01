@@ -29,6 +29,25 @@ public class TermuxCrashUtilsTest {
     }
 
     @Test
+    public void crashReportsChannelPlaysTheBundledChimeAndRemovesTheLegacyChannel() {
+        Context context = context();
+        android.app.NotificationManager manager =
+            (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        manager.createNotificationChannel(new android.app.NotificationChannel(
+            "termux_crash_reports_notification_channel", "legacy", android.app.NotificationManager.IMPORTANCE_HIGH));
+
+        TermuxCrashUtils.setupCrashReportsNotificationChannel(context);
+
+        android.app.NotificationChannel channel =
+            manager.getNotificationChannel(TermuxConstants.TERMUX_CRASH_REPORTS_NOTIFICATION_CHANNEL_ID);
+        Assert.assertEquals("android.resource://" + context.getPackageName() + "/raw/termux_notification_chime",
+            channel.getSound().toString());
+        Assert.assertEquals(android.media.AudioAttributes.USAGE_NOTIFICATION,
+            channel.getAudioAttributes().getUsage());
+        Assert.assertNull(manager.getNotificationChannel("termux_crash_reports_notification_channel"));
+    }
+
+    @Test
     public void getCrashHandlerReturnsHandlerWithTermuxCrashClient() {
         CrashHandler handler = TermuxCrashUtils.getCrashHandler(context());
         Assert.assertNotNull(handler);

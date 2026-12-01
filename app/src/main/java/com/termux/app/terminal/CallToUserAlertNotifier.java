@@ -9,7 +9,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.service.notification.StatusBarNotification;
@@ -22,6 +21,7 @@ import androidx.core.content.ContextCompat;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.notification.NotificationUtils;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -29,7 +29,8 @@ import java.util.Set;
 public final class CallToUserAlertNotifier {
     private static final String LOG_TAG = "CallToUserAlertNotifier";
 
-    static final String CHANNEL_ID = "termux_call_to_user_alert_channel";
+    static final String CHANNEL_ID = "termux_call_to_user_alert_channel_v2";
+    private static final String REPLACED_CHANNEL_ID = "termux_call_to_user_alert_channel";
     static final int NOTIFICATION_ID = 1346;
     static final String EXTRA_CALL_TO_USER_SESSION_NAME = "com.termux.app.extra.CALL_TO_USER_SESSION_NAME";
 
@@ -50,8 +51,10 @@ public final class CallToUserAlertNotifier {
             context.getString(R.string.call_to_user_alert_channel_name), NotificationManager.IMPORTANCE_HIGH);
         channel.enableVibration(true);
         channel.setVibrationPattern(VIBRATION_PATTERN_MILLIS);
-        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), null);
+        channel.setSound(NotificationUtils.getNotificationSoundUri(context),
+            NotificationUtils.getNotificationSoundAttributes());
         notificationManager.createNotificationChannel(channel);
+        notificationManager.deleteNotificationChannel(REPLACED_CHANNEL_ID);
     }
 
     @NonNull
@@ -133,7 +136,8 @@ public final class CallToUserAlertNotifier {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setDefaults(NotificationCompat.DEFAULT_SOUND | NotificationCompat.DEFAULT_VIBRATE)
+            .setSound(NotificationUtils.getNotificationSoundUri(context))
+            .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
             .setOnlyAlertOnce(onlyAlertOnce)
             .setContentIntent(tapIntent)
             .build();

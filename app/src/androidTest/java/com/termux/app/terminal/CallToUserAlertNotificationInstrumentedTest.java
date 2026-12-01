@@ -118,7 +118,7 @@ public class CallToUserAlertNotificationInstrumentedTest {
             built.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
         NotificationChannel channel = mNotificationManager.getNotificationChannel(CallToUserAlertNotifier.CHANNEL_ID);
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.getImportance());
-        assertNotNull("the channel must carry a sound", channel.getSound());
+        assertEquals("android.resource://com.termux/raw/termux_notification_chime", channel.getSound().toString());
         assertTrue("the channel must vibrate", channel.shouldVibrate());
         assertNotNull("the channel must carry a vibration pattern", channel.getVibrationPattern());
         captureShade();
