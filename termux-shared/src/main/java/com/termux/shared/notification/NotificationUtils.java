@@ -17,9 +17,6 @@ import com.termux.shared.logger.Logger;
 
 public class NotificationUtils {
 
-    /**
-     * Name of the notification sound bundled in the app module as {@code res/raw/termux_notification_chime.ogg}.
-     */
     public static final String NOTIFICATION_SOUND_RESOURCE_NAME = "termux_notification_chime";
 
     /** Do not show notification */
@@ -116,17 +113,6 @@ public class NotificationUtils {
             notificationManager.createNotificationChannel(channel);
     }
 
-    /**
-     * Setup a notification channel that plays the app's bundled notification sound, and delete the channel
-     * it replaces. Android does not change the sound of an existing channel, so the replacement uses a new
-     * {@code channelId}.
-     *
-     * @param context The {@link Context} for operations. Its package must contain the bundled sound.
-     * @param channelId The id of the channel. Must be unique per package.
-     * @param channelName The user visible name of the channel.
-     * @param importance The importance of the channel.
-     * @param replacedChannelId The id of the channel this one replaces, which is deleted.
-     */
     public static void setupNotificationChannelWithSound(final Context context, final String channelId,
                                                          final CharSequence channelName, final int importance,
                                                          final String replacedChannelId) {
@@ -141,12 +127,6 @@ public class NotificationUtils {
         notificationManager.deleteNotificationChannel(replacedChannelId);
     }
 
-    /**
-     * Get the {@link Uri} of the notification sound bundled in the package of {@code context}.
-     *
-     * @param context The {@link Context} for operations.
-     * @return Returns the {@code android.resource://} {@link Uri} of the bundled sound.
-     */
     @NonNull
     public static Uri getNotificationSoundUri(@NonNull final Context context) {
         return new Uri.Builder()
@@ -157,11 +137,6 @@ public class NotificationUtils {
             .build();
     }
 
-    /**
-     * Get the {@link AudioAttributes} for the notification sound, which plays on the notification stream.
-     *
-     * @return Returns the {@link AudioAttributes}.
-     */
     @NonNull
     public static AudioAttributes getNotificationSoundAttributes() {
         return new AudioAttributes.Builder()
