@@ -31,11 +31,11 @@ jobs:
   umino-job:
     if: >-
       (github.event_name == 'pull_request' &&
+       vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' &&
        (github.event.action == 'opened' ||
-        ((github.event.action == 'reopened' ||
-          github.event.action == 'edited' ||
-          github.event.action == 'synchronize') &&
-         vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'))) ||
+        github.event.action == 'reopened' ||
+        github.event.action == 'edited' ||
+        github.event.action == 'synchronize')) ||
       (github.repository != 'HiromiShikata/test-repository' &&
        github.actor != 'dependabot[bot]' &&
        github.actor != 'renovate[bot]' &&
@@ -183,20 +183,6 @@ jobs:
         with:
           assignees: HiromiShikata
           repo-token: ${{ steps.app-token.outputs.token }}
-      - name: Auto assign PR to owner
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.action == 'opened' &&
-          github.repository != 'HiromiShikata/test-repository' &&
-          github.actor != 'dependabot[bot]' &&
-          github.actor != 'renovate[bot]' &&
-          github.actor != 'app/dependabot' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        uses: pozil/auto-assign-issue@d6e511896e5f1d2408e74db74416647d8ff80c8c # v4.1.0
-        with:
-          assignees: HiromiShikata
-          repo-token: ${{ steps.app-token.outputs.token }}
-
       - name: Checkout code
         id: commit-lint-checkout
         if: >-
