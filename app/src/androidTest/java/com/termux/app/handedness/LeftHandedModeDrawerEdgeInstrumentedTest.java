@@ -23,11 +23,14 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RunWith(AndroidJUnit4.class)
 public class LeftHandedModeDrawerEdgeInstrumentedTest {
 
     private static final long SETTLE_MILLIS = 600L;
+    private static final long DRAWER_STATE_TIMEOUT_MILLIS = 5000L;
+    private static final long DRAWER_STATE_POLL_MILLIS = 20L;
     private static final String BACKUP_SUFFIX = ".handedness-test-backup";
 
     @Test
@@ -139,10 +142,26 @@ public class LeftHandedModeDrawerEdgeInstrumentedTest {
         TermuxAppSharedProperties.getProperties().loadTermuxPropertiesFromDisk();
     }
 
+    /**
+     * DrawerLayout keeps reporting a drawer as open until its slide animation has finished
+     * (dispatchOnDrawerClosed clears the open flag only after the drag helper settles, which needs
+     * rendered frames). A fixed sleep therefore races the animation on a slow emulator, so this
+     * waits on the drawer state itself, up to a bound, and then asserts the same condition.
+     */
     private static void assertDrawerOpen(@NonNull ActivityScenario<TermuxActivity> scenario,
                                          int edge, boolean expectedOpen, String message) {
+        long deadline = SystemClock.uptimeMillis() + DRAWER_STATE_TIMEOUT_MILLIS;
+        while (readDrawerOpen(scenario, edge) != expectedOpen && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(DRAWER_STATE_POLL_MILLIS);
+        }
         scenario.onActivity(activity -> Assert.assertEquals(message + " at edge " + edge,
             expectedOpen, activity.getDrawer().isDrawerOpen(edge)));
+    }
+
+    private static boolean readDrawerOpen(@NonNull ActivityScenario<TermuxActivity> scenario, int edge) {
+        AtomicBoolean open = new AtomicBoolean();
+        scenario.onActivity(activity -> open.set(activity.getDrawer().isDrawerOpen(edge)));
+        return open.get();
     }
 
     private static void settle() {
