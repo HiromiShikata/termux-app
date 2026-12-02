@@ -20,6 +20,7 @@ concurrency:
 jobs:
   testing:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     permissions:
       contents: read
       pull-requests: write
@@ -46,9 +47,28 @@ jobs:
             :termux-shared:verifyModuleConfigurationsDependencyVulnerabilityFixes \
             :terminal-emulator:verifyModuleConfigurationsDependencyVulnerabilityFixes \
             :terminal-view:verifyModuleConfigurationsDependencyVulnerabilityFixes
+    - name: Restore Robolectric android-all jars
+      id: robolectric-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric/android-all-instrumented
+        key: robolectric-android-all-${{ runner.os }}-${{ github.run_id }}
+        restore-keys: robolectric-android-all-${{ runner.os }}-
     - name: Execute tests with JaCoCo coverage
       run: |
         ./gradlew jacocoTestReport
+    - name: Compute Robolectric android-all cache key
+      id: robolectric-key
+      run: |
+        DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+        HASH=$(find "$DIR" -name '*.jar' -printf '%f\n' 2>/dev/null | sort | sha256sum | cut -c1-64)
+        echo "key=robolectric-android-all-${{ runner.os }}-$HASH" >> "$GITHUB_OUTPUT"
+    - name: Save Robolectric android-all jars
+      if: success() && github.ref == 'refs/heads/main' && steps.robolectric-key.outputs.key != steps.robolectric-cache.outputs.cache-matched-key
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric/android-all-instrumented
+        key: ${{ steps.robolectric-key.outputs.key }}
     - name: Print overall coverage percentage to the log
       run: |
         REPORT="build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
