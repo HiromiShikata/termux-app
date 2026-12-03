@@ -2,10 +2,10 @@
 """Generate the Termux notification chime as an Ogg Vorbis file.
 
 The sound is synthesised from first principles with the Python standard library
-only (no downloaded samples, no third-party audio code). Three soft, ascending
-marimba-like notes (C6, E6, G6) start 120 ms apart. Each note has a 5 ms linear
-attack and an exponential decay, and the whole clip is at most 0.8 s long with
-its peak normalised to -6 dBFS, mono, 44.1 kHz.
+only (no downloaded samples, no third-party audio code). Two soft sine notes,
+D6 and F#6, start 80 ms apart. Each note includes a second harmonic at 0.25
+gain, has a 6 ms linear attack and a 0.06 s exponential decay. The mono,
+44.1 kHz clip is at most 0.30 s long and its peak is normalised to -12 dBFS.
 
 The WAV intermediate is written to a temporary directory and encoded to Ogg
 Vorbis by ffmpeg (libvorbis).
@@ -25,15 +25,14 @@ import tempfile
 import wave
 
 SAMPLE_RATE = 44100
-PEAK_DBFS = -6.0
-NOTE_FREQUENCIES_HZ = (1046.5, 1318.5, 1568.0)  # C6, E6, G6
-NOTE_ONSET_SECONDS = (0.0, 0.12, 0.24)
-ATTACK_SECONDS = 0.005
-DECAY_TIME_CONSTANT_SECONDS = 0.14
-CLIP_SECONDS = 0.74  # last onset + tail; must stay <= 0.8 s
-FADE_OUT_SECONDS = 0.01
-SECOND_PARTIAL_GAIN = 0.12
-SECOND_PARTIAL_DECAY_SECONDS = 0.05
+PEAK_DBFS = -12.0
+NOTE_FREQUENCIES_HZ = (1174.7, 1480.0)
+NOTE_ONSET_SECONDS = (0.0, 0.08)
+ATTACK_SECONDS = 0.006
+DECAY_TIME_CONSTANT_SECONDS = 0.06
+CLIP_SECONDS = 0.28
+FADE_OUT_SECONDS = 0.02
+SECOND_HARMONIC_GAIN = 0.25
 
 
 def note_sample(time_seconds: float, frequency_hz: float) -> float:
@@ -43,8 +42,7 @@ def note_sample(time_seconds: float, frequency_hz: float) -> float:
     attack = min(1.0, time_seconds / ATTACK_SECONDS)
     body = math.exp(-time_seconds / DECAY_TIME_CONSTANT_SECONDS)
     fundamental = math.sin(2.0 * math.pi * frequency_hz * time_seconds)
-    overtone = SECOND_PARTIAL_GAIN * math.exp(-time_seconds / SECOND_PARTIAL_DECAY_SECONDS) * math.sin(
-        2.0 * math.pi * 2.0 * frequency_hz * time_seconds)
+    overtone = SECOND_HARMONIC_GAIN * math.sin(2.0 * math.pi * 2.0 * frequency_hz * time_seconds)
     return attack * body * (fundamental + overtone)
 
 
