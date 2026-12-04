@@ -4,6 +4,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.ownercall.OwnerCallBodyDisplayText;
 
+import java.util.Arrays;
+
 public final class CallToUserMessageText {
 
     private static final String TAG_OPEN = "<call-to-user>";
@@ -17,8 +19,8 @@ public final class CallToUserMessageText {
 
     /**
      * Returns the assistant message written above the last call-to-user tag line: the text from the last
-     * bullet line before that tag line, up to the tag line (exclusive), with the leading bullet prefix removed
-     * and trailing whitespace trimmed. Returns null when there is no tag, no bullet line before it, or the
+     * bullet line after the previous tag line, up to the tag line (exclusive), with the leading bullet prefix
+     * removed and trailing whitespace trimmed. A bullet on the tag line itself contributes the text before the tag. Returns null when there is no tag, no bullet line before it, or the
      * resulting text is empty. The text then goes through the same display transform the in-app owner call window
      * applies to an owner call body.
      */
@@ -28,14 +30,16 @@ public final class CallToUserMessageText {
         String[] lines = transcript.split("\n", -1);
         int tagLine = lastIndexContaining(lines, TAG_OPEN);
         if (tagLine < 0) return null;
-        int bulletLine = lastBulletLineBefore(lines, tagLine);
+        int previousTagLine = tagLine == 0 ? -1 : lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine), TAG_OPEN);
+        int bulletLine = lastBulletLineInRange(lines, previousTagLine + 1, tagLine);
         if (bulletLine < 0) return null;
 
         StringBuilder message = new StringBuilder();
-        for (int index = bulletLine; index < tagLine; index++) {
-            if (index == bulletLine) {
-                message.append(lines[index].substring(BULLET_PREFIX.length()));
-            } else {
+        if (bulletLine == tagLine) {
+            message.append(lines[tagLine].substring(BULLET_PREFIX.length(), lines[tagLine].indexOf(TAG_OPEN)));
+        } else {
+            message.append(lines[bulletLine].substring(BULLET_PREFIX.length()));
+            for (int index = bulletLine + 1; index < tagLine; index++) {
                 message.append('\n').append(lines[index]);
             }
         }
@@ -52,8 +56,8 @@ public final class CallToUserMessageText {
         return -1;
     }
 
-    private static int lastBulletLineBefore(String[] lines, int lineIndex) {
-        for (int index = lineIndex - 1; index >= 0; index--) {
+    private static int lastBulletLineInRange(String[] lines, int fromLine, int toLine) {
+        for (int index = toLine; index >= fromLine; index--) {
             if (lines[index].startsWith(BULLET_PREFIX)) return index;
         }
         return -1;
