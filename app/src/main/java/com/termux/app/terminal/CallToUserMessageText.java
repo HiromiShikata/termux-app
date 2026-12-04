@@ -49,21 +49,22 @@ public final class CallToUserMessageText {
         String[] lines = transcript.split("\n", -1);
         int tagLine = lastIndexContaining(lines, TAG_CLOSE);
         if (tagLine < 0) return null;
-        int tagOpenIndex = lines[tagLine].lastIndexOf(TAG_OPEN);
-        if (tagOpenIndex < 0) return null;
+        int tagStartLine = lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine + 1), TAG_OPEN);
+        if (tagStartLine < 0) return null;
+        int tagOpenIndex = lines[tagStartLine].lastIndexOf(TAG_OPEN);
         int previousTagLine = tagLine == 0 ? -1 : lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine), TAG_CLOSE);
-        int bulletLine = lastBulletLineInRange(lines, previousTagLine + 1, tagLine);
+        int bulletLine = lastBulletLineInRange(lines, previousTagLine + 1, tagStartLine);
         if (bulletLine < 0 || TOOL_CALL_BULLET.matcher(lines[bulletLine]).find()) return null;
 
         StringBuilder message = new StringBuilder();
-        if (bulletLine == tagLine) {
-            message.append(lines[tagLine].substring(BULLET_PREFIX.length(), tagOpenIndex));
+        if (bulletLine == tagStartLine) {
+            message.append(lines[tagStartLine].substring(BULLET_PREFIX.length(), tagOpenIndex));
         } else {
             message.append(lines[bulletLine].substring(BULLET_PREFIX.length()));
-            for (int index = bulletLine + 1; index < tagLine; index++) {
+            for (int index = bulletLine + 1; index < tagStartLine; index++) {
                 message.append('\n').append(lines[index]);
             }
-            String textBeforeTag = lines[tagLine].substring(0, tagOpenIndex);
+            String textBeforeTag = lines[tagStartLine].substring(0, tagOpenIndex);
             if (!textBeforeTag.isEmpty()) {
                 message.append('\n').append(textBeforeTag);
             }
