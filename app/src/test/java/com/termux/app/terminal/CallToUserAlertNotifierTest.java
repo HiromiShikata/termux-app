@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 
+import androidx.core.app.NotificationCompat;
+
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 
@@ -19,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.Assert;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -44,10 +47,86 @@ public class CallToUserAlertNotifierTest {
 
     @Before
     public void setUp() {
+        AppForegroundState.resetForTesting();
         mContext = RuntimeEnvironment.getApplication();
         ShadowApplication.getInstance().grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
         CallToUserAlertNotifier.setupChannel(mContext);
         mNotifications = Shadows.shadowOf((NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE));
+    }
+
+    @After
+    public void tearDown() {
+        AppForegroundState.resetForTesting();
+    }
+
+    @Test
+    public void foregroundAlertIsPostedSilentlyWithItsBodyAndOngoingFlag() {
+        AppForegroundState.onActivityStarted();
+
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertEquals(BODY, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONGOING_EVENT);
+        Assert.assertNull(notification.sound);
+        Assert.assertEquals(0, notification.defaults & Notification.DEFAULT_SOUND);
+        Assert.assertEquals(0, notification.defaults & Notification.DEFAULT_VIBRATE);
+        Assert.assertNull(notification.vibrate);
+    }
+
+    @Test
+    public void foregroundAlertUsesSilentGroupAlertBehaviorAndOnlyAlertsOnce() {
+        AppForegroundState.onActivityStarted();
+
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertEquals("silent", notification.getGroup());
+        Assert.assertEquals(NotificationCompat.GROUP_ALERT_SUMMARY,
+            NotificationCompat.getGroupAlertBehavior(notification));
+        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONLY_ALERT_ONCE);
+    }
+
+    @Test
+    public void backgroundAlertUsesTheConfiguredSoundAndVibration() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertNotNull(notification.sound);
+        Assert.assertNotEquals(0, notification.defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void backgroundAlertDoesNotUseSilentGroupAlertBehavior() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertNull(notification.getGroup());
+        Assert.assertNotEquals(NotificationCompat.GROUP_ALERT_SUMMARY,
+            NotificationCompat.getGroupAlertBehavior(notification));
+    }
+
+    @Test
+    public void foregroundAlertRemainsPostedAfterLeavingForeground() {
+        AppForegroundState.onActivityStarted();
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        AppForegroundState.onActivityStopped();
+
+        Notification notification = alertNotification();
+        Assert.assertEquals(BODY, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertNull(notification.sound);
+        Assert.assertEquals(0, notification.defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void foregroundAlertIsRemovedWhenTheReplyCancelsPendingAlerts() {
+        AppForegroundState.onActivityStarted();
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        AppForegroundState.onActivityStopped();
+
+        CallToUserAlertNotifier.cancelAlertsNotPending(mContext, Collections.<String>emptySet());
+
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
     }
 
     @Test

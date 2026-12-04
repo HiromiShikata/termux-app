@@ -85,7 +85,7 @@ public final class CallToUserAlertNotifier {
         NotificationManager notificationManager = notificationManager(context);
         if (notificationManager == null) return;
         notificationManager.notify(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID,
-            buildAlert(context, sessionName, callText, false));
+            buildAlert(context, sessionName, callText, AppForegroundState.isInForeground()));
         Set<String> shownSessionNames = readShownSessionNames(context);
         shownSessionNames.add(sessionName);
         writeShownSessionNames(context, shownSessionNames);
@@ -110,12 +110,12 @@ public final class CallToUserAlertNotifier {
 
     @NonNull
     private static Notification buildAlert(@NonNull Context context, @NonNull String sessionName,
-                                           @NonNull String text, boolean onlyAlertOnce) {
+                                           @NonNull String text, boolean silent) {
         PendingIntent tapIntent = PendingIntent.getActivity(context, 0,
             buildTapIntent(context, sessionName), pendingIntentFlags());
         PendingIntent dismissIntent = PendingIntent.getBroadcast(context, 0,
             buildDismissIntent(context, sessionName), pendingIntentFlags());
-        return new NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(sessionName)
             .setContentText(text)
@@ -124,13 +124,18 @@ public final class CallToUserAlertNotifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setSound(NotificationUtils.getNotificationSoundUri(context))
             .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
-            .setOnlyAlertOnce(onlyAlertOnce)
-            .setSilent(onlyAlertOnce)
+            .setOnlyAlertOnce(silent)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(tapIntent)
-            .setDeleteIntent(dismissIntent)
-            .build();
+            .setDeleteIntent(dismissIntent);
+        if (silent) builder.setSilent(true);
+        Notification notification = builder.build();
+        if (!silent && notification.sound == null) {
+            notification.sound = NotificationUtils.getNotificationSoundUri(context);
+        }
+        if (!silent) notification.defaults |= Notification.DEFAULT_VIBRATE;
+        return notification;
     }
 
     public static void cancelAlertsNotPending(@NonNull Context context, @NonNull Set<String> pendingSessionNames) {
