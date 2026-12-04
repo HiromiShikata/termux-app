@@ -125,7 +125,21 @@ public class CallToUserMessageTextTest {
             lines(LINUX_BULLET + "Bash(ls)", "  ⎿  output", TAG, "", "✻ Waiting…",
                 "────────────────", "❯ ", "────────────────",
                 "  [claude] call:08:11:52 out:08:11:50 reply:--", TAG),
-            null)
+            null),
+        new Case("a history prompt before a message does not become an input box",
+            lines("❯ please check the release", LINUX_BULLET + "The release is ready.",
+                "Please approve it.", TAG),
+            lines("The release is ready.", "Please approve it.")),
+        new Case("a history prompt before a message does not pair with the footer tag",
+            lines("❯ please check the release", LINUX_BULLET + "The release is ready.",
+                "Please approve it.", TAG, "", "✻ Waiting…", "────────────────", "❯ ",
+                "────────────────", "  [claude] call:08:11:52 out:08:11:50 reply:--", TAG),
+            lines("The release is ready.", "Please approve it.")),
+        new Case("a history prompt does not hide the newer message",
+            lines(LINUX_BULLET + "Older message", TAG, "❯ next question",
+                LINUX_BULLET + "Newer answer", TAG, "", "✻ Waiting…", "────────────────", "❯ ",
+                "────────────────", "  [claude] call:08:11:52 out:08:11:50 reply:--", TAG),
+            "Newer answer")
     );
 
     @Test
