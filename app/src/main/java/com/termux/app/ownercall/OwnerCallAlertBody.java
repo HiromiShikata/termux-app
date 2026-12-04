@@ -20,7 +20,7 @@ public final class OwnerCallAlertBody {
         Long selectedCalledAtMillis = null;
         for (OwnerCall call : new OwnerCallDocumentParser().parse(document)) {
             if (!normalizedSessionName.equals(call.getSessionName())) continue;
-            Long calledAtMillis = calledAtMillisOrNull(call.getCalledAt());
+            Long calledAtMillis = OwnerCallCalledAt.toEpochMillis(call.getCalledAt());
             if (calledAtMillis == null || calledAtMillis < alertedAtMillis - CALLED_AT_TOLERANCE_MILLIS) continue;
             if (selectedCalledAtMillis == null || calledAtMillis > selectedCalledAtMillis) {
                 selectedCall = call;
@@ -30,13 +30,5 @@ public final class OwnerCallAlertBody {
         if (selectedCall == null) return null;
         String displayText = OwnerCallBodyDisplayText.of(selectedCall.getBody()).getText();
         return displayText.isEmpty() ? null : displayText;
-    }
-
-    private static Long calledAtMillisOrNull(@Nullable String calledAt) {
-        try {
-            return OwnerCallCalledAt.toEpochMillis(calledAt);
-        } catch (RuntimeException exception) {
-            return null;
-        }
     }
 }
