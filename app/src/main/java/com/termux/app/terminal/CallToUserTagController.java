@@ -19,10 +19,6 @@ public final class CallToUserTagController {
             onCallToUser(sessionKey, reason, callCycleKey);
         }
 
-        /**
-         * @param messageBody the assistant message the call was made with, or null when it is not the call that
-         *                    will alert or its message could not be read from the transcript.
-         */
         default void onCallToUserInScan(String sessionKey, String reason, String callCycleKey,
                                         boolean mayAlert, @Nullable String messageBody) {
             onCallToUserInScan(sessionKey, reason, callCycleKey, mayAlert);

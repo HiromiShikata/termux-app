@@ -59,37 +59,6 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
-    public void bodyUpdateReplacesTheAlertTextInPlaceWithoutSoundingAgain() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Notification notification = alertNotification();
-        Assert.assertEquals(BODY, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
-        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONLY_ALERT_ONCE);
-        Assert.assertEquals(0, notification.flags & Notification.FLAG_AUTO_CANCEL);
-        Assert.assertEquals(1, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
-    public void bodyUpdateDoesNotReplaceAnAlertTheOwnerSwipedAway() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        ((NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE))
-            .cancel(CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
-
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
-    public void bodyUpdateIsIgnoredWhenNoAlertIsShownForTheSession() {
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
     public void alertChannelPlaysTheBundledChimeAndRemovesTheLegacyChannel() {
         NotificationManager manager = (NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel(LEGACY_CHANNEL_ID, "legacy",
@@ -142,8 +111,7 @@ public class CallToUserAlertNotifierTest {
 
     @Test
     public void repostIfStillPendingPostsTheStoredBodyWithOnlyAlertOnce() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
         dismissAlert(SESSION_NAME);
 
         CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
@@ -158,8 +126,7 @@ public class CallToUserAlertNotifierTest {
 
     @Test
     public void repostIfStillPendingPostsTheAlertWithoutSoundOrVibration() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
         dismissAlert(SESSION_NAME);
 
         CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
@@ -180,8 +147,7 @@ public class CallToUserAlertNotifierTest {
 
     @Test
     public void repostIfStillPendingPostsNothingAfterTheReplyCancelsPendingAlerts() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
 
         CallToUserAlertNotifier.cancelAlertsNotPending(mContext, Collections.<String>emptySet());
         CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
@@ -191,8 +157,7 @@ public class CallToUserAlertNotifierTest {
 
     @Test
     public void repostIfStillPendingPostsNothingForANullOrEmptySessionName() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
         dismissAlert(SESSION_NAME);
 
         for (String sessionName : Arrays.asList(null, "")) {
@@ -203,8 +168,7 @@ public class CallToUserAlertNotifierTest {
 
     @Test
     public void dismissingThePendingAlertRepostsItThroughTheDismissReceiver() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
         PendingIntent deleteIntent = alertNotification().deleteIntent;
         Assert.assertNotNull(deleteIntent);
         dismissAlert(SESSION_NAME);

@@ -97,26 +97,6 @@ public final class CallToUserAlertNotifier {
         return readShownSessionNames(context);
     }
 
-    public static void updateAlertBody(@NonNull Context context, @NonNull String sessionName,
-                                       @NonNull String callBody) {
-        if (!canPostAlerts(context, sessionName)) return;
-        NotificationManager notificationManager = notificationManager(context);
-        if (notificationManager == null || !isAlertActive(notificationManager, sessionName)) return;
-        notificationManager.notify(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID,
-            buildAlert(context, sessionName, callBody, true));
-        writeAlertBody(context, sessionName, callBody);
-    }
-
-    private static boolean isAlertActive(@NonNull NotificationManager notificationManager,
-                                         @NonNull String sessionName) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
-        String tag = CallToUserNotificationTags.tagFor(sessionName);
-        for (StatusBarNotification active : notificationManager.getActiveNotifications()) {
-            if (active.getId() == NOTIFICATION_ID && tag.equals(active.getTag())) return true;
-        }
-        return false;
-    }
-
     private static boolean canPostAlerts(@NonNull Context context, @NonNull String sessionName) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
@@ -170,11 +150,6 @@ public final class CallToUserAlertNotifier {
         writeShownSessionNames(context, knownSessionNames);
     }
 
-    /**
-     * Posts the stored body of a still-pending alert again, silently, after the owner dismissed it. Does nothing
-     * when no session name is given or when no body is stored for the session (the alert was answered or
-     * cancelled).
-     */
     public static void repostIfStillPending(@NonNull Context context, @Nullable String sessionName) {
         if (sessionName == null || sessionName.isEmpty()) return;
         String storedBody = preferences(context).getString(alertBodyKey(sessionName), null);

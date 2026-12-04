@@ -19,13 +19,6 @@ public final class CallToUserMessageText {
     private CallToUserMessageText() {
     }
 
-    /**
-     * Returns the assistant message written above the last call-to-user tag line: the text from the last
-     * bullet line after the previous tag line, up to the tag line (exclusive), with the leading bullet prefix
-     * removed and trailing whitespace trimmed. A bullet on the tag line itself contributes the text before the tag. Returns null when there is no tag, no bullet line before it, or the
-     * resulting text is empty. The text then goes through the same display transform the in-app owner call window
-     * applies to an owner call body.
-     */
     @Nullable
     public static String fromTranscript(@Nullable String transcript) {
         if (transcript == null) return null;
