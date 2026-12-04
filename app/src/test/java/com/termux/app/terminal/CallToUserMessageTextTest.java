@@ -12,6 +12,7 @@ public class CallToUserMessageTextTest {
 
     private static final String TAG = "<call-to-user>🔴</call-to-user>";
     private static final String BULLET = "⏺ ";
+    private static final String LINUX_BULLET = "● ";
 
     private static final class Case {
         final String name;
@@ -80,7 +81,26 @@ public class CallToUserMessageTextTest {
             null),
         new Case("bullet line that is the tag line's own message",
             BULLET + TAG,
-            null)
+            null),
+        new Case("a Linux message keeps continuation lines, a markdown table, and an indented tag",
+            lines(LINUX_BULLET + "Please approve the plan.", "  The release is ready.",
+                "| Item | Status |", "| --- | --- |", "| Release | Ready |", "  " + TAG),
+            lines("Please approve the plan.", "  The release is ready.",
+                "| Item | Status |", "| --- | --- |", "| Release | Ready |")),
+        new Case("a macOS message keeps continuation lines, a markdown table, and an indented tag",
+            lines(BULLET + "Please approve the plan.", "  The release is ready.",
+                "| Item | Status |", "| --- | --- |", "| Release | Ready |", "  " + TAG),
+            lines("Please approve the plan.", "  The release is ready.",
+                "| Item | Status |", "| --- | --- |", "| Release | Ready |")),
+        new Case("a Linux tool call nearest the tag is not a message",
+            lines(LINUX_BULLET + "A real message", LINUX_BULLET + "Bash(ls -la)", "  ⎿  output", TAG),
+            null),
+        new Case("a macOS tool call nearest the tag is not a message",
+            lines(BULLET + "A real message", BULLET + "Bash(ls -la)", "  ⎿  output", TAG),
+            null),
+        new Case("a Linux tool call before a Linux message does not affect the nearest message",
+            lines(LINUX_BULLET + "Bash(ls -la)", "  ⎿  output", LINUX_BULLET + "Please approve", "  the release", TAG),
+            lines("Please approve", "  the release"))
     );
 
     @Test

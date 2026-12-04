@@ -153,7 +153,7 @@ public class CallToUserAlertNotificationInstrumentedTest {
 
     @Test
     public void sameCallRedetectedAfterRestartIsNotPostedAgain() throws Exception {
-        recordCall(mSessionA, "Same call");
+        recordMacCall(mSessionA, "Same call");
         long firstPostTime = waitForAlert(mNameA, "Same call").getPostTime();
 
         rescanTranscript(mSessionA, "Same call");
@@ -209,7 +209,7 @@ public class CallToUserAlertNotificationInstrumentedTest {
     public void aSessionWithoutAPendingCallPostsNoAlert() throws Exception {
         String handle = mSessionA.mHandle;
         mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
-            .onSessionTextChanged(handle, "⏺ A normal reply with no call\n"));
+            .onSessionTextChanged(handle, "● A normal reply with no call\n"));
 
         Thread.sleep(3_000L);
         assertEquals(0, alertsFor(mNameA).size());
@@ -270,6 +270,13 @@ public class CallToUserAlertNotificationInstrumentedTest {
             .onSessionTextChanged(handle, transcript));
     }
 
+    private void recordMacCall(TerminalSession session, String callText) {
+        String handle = session.mHandle;
+        String transcript = "⏺ " + callText + "\n" + CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
+            .onSessionTextChanged(handle, transcript));
+    }
+
     private void rescanTranscript(TerminalSession session, String callText) {
         String handle = session.mHandle;
         String transcript = transcriptWithCall(callText);
@@ -280,7 +287,7 @@ public class CallToUserAlertNotificationInstrumentedTest {
     }
 
     private static String transcriptWithCall(String callText) {
-        return "⏺ " + callText + "\n" + CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        return "● " + callText + "\n" + CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
     }
 
     private void reloadLedgerAsAfterRestart() throws Exception {
