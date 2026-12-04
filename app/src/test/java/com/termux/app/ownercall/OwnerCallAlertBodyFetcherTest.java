@@ -135,7 +135,6 @@ public class OwnerCallAlertBodyFetcherTest {
     @Test
     public void aLaterFetchForTheSameSessionSupersedesTheEarlierAttempt() {
         RecordingTransport transport = new RecordingTransport();
-        transport.responses.add(document(SESSION_NAME, "stale"));
         transport.responses.add(document(SESSION_NAME, "current"));
         RecordingScheduler scheduler = new RecordingScheduler();
         RecordingListener staleListener = new RecordingListener();
