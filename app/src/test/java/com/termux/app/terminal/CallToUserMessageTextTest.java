@@ -92,6 +92,12 @@ public class CallToUserMessageTextTest {
     }
 
     @Test
+    public void alertBodyOrNoticeKeepsTheMessageAndShowsTheNoticeWhenThereIsNone() {
+        Assert.assertEquals("Please approve", CallToUserMessageText.alertBodyOrNotice("Please approve"));
+        Assert.assertEquals(CallToUserMessageText.UNREADABLE_BODY_NOTICE, CallToUserMessageText.alertBodyOrNotice(null));
+    }
+
+    @Test
     public void fromTranscriptReturnsNullForNullTranscript() {
         Assert.assertNull(CallToUserMessageText.fromTranscript(null));
     }

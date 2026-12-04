@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.ownercall.OwnerCallBodyDisplayText;
@@ -17,6 +18,11 @@ public final class CallToUserMessageText {
         "呼び出しの文章を読み取れませんでした。セッションを開いて内容を確認してください。";
 
     private CallToUserMessageText() {
+    }
+
+    @NonNull
+    public static String alertBodyOrNotice(@Nullable String messageBody) {
+        return messageBody != null ? messageBody : UNREADABLE_BODY_NOTICE;
     }
 
     @Nullable
