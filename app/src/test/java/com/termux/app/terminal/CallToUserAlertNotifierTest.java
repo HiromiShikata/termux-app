@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 
+import androidx.core.app.NotificationCompat;
+
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 
@@ -73,12 +75,35 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
+    public void foregroundAlertUsesSilentGroupAlertBehaviorAndOnlyAlertsOnce() {
+        AppForegroundState.onActivityStarted();
+
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertEquals("silent", notification.getGroup());
+        Assert.assertEquals(NotificationCompat.GROUP_ALERT_SUMMARY,
+            NotificationCompat.getGroupAlertBehavior(notification));
+        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONLY_ALERT_ONCE);
+    }
+
+    @Test
     public void backgroundAlertUsesTheConfiguredSoundAndVibration() {
         CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
 
         Notification notification = alertNotification();
         Assert.assertNotNull(notification.sound);
         Assert.assertNotEquals(0, notification.defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void backgroundAlertDoesNotUseSilentGroupAlertBehavior() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        Notification notification = alertNotification();
+        Assert.assertNull(notification.getGroup());
+        Assert.assertNotEquals(NotificationCompat.GROUP_ALERT_SUMMARY,
+            NotificationCompat.getGroupAlertBehavior(notification));
     }
 
     @Test
