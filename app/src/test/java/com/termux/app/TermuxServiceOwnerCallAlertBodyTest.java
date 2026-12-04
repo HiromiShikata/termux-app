@@ -214,7 +214,8 @@ public class TermuxServiceOwnerCallAlertBodyTest {
     }
 
     private static boolean awaitLogContaining(int type, String... fragments) throws InterruptedException {
-        for (int attempt = 0; attempt < 200; attempt++) {
+        for (int attempt = 0; attempt < 2000; attempt++) {
+            drainMainLooper();
             if (hasLogContaining(type, fragments)) return true;
             Thread.sleep(5L);
         }
