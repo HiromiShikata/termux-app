@@ -1392,8 +1392,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 + "\" could not be fetched: the session definition URL is empty");
             return;
         }
+        long alertedAtMillis = callTimeForSession(sessionName);
         mCallToUserAlertDefinitionRepository.loadForRebuild(sessionDefinitionUrl,
-            result -> startOwnerCallAlertBodyFetch(sessionName, callTimeForSession(sessionName),
+            result -> startOwnerCallAlertBodyFetch(sessionName, alertedAtMillis,
                 sessionDefinitionUrl, result.getEntries()),
             exception -> Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
                 + "\" could not be fetched: session definitions failed to load: " + exception.getMessage()));
