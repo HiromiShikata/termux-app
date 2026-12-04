@@ -10,6 +10,7 @@ permissions: {}
 jobs:
   trigger-termux-library-builds:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
       - name: Set vars
         run: echo "TERMUX_LIB_VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_ENV # Do not include "v" prefix
