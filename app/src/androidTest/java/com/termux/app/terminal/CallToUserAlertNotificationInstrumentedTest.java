@@ -2,8 +2,10 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.app.Instrumentation;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -11,6 +13,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Environment;
 import android.service.notification.StatusBarNotification;
 
@@ -40,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class CallToUserAlertNotificationInstrumentedTest {
@@ -71,6 +75,10 @@ public class CallToUserAlertNotificationInstrumentedTest {
         SharedPreferences preferences = mContext.getSharedPreferences(
             CallToUserAlertNotifier.PREFERENCES_NAME, Context.MODE_PRIVATE);
         assertTrue(preferences.edit().clear().commit());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            mInstrumentation.getUiAutomation().grantRuntimePermission(mContext.getPackageName(),
+                Manifest.permission.POST_NOTIFICATIONS);
+        }
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         mNameA = "alert-a-" + suffix;
         mNameB = "alert-b-" + suffix;
@@ -179,7 +187,32 @@ public class CallToUserAlertNotificationInstrumentedTest {
 
         waitUntil(() -> currentSessionOf(tapped) == mSessionA);
         assertEquals(mSessionA, currentSessionOf(tapped));
+        assertEquals("tapping must not remove the pending call alert", 1, alertsFor(mNameA).size());
         captureTapped();
+    }
+
+    @Test
+    public void swipingTheAlertAwayRepostsItSilentlyWhileTheCallIsPending() throws Exception {
+        recordCall(mSessionA, "Still pending");
+        StatusBarNotification alert = waitForAlert(mNameA, "Still pending");
+
+        mNotificationManager.cancel(CallToUserNotificationTags.tagFor(mNameA), CallToUserAlertNotifier.NOTIFICATION_ID);
+        alert.getNotification().deleteIntent.send();
+
+        StatusBarNotification reposted = waitForAlert(mNameA, "Still pending");
+        assertEquals(1, alertsFor(mNameA).size());
+        assertNull("the repost must not sound again", reposted.getNotification().sound);
+        assertEquals(0, reposted.getNotification().defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void aSessionWithoutAPendingCallPostsNoAlert() throws Exception {
+        String handle = mSessionA.mHandle;
+        mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
+            .onSessionTextChanged(handle, "⏺ A normal reply with no call\n"));
+
+        Thread.sleep(3_000L);
+        assertEquals(0, alertsFor(mNameA).size());
     }
 
     @Test
@@ -232,18 +265,22 @@ public class CallToUserAlertNotificationInstrumentedTest {
 
     private void recordCall(TerminalSession session, String callText) {
         String handle = session.mHandle;
-        String transcript = CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        String transcript = transcriptWithCall(callText);
         mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
             .onSessionTextChanged(handle, transcript));
     }
 
     private void rescanTranscript(TerminalSession session, String callText) {
         String handle = session.mHandle;
-        String transcript = CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        String transcript = transcriptWithCall(callText);
         mInstrumentation.runOnMainSync(() -> {
             mService.getCallToUserTagController().forgetSession(handle);
             mService.getCallToUserTagController().onSessionTextChanged(handle, transcript);
         });
+    }
+
+    private static String transcriptWithCall(String callText) {
+        return "⏺ " + callText + "\n" + CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
     }
 
     private void reloadLedgerAsAfterRestart() throws Exception {
@@ -289,22 +326,22 @@ public class CallToUserAlertNotificationInstrumentedTest {
     }
 
     private StatusBarNotification waitForAlert(String sessionName, String callText) throws Exception {
+        AtomicReference<StatusBarNotification> found = new AtomicReference<>();
         waitUntil(() -> {
-            for (StatusBarNotification active : alertsFor(sessionName)) {
-                if (callText.equals(active.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)
-                    .toString())) {
-                    return true;
-                }
-            }
-            return false;
+            found.set(findAlert(sessionName, callText));
+            return found.get() != null;
         });
+        return found.get();
+    }
+
+    private StatusBarNotification findAlert(String sessionName, String callText) {
         for (StatusBarNotification active : alertsFor(sessionName)) {
             if (callText.equals(active.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)
                 .toString())) {
                 return active;
             }
         }
-        throw new AssertionError("alert with the call text disappeared");
+        return null;
     }
 
     private List<StatusBarNotification> alertsFor(String sessionName) {

@@ -292,6 +292,10 @@
             android:name=".app.apkupdate.ApkInstallStatusReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".app.terminal.CallToUserAlertDismissReceiver"
+            android:exported="false" />
+
 
         <service
             android:name=".app.TermuxService"

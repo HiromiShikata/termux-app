@@ -4,14 +4,19 @@ import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.media.AudioAttributes;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -54,37 +59,6 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
-    public void bodyUpdateReplacesTheAlertTextInPlaceWithoutSoundingAgain() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Notification notification = alertNotification();
-        Assert.assertEquals(BODY, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
-        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONLY_ALERT_ONCE);
-        Assert.assertEquals(0, notification.flags & Notification.FLAG_AUTO_CANCEL);
-        Assert.assertEquals(1, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
-    public void bodyUpdateDoesNotReplaceAnAlertTheOwnerSwipedAway() {
-        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
-        ((NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE))
-            .cancel(CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
-
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
-    public void bodyUpdateIsIgnoredWhenNoAlertIsShownForTheSession() {
-        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
-
-        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
-    }
-
-    @Test
     public void alertChannelPlaysTheBundledChimeAndRemovesTheLegacyChannel() {
         NotificationManager manager = (NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel(LEGACY_CHANNEL_ID, "legacy",
@@ -113,6 +87,119 @@ public class CallToUserAlertNotifierTest {
 
         Notification notification = alertNotification();
         Assert.assertEquals(0, notification.defaults & Notification.DEFAULT_SOUND);
+    }
+
+    @Test
+    public void postedAlertIsOngoingAndHasADeleteIntent() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
+
+        Notification notification = alertNotification();
+        Assert.assertNotNull(notification.deleteIntent);
+        Assert.assertNotEquals(0, notification.flags & Notification.FLAG_ONGOING_EVENT);
+        Assert.assertEquals(0, notification.flags & Notification.FLAG_AUTO_CANCEL);
+    }
+
+    @Test
+    public void alertTapOpensTermuxActivityWithTheSessionName() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
+
+        Intent tapIntent = Shadows.shadowOf(alertNotification().contentIntent).getSavedIntent();
+        Assert.assertEquals(TermuxActivity.class.getName(), tapIntent.getComponent().getClassName());
+        Assert.assertEquals(SESSION_NAME,
+            tapIntent.getStringExtra(CallToUserAlertNotifier.EXTRA_CALL_TO_USER_SESSION_NAME));
+    }
+
+    @Test
+    public void repostIfStillPendingPostsTheStoredBodyWithOnlyAlertOnce() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+
+        Notification reposted = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertNotNull(reposted);
+        Assert.assertEquals(BODY, reposted.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertNotEquals(0, reposted.flags & Notification.FLAG_ONLY_ALERT_ONCE);
+        Assert.assertEquals(1, mNotifications.getAllNotifications().size());
+    }
+
+    @Test
+    public void repostIfStillPendingPostsTheAlertWithoutSoundOrVibration() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+
+        Notification reposted = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertNotNull(reposted);
+        Assert.assertNull(reposted.sound);
+        Assert.assertEquals(0, reposted.defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void repostIfStillPendingPostsNothingWhenNothingIsStoredForTheSession() {
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+    }
+
+    @Test
+    public void repostIfStillPendingPostsNothingAfterTheReplyCancelsPendingAlerts() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        CallToUserAlertNotifier.cancelAlertsNotPending(mContext, Collections.<String>emptySet());
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+    }
+
+    @Test
+    public void repostIfStillPendingPostsNothingForANullOrEmptySessionName() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        for (String sessionName : Arrays.asList(null, "")) {
+            CallToUserAlertNotifier.repostIfStillPending(mContext, sessionName);
+            Assert.assertEquals("session name: " + sessionName, 0, mNotifications.getAllNotifications().size());
+        }
+    }
+
+    @Test
+    public void dismissingThePendingAlertRepostsItThroughTheDismissReceiver() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        PendingIntent deleteIntent = alertNotification().deleteIntent;
+        Assert.assertNotNull(deleteIntent);
+        dismissAlert(SESSION_NAME);
+
+        Intent receiverIntent = Shadows.shadowOf(deleteIntent).getSavedIntent();
+        Assert.assertTrue(Shadows.shadowOf(deleteIntent).isBroadcastIntent());
+        Assert.assertEquals(CallToUserAlertDismissReceiver.class.getName(),
+            receiverIntent.getComponent().getClassName());
+        new CallToUserAlertDismissReceiver().onReceive(mContext, receiverIntent);
+
+        Notification reposted = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertNotNull(reposted);
+        Assert.assertEquals(BODY, reposted.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertNotEquals(0, reposted.flags & Notification.FLAG_ONLY_ALERT_ONCE);
+    }
+
+    @Test
+    public void dismissReceiverRepostsNothingWhenTheIntentCarriesNoSessionName() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        new CallToUserAlertDismissReceiver().onReceive(mContext, new Intent());
+        new CallToUserAlertDismissReceiver().onReceive(mContext, null);
+
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+    }
+
+    private void dismissAlert(String sessionName) {
+        ((NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE))
+            .cancel(CallToUserNotificationTags.tagFor(sessionName), CallToUserAlertNotifier.NOTIFICATION_ID);
     }
 
     private Notification alertNotification() {

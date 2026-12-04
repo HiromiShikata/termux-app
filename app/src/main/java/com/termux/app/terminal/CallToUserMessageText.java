@@ -1,0 +1,91 @@
+package com.termux.app.terminal;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.ownercall.OwnerCallBodyDisplayText;
+
+import java.util.Arrays;
+import java.util.regex.Pattern;
+
+public final class CallToUserMessageText {
+
+    private static final String TAG_OPEN = "<call-to-user>";
+    private static final String TAG_CLOSE = "</call-to-user>";
+    private static final String BULLET_PREFIX = "⏺ ";
+    private static final String UNREADABLE_NOTICE = "呼び出しの文章を読み取れませんでした。セッションを開いて確認してください。";
+    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ (?=[A-Za-z_]*[a-z])[A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
+
+    private CallToUserMessageText() {
+    }
+
+    public static final class AlertBody {
+        @NonNull
+        public final String text;
+        @Nullable
+        public final String errorLogMessage;
+
+        AlertBody(@NonNull String text, @Nullable String errorLogMessage) {
+            this.text = text;
+            this.errorLogMessage = errorLogMessage;
+        }
+    }
+
+    @NonNull
+    public static AlertBody alertBodyFor(@NonNull String sessionName, @Nullable String messageBody) {
+        if (messageBody != null) return new AlertBody(messageBody, null);
+        return new AlertBody(UNREADABLE_NOTICE, unreadableLogMessage(sessionName));
+    }
+
+    @NonNull
+    private static String unreadableLogMessage(@NonNull String sessionName) {
+        return "The call alert of session \"" + sessionName + "\" could not read the call message from the transcript: "
+            + "no assistant text bullet was found above the tag, the nearest bullet is a tool call, or the text is blank";
+    }
+
+    @Nullable
+    public static String fromTranscript(@Nullable String transcript) {
+        if (transcript == null) return null;
+        String[] lines = transcript.split("\n", -1);
+        int tagLine = lastIndexContaining(lines, TAG_CLOSE);
+        if (tagLine < 0) return null;
+        int tagStartLine = lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine + 1), TAG_OPEN);
+        if (tagStartLine < 0) return null;
+        int tagOpenIndex = lines[tagStartLine].lastIndexOf(TAG_OPEN);
+        int previousTagLine = tagLine == 0 ? -1 : lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine), TAG_CLOSE);
+        int bulletLine = lastBulletLineInRange(lines, previousTagLine + 1, tagStartLine);
+        if (bulletLine < 0 || TOOL_CALL_BULLET.matcher(lines[bulletLine]).find()) return null;
+
+        StringBuilder message = new StringBuilder();
+        if (bulletLine == tagStartLine) {
+            message.append(lines[tagStartLine].substring(BULLET_PREFIX.length(), tagOpenIndex));
+        } else {
+            message.append(lines[bulletLine].substring(BULLET_PREFIX.length()));
+            for (int index = bulletLine + 1; index < tagStartLine; index++) {
+                message.append('\n').append(lines[index]);
+            }
+            String textBeforeTag = lines[tagStartLine].substring(0, tagOpenIndex);
+            if (!textBeforeTag.isEmpty()) {
+                message.append('\n').append(textBeforeTag);
+            }
+        }
+        String text = message.toString().replaceAll("\\s+$", "");
+        if (text.isEmpty()) return null;
+        String displayText = OwnerCallBodyDisplayText.of(text).getText();
+        return displayText.isEmpty() ? null : displayText;
+    }
+
+    private static int lastIndexContaining(String[] lines, String fragment) {
+        for (int index = lines.length - 1; index >= 0; index--) {
+            if (lines[index].contains(fragment)) return index;
+        }
+        return -1;
+    }
+
+    private static int lastBulletLineInRange(String[] lines, int fromLine, int toLine) {
+        for (int index = toLine; index >= fromLine; index--) {
+            if (lines[index].startsWith(BULLET_PREFIX)) return index;
+        }
+        return -1;
+    }
+}
