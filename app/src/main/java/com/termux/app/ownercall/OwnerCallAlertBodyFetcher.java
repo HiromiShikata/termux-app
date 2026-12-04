@@ -61,6 +61,9 @@ public final class OwnerCallAlertBodyFetcher {
                 "no call at or after the alert time was found");
         } catch (IOException exception) {
             fail(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt, exception.getMessage());
+        } catch (RuntimeException exception) {
+            fail(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt,
+                exception.getClass().getName() + ": " + exception.getMessage());
         }
     }
 
