@@ -68,6 +68,7 @@ jobs:
   select-tests:
     name: Select affected instrumentation tests
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     outputs:
       gradle-test-args: ${{ steps.select.outputs.gradle-test-args }}
       mode: ${{ steps.select.outputs.mode }}

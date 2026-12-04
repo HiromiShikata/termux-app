@@ -11,6 +11,7 @@ concurrency:
 jobs:
   restore_artifact_links:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: write
