@@ -266,6 +266,44 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
+    public void updateAlertBodyRepostsTheShownAlertAndSwipeRepostKeepsTheNewText() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+
+        String updatedBody = "The complete call body.";
+        Assert.assertTrue(CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME,
+            updatedBody));
+
+        Notification updated = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertNotNull(updated);
+        Assert.assertEquals(updatedBody, updated.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertEquals(updatedBody, updated.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString());
+        Assert.assertNotEquals(0, updated.flags & Notification.FLAG_ONLY_ALERT_ONCE);
+        Assert.assertNotEquals(0, updated.flags & Notification.FLAG_ONGOING_EVENT);
+        Assert.assertNull(updated.sound);
+        Assert.assertEquals(0, updated.defaults & Notification.DEFAULT_VIBRATE);
+
+        dismissAlert(SESSION_NAME);
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+        Notification reposted = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertEquals(updatedBody, reposted.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertEquals(updatedBody, reposted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString());
+    }
+
+    @Test
+    public void updateAlertBodyReturnsFalseAndPostsNothingWhenTheAlertIsNotShown() {
+        Assert.assertFalse(CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, "new body"));
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        CallToUserAlertNotifier.cancelAlertsNotPending(mContext, Collections.<String>emptySet());
+
+        Assert.assertFalse(CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, "new body"));
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+    }
+
+    @Test
     public void dismissReceiverRepostsNothingWhenTheIntentCarriesNoSessionName() {
         CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
         dismissAlert(SESSION_NAME);
