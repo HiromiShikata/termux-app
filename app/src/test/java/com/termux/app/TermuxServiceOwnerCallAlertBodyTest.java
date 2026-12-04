@@ -121,6 +121,20 @@ public class TermuxServiceOwnerCallAlertBodyTest {
     }
 
     @Test
+    public void retriesSessionDefinitionsAndUpdatesTheAlertWithTheFullOwnerCallBody() throws Exception {
+        addRunningSession();
+        server.failNextDefinitionsRequest();
+        server.answerWithDefinitionsAndOwnerCall();
+
+        service.getCallToUserTagController().onSessionTextChanged(
+            sessionHandle, "⏺ " + SCREEN_BODY + "\n<call-to-user>🔴</call-to-user>");
+
+        Notification notification = awaitNotificationBody(FULL_BODY, 6000);
+        Assert.assertEquals(FULL_BODY,
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+    }
+
+    @Test
     public void keepsTheScreenBodyAndLogsWhenSessionIsNotInAnyProject() throws Exception {
         addRunningSession();
         server.answerWithDefinitionsForOtherSession();
@@ -158,7 +172,12 @@ public class TermuxServiceOwnerCallAlertBodyTest {
     }
 
     private Notification awaitNotificationBody(String expectedBody) throws InterruptedException {
-        for (int attempt = 0; attempt < 2000; attempt++) {
+        return awaitNotificationBody(expectedBody, 2000);
+    }
+
+    private Notification awaitNotificationBody(String expectedBody, int maximumAttempts)
+        throws InterruptedException {
+        for (int attempt = 0; attempt < maximumAttempts; attempt++) {
             drainMainLooper();
             Notification notification = notifications.getNotification(
                 CallToUserNotificationTags.tagFor(SESSION_NAME),
