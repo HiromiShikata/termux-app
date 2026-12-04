@@ -60,6 +60,9 @@ public class CallToUserMessageTextTest {
         new Case("a bullet on the tag line never falls back to an older message",
             lines(BULLET + "Bash(git status)", "  On branch main", BULLET + "Approve " + TAG),
             "Approve"),
+        new Case("a tool call bullet with output containing a tag yields no message",
+            lines(BULLET + "Bash(cat CallToUserMessageTextTest.java)", "private static final String TAG = \"" + TAG + "\";", "more output", TAG),
+            null),
         new Case("bullet line that is the tag line's own message",
             BULLET + TAG,
             null)

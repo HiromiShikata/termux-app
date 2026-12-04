@@ -5,11 +5,13 @@ import androidx.annotation.Nullable;
 import com.termux.app.ownercall.OwnerCallBodyDisplayText;
 
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 public final class CallToUserMessageText {
 
     private static final String TAG_OPEN = "<call-to-user>";
     private static final String BULLET_PREFIX = "⏺ ";
+    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ [A-Za-z_][A-Za-z0-9_]*\\(");
 
     public static final String UNREADABLE_BODY_NOTICE =
         "呼び出しの文章を読み取れませんでした。セッションを開いて内容を確認してください。";
@@ -32,7 +34,7 @@ public final class CallToUserMessageText {
         if (tagLine < 0) return null;
         int previousTagLine = tagLine == 0 ? -1 : lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine), TAG_OPEN);
         int bulletLine = lastBulletLineInRange(lines, previousTagLine + 1, tagLine);
-        if (bulletLine < 0) return null;
+        if (bulletLine < 0 || TOOL_CALL_BULLET.matcher(lines[bulletLine]).find()) return null;
 
         StringBuilder message = new StringBuilder();
         if (bulletLine == tagLine) {
