@@ -3,6 +3,8 @@ package com.termux.app.terminal;
 import org.junit.Assert;
 import org.junit.Test;
 
+import com.termux.app.ownercall.OwnerCallBodyDisplayText;
+
 import java.util.Arrays;
 import java.util.List;
 
@@ -60,6 +62,15 @@ public class CallToUserMessageTextTest {
             Assert.assertEquals(testCase.name, testCase.expected,
                 CallToUserMessageText.fromTranscript(testCase.transcript));
         }
+    }
+
+    @Test
+    public void fromTranscriptAppliesTheSameDisplayTransformAsTheOwnerCallWindow() {
+        String rawBody = "Please check <copy>the id</copy>\n> quoted line";
+        String transcript = lines("⏺ " + rawBody, "<call-to-user>🔴</call-to-user>");
+
+        Assert.assertEquals(OwnerCallBodyDisplayText.of(rawBody).getText(),
+            CallToUserMessageText.fromTranscript(transcript));
     }
 
     @Test

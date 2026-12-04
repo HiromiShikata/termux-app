@@ -145,6 +145,7 @@ public final class CallToUserAlertNotifier {
             .setSound(NotificationUtils.getNotificationSoundUri(context))
             .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
             .setOnlyAlertOnce(onlyAlertOnce)
+            .setSilent(onlyAlertOnce)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(tapIntent)

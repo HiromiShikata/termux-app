@@ -157,6 +157,21 @@ public class CallToUserAlertNotifierTest {
     }
 
     @Test
+    public void repostIfStillPendingPostsTheAlertWithoutSoundOrVibration() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, "🔴");
+        CallToUserAlertNotifier.updateAlertBody(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
+
+        Notification reposted = mNotifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), CallToUserAlertNotifier.NOTIFICATION_ID);
+        Assert.assertNotNull(reposted);
+        Assert.assertNull(reposted.sound);
+        Assert.assertEquals(0, reposted.defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
     public void repostIfStillPendingPostsNothingWhenNothingIsStoredForTheSession() {
         CallToUserAlertNotifier.repostIfStillPending(mContext, SESSION_NAME);
 
