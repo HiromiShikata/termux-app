@@ -2,6 +2,7 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -185,7 +186,32 @@ public class CallToUserAlertNotificationInstrumentedTest {
 
         waitUntil(() -> currentSessionOf(tapped) == mSessionA);
         assertEquals(mSessionA, currentSessionOf(tapped));
+        assertEquals("tapping must not remove the pending call alert", 1, alertsFor(mNameA).size());
         captureTapped();
+    }
+
+    @Test
+    public void swipingTheAlertAwayRepostsItSilentlyWhileTheCallIsPending() throws Exception {
+        recordCall(mSessionA, "Still pending");
+        StatusBarNotification alert = waitForAlert(mNameA, "Still pending");
+
+        mNotificationManager.cancel(CallToUserNotificationTags.tagFor(mNameA), CallToUserAlertNotifier.NOTIFICATION_ID);
+        alert.getNotification().deleteIntent.send();
+
+        StatusBarNotification reposted = waitForAlert(mNameA, "Still pending");
+        assertEquals(1, alertsFor(mNameA).size());
+        assertNull("the repost must not sound again", reposted.getNotification().sound);
+        assertEquals(0, reposted.getNotification().defaults & Notification.DEFAULT_VIBRATE);
+    }
+
+    @Test
+    public void aSessionWithoutAPendingCallPostsNoAlert() throws Exception {
+        String handle = mSessionA.mHandle;
+        mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
+            .onSessionTextChanged(handle, "⏺ A normal reply with no call\n"));
+
+        Thread.sleep(3_000L);
+        assertEquals(0, alertsFor(mNameA).size());
     }
 
     @Test
