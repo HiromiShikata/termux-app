@@ -37,6 +37,10 @@ public final class CallToUserMessageText {
             for (int index = bulletLine + 1; index < tagLine; index++) {
                 message.append('\n').append(lines[index]);
             }
+            String textBeforeTag = lines[tagLine].substring(0, lines[tagLine].indexOf(TAG_OPEN));
+            if (!textBeforeTag.isEmpty()) {
+                message.append('\n').append(textBeforeTag);
+            }
         }
         String text = message.toString().replaceAll("\\s+$", "");
         if (text.isEmpty()) return null;
