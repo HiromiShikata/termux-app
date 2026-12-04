@@ -12,14 +12,21 @@ public final class CallToUserMessageText {
 
     private static final String TAG_OPEN = "<call-to-user>";
     private static final String BULLET_PREFIX = "⏺ ";
+    private static final String UNREADABLE_NOTICE = "呼び出しの文章を読み取れませんでした。セッションを開いて確認してください。";
     private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ [A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
 
     private CallToUserMessageText() {
     }
 
     @NonNull
-    public static String alertBodyOrEmpty(@Nullable String messageBody) {
-        return messageBody != null ? messageBody : "";
+    public static String alertBodyOrUnreadableNotice(@Nullable String messageBody) {
+        return messageBody != null ? messageBody : UNREADABLE_NOTICE;
+    }
+
+    @NonNull
+    public static String unreadableLogMessage(@NonNull String sessionName) {
+        return "The call alert of session \"" + sessionName + "\" could not read the call message from the transcript: "
+            + "no call message was found above the tag, so the alert shows the unreadable notice";
     }
 
     @Nullable
