@@ -92,9 +92,24 @@ public class CallToUserMessageTextTest {
     }
 
     @Test
-    public void alertBodyOrEmptyKeepsTheMessageAndHasNoBodyTextWhenThereIsNone() {
-        Assert.assertEquals("Please approve", CallToUserMessageText.alertBodyOrEmpty("Please approve"));
-        Assert.assertEquals("", CallToUserMessageText.alertBodyOrEmpty(null));
+    public void alertBodyOrUnreadableNoticeKeepsTheMessageAndShowsTheErrorWhenThereIsNone() {
+        Assert.assertEquals("Please approve", CallToUserMessageText.alertBodyOrUnreadableNotice("Please approve"));
+        Assert.assertEquals("呼び出しの文章を読み取れませんでした。セッションを開いて確認してください。",
+            CallToUserMessageText.alertBodyOrUnreadableNotice(null));
+    }
+
+    @Test
+    public void alertBodyOrUnreadableNoticeNeverPresentsTheNoticeAsAMessageOrAnEmptyBody() {
+        String body = CallToUserMessageText.alertBodyOrUnreadableNotice(null);
+        Assert.assertFalse(body.isEmpty());
+        Assert.assertNotEquals(TAG, body);
+    }
+
+    @Test
+    public void unreadableLogMessageNamesTheSessionAndTheReason() {
+        String message = CallToUserMessageText.unreadableLogMessage("worker-35907");
+        Assert.assertTrue(message.contains("\"worker-35907\""));
+        Assert.assertTrue(message.contains("could not read the call message"));
     }
 
     @Test
