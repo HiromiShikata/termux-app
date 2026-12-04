@@ -41,6 +41,7 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
@@ -325,22 +326,22 @@ public class CallToUserAlertNotificationInstrumentedTest {
     }
 
     private StatusBarNotification waitForAlert(String sessionName, String callText) throws Exception {
+        AtomicReference<StatusBarNotification> found = new AtomicReference<>();
         waitUntil(() -> {
-            for (StatusBarNotification active : alertsFor(sessionName)) {
-                if (callText.equals(active.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)
-                    .toString())) {
-                    return true;
-                }
-            }
-            return false;
+            found.set(findAlert(sessionName, callText));
+            return found.get() != null;
         });
+        return found.get();
+    }
+
+    private StatusBarNotification findAlert(String sessionName, String callText) {
         for (StatusBarNotification active : alertsFor(sessionName)) {
             if (callText.equals(active.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)
                 .toString())) {
                 return active;
             }
         }
-        throw new AssertionError("alert with the call text disappeared");
+        return null;
     }
 
     private List<StatusBarNotification> alertsFor(String sessionName) {
