@@ -38,6 +38,7 @@ public final class CallToUserAlertNotifier {
     static final String PREFERENCES_NAME = "call_to_user_alerts";
     private static final String PREFERENCES_KEY_ALERTED_IDENTITIES = "alerted_identities";
     private static final String PREFERENCES_KEY_SHOWN_SESSION_NAMES = "shown_session_names";
+    private static final String PREFERENCES_KEY_ALERT_BODY_PREFIX = "alert_body_";
     private static final long[] VIBRATION_PATTERN_MILLIS = {0L, 250L, 250L, 250L};
 
     private CallToUserAlertNotifier() {
@@ -87,6 +88,7 @@ public final class CallToUserAlertNotifier {
         Set<String> shownSessionNames = readShownSessionNames(context);
         shownSessionNames.add(sessionName);
         writeShownSessionNames(context, shownSessionNames);
+        writeAlertBody(context, sessionName, callText);
     }
 
     @NonNull
@@ -101,6 +103,7 @@ public final class CallToUserAlertNotifier {
         if (notificationManager == null || !isAlertActive(notificationManager, sessionName)) return;
         notificationManager.notify(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID,
             buildAlert(context, sessionName, callBody, true));
+        writeAlertBody(context, sessionName, callBody);
     }
 
     private static boolean isAlertActive(@NonNull NotificationManager notificationManager,
@@ -129,6 +132,8 @@ public final class CallToUserAlertNotifier {
                                            @NonNull String text, boolean onlyAlertOnce) {
         PendingIntent tapIntent = PendingIntent.getActivity(context, 0,
             buildTapIntent(context, sessionName), pendingIntentFlags());
+        PendingIntent dismissIntent = PendingIntent.getBroadcast(context, 0,
+            buildDismissIntent(context, sessionName), pendingIntentFlags());
         return new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(sessionName)
@@ -139,7 +144,10 @@ public final class CallToUserAlertNotifier {
             .setSound(NotificationUtils.getNotificationSoundUri(context))
             .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
             .setOnlyAlertOnce(onlyAlertOnce)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setContentIntent(tapIntent)
+            .setDeleteIntent(dismissIntent)
             .build();
     }
 
@@ -150,14 +158,44 @@ public final class CallToUserAlertNotifier {
         knownSessionNames.addAll(activeAlertSessionNames(notificationManager));
         Set<String> sessionNamesToCancel =
             CallToUserAlertCancellation.sessionsToCancel(knownSessionNames, pendingSessionNames);
+        SharedPreferences.Editor editor = preferences(context).edit();
         for (String sessionName : sessionNamesToCancel) {
             notificationManager.cancel(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID);
             knownSessionNames.remove(sessionName);
+            editor.remove(alertBodyKey(sessionName));
         }
+        editor.commit();
         writeShownSessionNames(context, knownSessionNames);
     }
 
-    public static void repostIfStillPending(@NonNull Context context, @NonNull String sessionName) {
+    /**
+     * Posts the stored body of a still-pending alert again, silently, after the owner dismissed it. Does nothing
+     * when no session name is given or when no body is stored for the session (the alert was answered or
+     * cancelled).
+     */
+    public static void repostIfStillPending(@NonNull Context context, @Nullable String sessionName) {
+        if (sessionName == null || sessionName.isEmpty()) return;
+        String storedBody = preferences(context).getString(alertBodyKey(sessionName), null);
+        if (storedBody == null) {
+            Logger.logWarn(LOG_TAG, "The call alert of session \"" + sessionName
+                + "\" was dismissed but no body is stored, so it is not shown again");
+            return;
+        }
+        if (!canPostAlerts(context, sessionName)) return;
+        NotificationManager notificationManager = notificationManager(context);
+        if (notificationManager == null) return;
+        notificationManager.notify(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID,
+            buildAlert(context, sessionName, storedBody, true));
+    }
+
+    @NonNull
+    private static String alertBodyKey(@NonNull String sessionName) {
+        return PREFERENCES_KEY_ALERT_BODY_PREFIX + sessionName;
+    }
+
+    private static void writeAlertBody(@NonNull Context context, @NonNull String sessionName,
+                                       @NonNull String body) {
+        preferences(context).edit().putString(alertBodyKey(sessionName), body).commit();
     }
 
     @NonNull
@@ -196,6 +234,13 @@ public final class CallToUserAlertNotifier {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         intent.putExtra(EXTRA_CALL_TO_USER_SESSION_NAME, sessionName);
         intent.setData(Uri.parse(TAP_DATA_SCHEME + "://session/" + Uri.encode(sessionName)));
+        return intent;
+    }
+
+    @NonNull
+    static Intent buildDismissIntent(@NonNull Context context, @NonNull String sessionName) {
+        Intent intent = new Intent(context, CallToUserAlertDismissReceiver.class);
+        intent.putExtra(EXTRA_CALL_TO_USER_SESSION_NAME, sessionName);
         return intent;
     }
 

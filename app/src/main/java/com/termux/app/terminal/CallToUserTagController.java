@@ -1,5 +1,7 @@
 package com.termux.app.terminal;
 
+import androidx.annotation.Nullable;
+
 import com.termux.app.outputtag.OutputTagOccurrence;
 
 import java.util.HashMap;
@@ -15,6 +17,15 @@ public final class CallToUserTagController {
         default void onCallToUserInScan(String sessionKey, String reason, String callCycleKey,
                                         boolean mayAlert) {
             onCallToUser(sessionKey, reason, callCycleKey);
+        }
+
+        /**
+         * @param messageBody the assistant message the call was made with, or null when it is not the call that
+         *                    will alert or its message could not be read from the transcript.
+         */
+        default void onCallToUserInScan(String sessionKey, String reason, String callCycleKey,
+                                        boolean mayAlert, @Nullable String messageBody) {
+            onCallToUserInScan(sessionKey, reason, callCycleKey, mayAlert);
         }
 
         default boolean hasAlertedCall(String sessionKey, String callCycleKey, String tagValue) {
@@ -44,8 +55,10 @@ public final class CallToUserTagController {
             OutputTagOccurrence call = newCalls.get(index);
             boolean newlyAppended = firstNewIndex + index >= previouslySeenCount;
             boolean newest = index == newCalls.size() - 1;
+            boolean mayAlert = newest && newlyAppended;
+            String messageBody = mayAlert ? CallToUserMessageText.fromTranscript(screenText) : null;
             callTrigger.onCallToUserInScan(sessionKey, call.getValue(), call.getDeduplicationKey(),
-                newest && newlyAppended);
+                mayAlert, messageBody);
         }
         mVisibleCallsBySessionKey.put(sessionKey, visibleCalls);
     }
