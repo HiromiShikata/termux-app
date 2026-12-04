@@ -18,15 +18,28 @@ public final class CallToUserMessageText {
     private CallToUserMessageText() {
     }
 
-    @NonNull
-    public static String alertBodyOrUnreadableNotice(@Nullable String messageBody) {
-        return messageBody != null ? messageBody : UNREADABLE_NOTICE;
+    public static final class AlertBody {
+        @NonNull
+        public final String text;
+        @Nullable
+        public final String errorLogMessage;
+
+        AlertBody(@NonNull String text, @Nullable String errorLogMessage) {
+            this.text = text;
+            this.errorLogMessage = errorLogMessage;
+        }
     }
 
     @NonNull
-    public static String unreadableLogMessage(@NonNull String sessionName) {
+    public static AlertBody alertBodyFor(@NonNull String sessionName, @Nullable String messageBody) {
+        if (messageBody != null) return new AlertBody(messageBody, null);
+        return new AlertBody(UNREADABLE_NOTICE, unreadableLogMessage(sessionName));
+    }
+
+    @NonNull
+    private static String unreadableLogMessage(@NonNull String sessionName) {
         return "The call alert of session \"" + sessionName + "\" could not read the call message from the transcript: "
-            + "no call message was found above the tag, so the alert shows the unreadable notice";
+            + "no call message text was found above the tag (no text line before it, the nearest line is a tool call, or the text is blank)";
     }
 
     @Nullable

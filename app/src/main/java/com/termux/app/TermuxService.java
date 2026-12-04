@@ -1355,11 +1355,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
     private void postCallToUserAlert(@NonNull String sessionName, @Nullable String messageBody) {
-        if (messageBody == null) {
-            Logger.logError(LOG_TAG, CallToUserMessageText.unreadableLogMessage(sessionName));
+        CallToUserMessageText.AlertBody alertBody = CallToUserMessageText.alertBodyFor(sessionName, messageBody);
+        if (alertBody.errorLogMessage != null) {
+            Logger.logError(LOG_TAG, alertBody.errorLogMessage);
         }
-        CallToUserAlertNotifier.postAlert(this, sessionName,
-            CallToUserMessageText.alertBodyOrUnreadableNotice(messageBody));
+        CallToUserAlertNotifier.postAlert(this, sessionName, alertBody.text);
     }
 
     public synchronized void pruneSessionNewActivityStoreToLiveSessions() {

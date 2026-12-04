@@ -186,6 +186,17 @@ public class CallToUserAlertNotifierTest {
         Assert.assertNotEquals(0, reposted.flags & Notification.FLAG_ONLY_ALERT_ONCE);
     }
 
+    @Test
+    public void dismissReceiverRepostsNothingWhenTheIntentCarriesNoSessionName() {
+        CallToUserAlertNotifier.postAlert(mContext, SESSION_NAME, BODY);
+        dismissAlert(SESSION_NAME);
+
+        new CallToUserAlertDismissReceiver().onReceive(mContext, new Intent());
+        new CallToUserAlertDismissReceiver().onReceive(mContext, null);
+
+        Assert.assertEquals(0, mNotifications.getAllNotifications().size());
+    }
+
     private void dismissAlert(String sessionName) {
         ((NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE))
             .cancel(CallToUserNotificationTags.tagFor(sessionName), CallToUserAlertNotifier.NOTIFICATION_ID);
