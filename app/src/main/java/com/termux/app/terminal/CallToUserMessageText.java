@@ -9,6 +9,9 @@ public final class CallToUserMessageText {
     private static final String TAG_OPEN = "<call-to-user>";
     private static final String BULLET_PREFIX = "⏺ ";
 
+    public static final String UNREADABLE_BODY_NOTICE =
+        "呼び出しの文章を読み取れませんでした。セッションを開いて内容を確認してください。";
+
     private CallToUserMessageText() {
     }
 

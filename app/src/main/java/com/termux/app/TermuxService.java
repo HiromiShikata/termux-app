@@ -33,6 +33,7 @@ import com.termux.app.diagnostics.ReplacedSessionShellInputRecorderHolder;
 import com.termux.app.terminal.CallToUserAlertGate;
 import com.termux.app.terminal.CallToUserAlertLedger;
 import com.termux.app.terminal.CallToUserAlertNotifier;
+import com.termux.app.terminal.CallToUserMessageText;
 import com.termux.app.terminal.CallToUserAlertWaitingSessions;
 import com.termux.app.terminal.CallToUserTagController;
 import com.termux.app.terminal.HostTmuxSessionName;
@@ -1346,22 +1347,21 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (CallToUserAlertGate.shouldAlert(mCallToUserAlertLedger, mayAlert, newCallRecorded,
             session.mSessionName, callCycleKey, reason)) {
             mCallToUserAlertCalledAtMillis.put(session.mSessionName, callTimeMillis);
-            postCallToUserAlert(session.mSessionName, reason, messageBody);
+            postCallToUserAlert(session.mSessionName, messageBody);
         }
         TermuxTerminalSessionActivityClient activityClient = mTermuxTerminalSessionActivityClient;
         if (activityClient != null)
             activityClient.termuxSessionListNotifyUpdated();
     }
 
-    private void postCallToUserAlert(@NonNull String sessionName, @NonNull String reason,
-                                     @Nullable String messageBody) {
+    private void postCallToUserAlert(@NonNull String sessionName, @Nullable String messageBody) {
         if (messageBody != null) {
             CallToUserAlertNotifier.postAlert(this, sessionName, messageBody);
             return;
         }
         Logger.logError(LOG_TAG, "The call alert of session \"" + sessionName + "\" has no message body: "
-            + "no call message was found above the tag in the transcript, so the alert shows the tag text");
-        CallToUserAlertNotifier.postAlert(this, sessionName, reason);
+            + "no call message was found above the tag in the transcript, so the alert shows the unreadable notice");
+        CallToUserAlertNotifier.postAlert(this, sessionName, CallToUserMessageText.UNREADABLE_BODY_NOTICE);
     }
 
     public synchronized void pruneSessionNewActivityStoreToLiveSessions() {
