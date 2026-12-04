@@ -1,0 +1,69 @@
+package com.termux.app.terminal;
+
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+public class CallToUserMessageTextTest {
+
+    private static final String TAG = "<call-to-user>🔴</call-to-user>";
+    private static final String BULLET = "⏺ ";
+
+    private static final class Case {
+        final String name;
+        final String transcript;
+        final String expected;
+
+        Case(String name, String transcript, String expected) {
+            this.name = name;
+            this.transcript = transcript;
+            this.expected = expected;
+        }
+    }
+
+    private static String lines(String... lines) {
+        return String.join("\n", Arrays.asList(lines));
+    }
+
+    private static final List<Case> CASES = Arrays.asList(
+        new Case("one message",
+            lines(BULLET + "Please approve the plan.", TAG),
+            "Please approve the plan."),
+        new Case("multi-line message keeps blank lines and order",
+            lines(BULLET + "Line one", "", "  indented line", "", "Line three", TAG),
+            lines("Line one", "", "  indented line", "", "Line three")),
+        new Case("only the last message before the last tag counts",
+            lines(BULLET + "Older text", TAG, "output", BULLET + "Newer text", "body", TAG),
+            lines("Newer text", "body")),
+        new Case("tag interior may be any non-empty text",
+            lines(BULLET + "Ask", "<call-to-user>needs input</call-to-user>"),
+            "Ask"),
+        new Case("no bullet before the tag",
+            lines("plain output", TAG),
+            null),
+        new Case("empty message body after trimming",
+            lines(BULLET, "", "   ", TAG),
+            null),
+        new Case("no tag in the transcript",
+            lines(BULLET + "Some message", "more output"),
+            null),
+        new Case("bullet line that is the tag line's own message",
+            BULLET + TAG,
+            null)
+    );
+
+    @Test
+    public void fromTranscriptReturnsTheLastMessageBeforeTheLastTagOrNull() {
+        for (Case testCase : CASES) {
+            Assert.assertEquals(testCase.name, testCase.expected,
+                CallToUserMessageText.fromTranscript(testCase.transcript));
+        }
+    }
+
+    @Test
+    public void fromTranscriptReturnsNullForNullTranscript() {
+        Assert.assertNull(CallToUserMessageText.fromTranscript(null));
+    }
+}

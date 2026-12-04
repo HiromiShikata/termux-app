@@ -157,6 +157,9 @@ public final class CallToUserAlertNotifier {
         writeShownSessionNames(context, knownSessionNames);
     }
 
+    public static void repostIfStillPending(@NonNull Context context, @NonNull String sessionName) {
+    }
+
     @NonNull
     private static Set<String> activeAlertSessionNames(@NonNull NotificationManager notificationManager) {
         Set<String> sessionNames = new HashSet<>();
