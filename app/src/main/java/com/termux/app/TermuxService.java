@@ -1367,14 +1367,15 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (CallToUserAlertGate.shouldAlert(mCallToUserAlertLedger, mayAlert, newCallRecorded,
             session.mSessionName, callCycleKey, reason)) {
             mCallToUserAlertCalledAtMillis.put(session.mSessionName, callTimeMillis);
-            postCallToUserAlert(session.mSessionName, messageBody);
+            postCallToUserAlert(session.mSessionName, messageBody, callTimeMillis);
         }
         TermuxTerminalSessionActivityClient activityClient = mTermuxTerminalSessionActivityClient;
         if (activityClient != null)
             activityClient.termuxSessionListNotifyUpdated();
     }
 
-    private void postCallToUserAlert(@NonNull String sessionName, @Nullable String messageBody) {
+    private void postCallToUserAlert(@NonNull String sessionName, @Nullable String messageBody,
+                                     long alertedAtMillis) {
         CallToUserMessageText.AlertBody alertBody = CallToUserMessageText.alertBodyFor(sessionName, messageBody);
         if (alertBody.errorLogMessage != null) {
             Logger.logError(LOG_TAG, alertBody.errorLogMessage);
@@ -1392,17 +1393,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 + "\" could not be fetched: the session definition URL is empty");
             return;
         }
-        long alertedAtMillis = callTimeForSession(sessionName);
         mCallToUserAlertDefinitionRepository.loadForRebuild(sessionDefinitionUrl,
             result -> startOwnerCallAlertBodyFetch(sessionName, alertedAtMillis,
                 sessionDefinitionUrl, result.getEntries()),
             exception -> Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
                 + "\" could not be fetched: session definitions failed to load: " + exception.getMessage()));
-    }
-
-    private long callTimeForSession(@NonNull String sessionName) {
-        Long calledAtMillis = mCallToUserAlertCalledAtMillis.get(sessionName);
-        return calledAtMillis == null ? System.currentTimeMillis() : calledAtMillis;
     }
 
     private void startOwnerCallAlertBodyFetch(@NonNull String sessionName, long alertedAtMillis,

@@ -5,9 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.HostTmuxSessionName;
 
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
-
 public final class OwnerCallAlertBody {
 
     public static final long CALLED_AT_TOLERANCE_MILLIS = 120_000L;
@@ -36,10 +33,9 @@ public final class OwnerCallAlertBody {
     }
 
     private static Long calledAtMillisOrNull(@Nullable String calledAt) {
-        if (calledAt == null || calledAt.trim().isEmpty()) return null;
         try {
-            return OffsetDateTime.parse(calledAt.trim()).toInstant().toEpochMilli();
-        } catch (DateTimeParseException ignored) {
+            return OwnerCallCalledAt.toEpochMillis(calledAt);
+        } catch (RuntimeException exception) {
             return null;
         }
     }

@@ -87,11 +87,16 @@ public final class CallToUserMessageText {
     }
 
     private static boolean isFooterTag(String[] lines, int fromLine, int toLine) {
+        int lastPromptLine = -1;
         for (int lineIndex = fromLine; lineIndex < toLine; lineIndex++) {
             String line = lines[lineIndex].replaceFirst("^[\\s│]+", "");
-            if (line.startsWith("❯")) return true;
+            if (line.startsWith("❯")) lastPromptLine = lineIndex;
         }
-        return false;
+        if (lastPromptLine < 0) return false;
+        for (int lineIndex = lastPromptLine + 1; lineIndex < toLine; lineIndex++) {
+            if (matchingBulletPrefixLength(lines[lineIndex]) >= 0) return false;
+        }
+        return true;
     }
 
     private static int lastIndexContaining(String[] lines, String fragment) {

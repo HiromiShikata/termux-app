@@ -31,9 +31,15 @@ public final class OwnerCallAlertBodyFetcher {
 
     public void fetch(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
                       @NonNull Listener listener) {
-        int generation = generations.containsKey(sessionName) ? generations.get(sessionName) + 1 : 1;
-        generations.put(sessionName, generation);
+        int generation = nextGeneration(sessionName);
         scheduleAttempt(sessionName, fileUrl, alertedAtMillis, listener, generation, 1, 0L);
+    }
+
+    private synchronized int nextGeneration(@NonNull String sessionName) {
+        Integer currentGeneration = generations.get(sessionName);
+        int nextGeneration = currentGeneration == null ? 1 : currentGeneration + 1;
+        generations.put(sessionName, nextGeneration);
+        return nextGeneration;
     }
 
     private void scheduleAttempt(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
@@ -72,7 +78,7 @@ public final class OwnerCallAlertBodyFetcher {
         }
     }
 
-    private boolean isCurrent(@NonNull String sessionName, int generation) {
+    private synchronized boolean isCurrent(@NonNull String sessionName, int generation) {
         Integer currentGeneration = generations.get(sessionName);
         return currentGeneration != null && currentGeneration == generation;
     }
