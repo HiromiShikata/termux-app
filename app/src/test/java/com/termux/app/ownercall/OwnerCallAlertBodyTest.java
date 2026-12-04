@@ -2,10 +2,13 @@ package com.termux.app.ownercall;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.util.Arrays;
 import java.util.List;
 
+@RunWith(RobolectricTestRunner.class)
 public class OwnerCallAlertBodyTest {
 
     private static final String SESSION_NAME =
