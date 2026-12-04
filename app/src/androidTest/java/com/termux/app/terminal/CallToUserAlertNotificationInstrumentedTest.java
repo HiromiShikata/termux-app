@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.app.Instrumentation;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -11,6 +12,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Environment;
 import android.service.notification.StatusBarNotification;
 
@@ -71,6 +73,10 @@ public class CallToUserAlertNotificationInstrumentedTest {
         SharedPreferences preferences = mContext.getSharedPreferences(
             CallToUserAlertNotifier.PREFERENCES_NAME, Context.MODE_PRIVATE);
         assertTrue(preferences.edit().clear().commit());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            mInstrumentation.getUiAutomation().grantRuntimePermission(mContext.getPackageName(),
+                Manifest.permission.POST_NOTIFICATIONS);
+        }
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         mNameA = "alert-a-" + suffix;
         mNameB = "alert-b-" + suffix;
@@ -232,18 +238,22 @@ public class CallToUserAlertNotificationInstrumentedTest {
 
     private void recordCall(TerminalSession session, String callText) {
         String handle = session.mHandle;
-        String transcript = CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        String transcript = transcriptWithCall(callText);
         mInstrumentation.runOnMainSync(() -> mService.getCallToUserTagController()
             .onSessionTextChanged(handle, transcript));
     }
 
     private void rescanTranscript(TerminalSession session, String callText) {
         String handle = session.mHandle;
-        String transcript = CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
+        String transcript = transcriptWithCall(callText);
         mInstrumentation.runOnMainSync(() -> {
             mService.getCallToUserTagController().forgetSession(handle);
             mService.getCallToUserTagController().onSessionTextChanged(handle, transcript);
         });
+    }
+
+    private static String transcriptWithCall(String callText) {
+        return "⏺ " + callText + "\n" + CALL_OPEN_TAG + callText + CALL_CLOSE_TAG;
     }
 
     private void reloadLedgerAsAfterRestart() throws Exception {
