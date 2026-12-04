@@ -111,6 +111,7 @@ import com.termux.app.handedness.BrowserTabsListHandednessPart;
 import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.handedness.TerminalToolbarHandednessPart;
 import com.termux.app.terminal.CallToUserAlertNotifier;
+import com.termux.app.terminal.AppForegroundState;
 import com.termux.app.terminal.CallToUserTapResolver;
 import com.termux.app.terminal.CallToUserTagController;
 import com.termux.app.terminal.ExpandedProjectsAllowlistParser;
@@ -667,6 +668,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onStart() {
         super.onStart();
 
+        AppForegroundState.onActivityStarted();
+
         Logger.logDebug(LOG_TAG, "onStart");
 
         if (mIsInvalidState) return;
@@ -732,6 +735,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onStop() {
         super.onStop();
+
+        AppForegroundState.onActivityStopped();
 
         Logger.logDebug(LOG_TAG, "onStop");
 
