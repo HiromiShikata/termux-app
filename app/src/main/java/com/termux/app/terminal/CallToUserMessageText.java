@@ -48,7 +48,7 @@ public final class CallToUserMessageText {
     public static String fromTranscript(@Nullable String transcript) {
         if (transcript == null) return null;
         String[] lines = transcript.split("\n", -1);
-        int tagLine = lastIndexContaining(lines, TAG_CLOSE);
+        int tagLine = messageTagLine(lines);
         if (tagLine < 0) return null;
         int tagStartLine = lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine + 1), TAG_OPEN);
         if (tagStartLine < 0) return null;
@@ -75,6 +75,23 @@ public final class CallToUserMessageText {
         if (text.isEmpty()) return null;
         String displayText = OwnerCallBodyDisplayText.of(text).getText();
         return displayText.isEmpty() ? null : displayText;
+    }
+
+    private static int messageTagLine(String[] lines) {
+        for (int tagLine = lines.length - 1; tagLine >= 0; tagLine--) {
+            if (!lines[tagLine].contains(TAG_CLOSE)) continue;
+            int previousTagLine = tagLine == 0 ? -1 : lastIndexContaining(Arrays.copyOfRange(lines, 0, tagLine), TAG_CLOSE);
+            if (!isFooterTag(lines, previousTagLine + 1, tagLine)) return tagLine;
+        }
+        return -1;
+    }
+
+    private static boolean isFooterTag(String[] lines, int fromLine, int toLine) {
+        for (int lineIndex = fromLine; lineIndex < toLine; lineIndex++) {
+            String line = lines[lineIndex].replaceFirst("^[\\s│]+", "");
+            if (line.startsWith("❯")) return true;
+        }
+        return false;
     }
 
     private static int lastIndexContaining(String[] lines, String fragment) {

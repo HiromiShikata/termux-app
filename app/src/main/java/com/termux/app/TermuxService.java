@@ -20,6 +20,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.ownercall.HttpOwnerCallFileTransport;
+import com.termux.app.ownercall.OwnerCallAlertBodyFetcher;
+import com.termux.app.ownercall.OwnerCallFileUrl;
+import com.termux.app.sessiondefinition.SessionDefinitionEntry;
+import com.termux.app.sessiondefinition.SessionDefinitionEntryMatcher;
+import com.termux.app.sessiondefinition.SessionDefinitionRepository;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.appopen.AppOpenTagController;
@@ -81,6 +87,9 @@ import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A service holding a list of {@link TermuxSession} in {@link TermuxShellManager#mTermuxSessions} and background {@link AppShell}
@@ -127,6 +136,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private SessionNewActivityStore mSessionNewActivityStore = new SessionNewActivityStore();
 
     private CallToUserAlertLedger mCallToUserAlertLedger;
+
+    private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository = new SessionDefinitionRepository();
+    private final ScheduledExecutorService mOwnerCallAlertExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "owner-call-alert-fetcher");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final OwnerCallAlertBodyFetcher mOwnerCallAlertBodyFetcher = new OwnerCallAlertBodyFetcher(
+        new HttpOwnerCallFileTransport(),
+        (attempt, delayMillis) -> mOwnerCallAlertExecutor.schedule(attempt, delayMillis, TimeUnit.MILLISECONDS));
 
     private Set<String> mLastPendingCallToUserSessionNames;
 
@@ -316,6 +335,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         mSessionNewActivityStore.setOnChangeListener(null);
         mSessionNewActivityStore.shutdown();
+        mOwnerCallAlertExecutor.shutdownNow();
         NotificationManager notificationManager =
             (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (notificationManager != null)
@@ -1360,6 +1380,61 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             Logger.logError(LOG_TAG, alertBody.errorLogMessage);
         }
         CallToUserAlertNotifier.postAlert(this, sessionName, alertBody.text);
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this);
+        if (preferences == null) {
+            Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
+                + "\" could not be fetched: preferences are unavailable");
+            return;
+        }
+        String sessionDefinitionUrl = preferences.getSessionDefinitionUrl().trim();
+        if (sessionDefinitionUrl.isEmpty()) {
+            Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
+                + "\" could not be fetched: the session definition URL is empty");
+            return;
+        }
+        mCallToUserAlertDefinitionRepository.loadForRebuild(sessionDefinitionUrl,
+            result -> startOwnerCallAlertBodyFetch(sessionName, callTimeForSession(sessionName),
+                sessionDefinitionUrl, result.getEntries()),
+            exception -> Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
+                + "\" could not be fetched: session definitions failed to load: " + exception.getMessage()));
+    }
+
+    private long callTimeForSession(@NonNull String sessionName) {
+        Long calledAtMillis = mCallToUserAlertCalledAtMillis.get(sessionName);
+        return calledAtMillis == null ? System.currentTimeMillis() : calledAtMillis;
+    }
+
+    private void startOwnerCallAlertBodyFetch(@NonNull String sessionName, long alertedAtMillis,
+                                              @NonNull String sessionDefinitionUrl,
+                                              @NonNull List<SessionDefinitionEntry> entries) {
+        String fileUrl;
+        try {
+            String projectCode = new SessionDefinitionEntryMatcher().findGroupLabelForSessionName(entries, sessionName);
+            fileUrl = OwnerCallFileUrl.resolve(sessionDefinitionUrl, projectCode, sessionName);
+        } catch (RuntimeException exception) {
+            Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
+                + "\" could not be fetched: the owner call file URL could not be resolved: " + exception.getMessage());
+            return;
+        }
+        if (fileUrl == null) {
+            Logger.logError(LOG_TAG, "The call alert body of session \"" + sessionName
+                + "\" could not be fetched: the owner call file URL could not be resolved");
+            return;
+        }
+        mOwnerCallAlertBodyFetcher.fetch(sessionName, fileUrl, alertedAtMillis,
+            new OwnerCallAlertBodyFetcher.Listener() {
+                @Override
+                public void onBodyFetched(@NonNull String body) {
+                    runOnTheMainThread(() -> CallToUserAlertNotifier.updateAlertBody(
+                        TermuxService.this, sessionName, body));
+                }
+
+                @Override
+                public void onAttemptFailed(@NonNull String errorLogMessage, boolean willRetry) {
+                    if (willRetry) Logger.logWarn(LOG_TAG, errorLogMessage);
+                    else Logger.logError(LOG_TAG, errorLogMessage);
+                }
+            });
     }
 
     public synchronized void pruneSessionNewActivityStoreToLiveSessions() {
