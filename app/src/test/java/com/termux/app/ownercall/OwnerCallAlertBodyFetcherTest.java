@@ -94,6 +94,24 @@ public class OwnerCallAlertBodyFetcherTest {
     }
 
     @Test
+    public void aRuntimeExceptionIsReportedAndRetriedWithoutEscapingTheAttempt() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.responses.add(new IllegalStateException("synthetic failure"));
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener listener = new RecordingListener();
+
+        new OwnerCallAlertBodyFetcher(transport, scheduler)
+            .fetch(SESSION_NAME, FILE_URL, ALERTED_AT_MILLIS, listener);
+        scheduler.runNext();
+
+        Assert.assertTrue(listener.failures.get(0).contains("synthetic failure"));
+        Assert.assertTrue(listener.retryFlags.get(0));
+        Assert.assertEquals(1, scheduler.pendingCount());
+        Assert.assertEquals(OwnerCallAlertBodyFetcher.RETRY_INTERVAL_MILLIS,
+            scheduler.delays.get(1).longValue());
+    }
+
+    @Test
     public void maximumAttemptsEndWithANonRetryingFailure() {
         RecordingTransport transport = new RecordingTransport();
         for (int attempt = 0; attempt < OwnerCallAlertBodyFetcher.MAXIMUM_ATTEMPTS; attempt++) {
@@ -210,6 +228,9 @@ public class OwnerCallAlertBodyFetcherTest {
             Object response = responses.remove(0);
             if (response instanceof IOException) {
                 throw (IOException) response;
+            }
+            if (response instanceof RuntimeException) {
+                throw (RuntimeException) response;
             }
             return (String) response;
         }

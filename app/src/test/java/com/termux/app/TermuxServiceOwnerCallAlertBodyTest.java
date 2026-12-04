@@ -40,8 +40,11 @@ public class TermuxServiceOwnerCallAlertBodyTest {
 
     private static final String SESSION_NAME =
         "https://github.com/example-owner/example-repo/issues/1";
+    private static final String SECOND_SESSION_NAME =
+        "https://github.com/example-owner/example-repo/issues/2";
     private static final String SCREEN_BODY = "screen text only";
     private static final String FULL_BODY = "synthetic full owner call body";
+    private static final String SECOND_FULL_BODY = "synthetic second owner call body";
 
     private ServiceController<TermuxService> controller;
     private TermuxService service;
@@ -98,11 +101,48 @@ public class TermuxServiceOwnerCallAlertBodyTest {
             notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
     }
 
+    @Test
+    public void refreshesSessionDefinitionsWhenASecondSessionAppearsInTheIndex() throws Exception {
+        addRunningSession();
+        server.answerWithDefinitionsAndOwnerCall();
+
+        service.getCallToUserTagController().onSessionTextChanged(
+            sessionHandle, "⏺ " + SCREEN_BODY + "\n<call-to-user>🔴</call-to-user>");
+        awaitNotificationBodyFor(SESSION_NAME, FULL_BODY);
+
+        server.answerWithSecondSessionDefinition();
+        addRunningSessionFor(SECOND_SESSION_NAME);
+        service.getCallToUserTagController().onSessionTextChanged(
+            sessionHandle, "⏺ " + SCREEN_BODY + "\n<call-to-user>🔴</call-to-user>");
+
+        Notification notification = awaitNotificationBodyFor(SECOND_SESSION_NAME, SECOND_FULL_BODY);
+        Assert.assertEquals(SECOND_FULL_BODY,
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertTrue(server.lastOwnerCallRequest.contains("/project-b/"));
+    }
+
     private Notification awaitNotificationBody(String expectedBody) throws InterruptedException {
         for (int attempt = 0; attempt < 2000; attempt++) {
             drainMainLooper();
             Notification notification = notifications.getNotification(
                 CallToUserNotificationTags.tagFor(SESSION_NAME),
+                notificationId());
+            if (notification != null && notification.extras.getCharSequence(Notification.EXTRA_TEXT) != null
+                && expectedBody.equals(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())) {
+                return notification;
+            }
+            Thread.sleep(5L);
+        }
+        Assert.fail("the owner-call body was not posted; request=" + server.lastRequest);
+        return null;
+    }
+
+    private Notification awaitNotificationBodyFor(String expectedSessionName, String expectedBody)
+        throws InterruptedException {
+        for (int attempt = 0; attempt < 2000; attempt++) {
+            drainMainLooper();
+            Notification notification = notifications.getNotification(
+                CallToUserNotificationTags.tagFor(expectedSessionName),
                 notificationId());
             if (notification != null && notification.extras.getCharSequence(Notification.EXTRA_TEXT) != null
                 && expectedBody.equals(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())) {
@@ -144,16 +184,36 @@ public class TermuxServiceOwnerCallAlertBodyTest {
         shellManager.mTermuxSessions.add(termuxSession);
     }
 
-    private static String ownerCallDocument() {
-        return "---\nsessionName: \"https_//github_com/example-owner/example-repo/issues/1\"\n"
-            + "calledAt: \"" + Instant.now().toString() + "\"\nbody: |2\n  " + FULL_BODY + "\n";
+    private void addRunningSessionFor(String sessionName) throws Exception {
+        TerminalSession terminalSession = new TerminalSession(
+            "/system/bin/sh", "/", new String[0], new String[0], 100, null);
+        terminalSession.mSessionName = sessionName;
+        sessionHandle = terminalSession.mHandle;
+        Constructor<TermuxSession> constructor = TermuxSession.class.getDeclaredConstructor(
+            TerminalSession.class, ExecutionCommand.class, TermuxSession.TermuxSessionClient.class,
+            boolean.class);
+        constructor.setAccessible(true);
+        TermuxSession termuxSession = constructor.newInstance(terminalSession, null, null, false);
+        Field shellManagerField = TermuxService.class.getDeclaredField("mShellManager");
+        shellManagerField.setAccessible(true);
+        TermuxShellManager shellManager = (TermuxShellManager) shellManagerField.get(service);
+        shellManager.mTermuxSessions.add(termuxSession);
+    }
+
+    private static String ownerCallDocument(String sessionName, String body) {
+        return "---\nsessionName: \""
+            + sessionName.replace("https://", "https_//").replace("github.com", "github_com")
+            + "\"\n"
+            + "calledAt: \"" + Instant.now().toString() + "\"\nbody: |2\n  " + body + "\n";
     }
 
     private static final class AnsweringServer {
         private ServerSocket serverSocket;
         private Thread acceptThread;
         private volatile boolean serveOwnerCall;
+        private volatile boolean serveSecondSessionDefinition;
         private volatile String lastRequest = "";
+        private volatile String lastOwnerCallRequest = "";
 
         void start() throws IOException {
             serverSocket = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));
@@ -162,15 +222,29 @@ public class TermuxServiceOwnerCallAlertBodyTest {
                     try (Socket socket = serverSocket.accept()) {
                         String request = readRequest(socket);
                         lastRequest = request;
+                        boolean validOwnerCallPath = request.contains("/example-project/")
+                            || request.contains("/project-b/");
                         String body = request.contains("call-to-user") && serveOwnerCall
-                            ? ownerCallDocument()
+                            && validOwnerCallPath
+                            ? request.contains("/project-b/")
+                                ? ownerCallDocument(SECOND_SESSION_NAME, SECOND_FULL_BODY)
+                                : ownerCallDocument(SESSION_NAME, FULL_BODY)
                             : request.contains("index.json")
-                                ? "{\"projects\":[\"example-project\"]}"
-                                : "[{\"story\":\"synthetic-story\",\"urls\":[\""
-                                    + SESSION_NAME + "\"]}]";
+                                ? serveSecondSessionDefinition
+                                    ? "{\"projects\":[\"example-project\",\"project-b\"]}"
+                                    : "{\"projects\":[\"example-project\"]}"
+                                : serveSecondSessionDefinition && request.contains("project-b")
+                                    ? "[{\"story\":\"synthetic-story\",\"urls\":[\""
+                                        + SECOND_SESSION_NAME + "\"]}]"
+                                    : "[{\"story\":\"synthetic-story\",\"urls\":[\""
+                                        + SESSION_NAME + "\"]}]";
+                        if (request.contains("call-to-user")) lastOwnerCallRequest = request;
+                        int statusCode = request.contains("call-to-user") && !validOwnerCallPath
+                            ? 404 : 200;
                         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                         OutputStream output = socket.getOutputStream();
-                        output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                        output.write(("HTTP/1.1 " + statusCode + (statusCode == 200 ? " OK" : " Not Found")
+                            + "\r\nContent-Type: application/json\r\nContent-Length: "
                             + bytes.length + "\r\nConnection: close\r\n\r\n")
                             .getBytes(StandardCharsets.UTF_8));
                         output.write(bytes);
@@ -187,6 +261,10 @@ public class TermuxServiceOwnerCallAlertBodyTest {
 
         void answerWithDefinitionsAndOwnerCall() {
             serveOwnerCall = true;
+        }
+
+        void answerWithSecondSessionDefinition() {
+            serveSecondSessionDefinition = true;
         }
 
         String indexUrl() {
