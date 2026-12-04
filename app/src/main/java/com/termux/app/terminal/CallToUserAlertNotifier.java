@@ -242,7 +242,6 @@ public final class CallToUserAlertNotifier {
     static Intent buildDismissIntent(@NonNull Context context, @NonNull String sessionName) {
         Intent intent = new Intent(context, CallToUserAlertDismissReceiver.class);
         intent.putExtra(EXTRA_CALL_TO_USER_SESSION_NAME, sessionName);
-        // Per-session data keeps the PendingIntent of each session distinct: PendingIntent equality ignores extras.
         intent.setData(Uri.parse(DISMISS_DATA_SCHEME + "://session/" + Uri.encode(sessionName)));
         return intent;
     }
