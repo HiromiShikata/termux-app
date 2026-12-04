@@ -1357,9 +1357,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private void postCallToUserAlert(@NonNull String sessionName, @Nullable String messageBody) {
         if (messageBody == null) {
             Logger.logError(LOG_TAG, "The call alert of session \"" + sessionName + "\" has no message body: "
-                + "no call message was found above the tag in the transcript, so the alert shows the unreadable notice");
+                + "no call message was found above the tag in the transcript, so the alert has no body text");
         }
-        CallToUserAlertNotifier.postAlert(this, sessionName, CallToUserMessageText.alertBodyOrNotice(messageBody));
+        CallToUserAlertNotifier.postAlert(this, sessionName, CallToUserMessageText.alertBodyOrEmpty(messageBody));
     }
 
     public synchronized void pruneSessionNewActivityStoreToLiveSessions() {
