@@ -14,7 +14,7 @@ public final class CallToUserMessageText {
     private static final String TAG_CLOSE = "</call-to-user>";
     private static final String BULLET_PREFIX = "⏺ ";
     private static final String UNREADABLE_NOTICE = "呼び出しの文章を読み取れませんでした。セッションを開いて確認してください。";
-    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ [A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
+    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ (?=[A-Za-z_]*[a-z])[A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
 
     private CallToUserMessageText() {
     }
