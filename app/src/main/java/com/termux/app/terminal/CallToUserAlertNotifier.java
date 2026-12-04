@@ -35,6 +35,7 @@ public final class CallToUserAlertNotifier {
     static final String EXTRA_CALL_TO_USER_SESSION_NAME = "com.termux.app.extra.CALL_TO_USER_SESSION_NAME";
 
     private static final String TAP_DATA_SCHEME = "termux-call-to-user";
+    private static final String DISMISS_DATA_SCHEME = "termux-call-to-user-dismiss";
     static final String PREFERENCES_NAME = "call_to_user_alerts";
     private static final String PREFERENCES_KEY_ALERTED_IDENTITIES = "alerted_identities";
     private static final String PREFERENCES_KEY_SHOWN_SESSION_NAMES = "shown_session_names";
@@ -241,6 +242,8 @@ public final class CallToUserAlertNotifier {
     static Intent buildDismissIntent(@NonNull Context context, @NonNull String sessionName) {
         Intent intent = new Intent(context, CallToUserAlertDismissReceiver.class);
         intent.putExtra(EXTRA_CALL_TO_USER_SESSION_NAME, sessionName);
+        // Per-session data keeps the PendingIntent of each session distinct: PendingIntent equality ignores extras.
+        intent.setData(Uri.parse(DISMISS_DATA_SCHEME + "://session/" + Uri.encode(sessionName)));
         return intent;
     }
 
