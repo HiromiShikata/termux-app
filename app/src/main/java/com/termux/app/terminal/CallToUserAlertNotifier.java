@@ -92,6 +92,17 @@ public final class CallToUserAlertNotifier {
         writeAlertBody(context, sessionName, callText);
     }
 
+    public static boolean updateAlertBody(@NonNull Context context, @NonNull String sessionName,
+                                          @NonNull String callText) {
+        NotificationManager notificationManager = notificationManager(context);
+        if (notificationManager == null || !readShownSessionNames(context).contains(sessionName)
+            || !activeAlertSessionNames(notificationManager).contains(sessionName)) return false;
+        notificationManager.notify(CallToUserNotificationTags.tagFor(sessionName), NOTIFICATION_ID,
+            buildAlert(context, sessionName, callText, true));
+        writeAlertBody(context, sessionName, callText);
+        return true;
+    }
+
     @NonNull
     public static Set<String> shownSessionNames(@NonNull Context context) {
         return readShownSessionNames(context);
