@@ -191,6 +191,98 @@ public class OwnerCallAlertBodyFetcherTest {
         Assert.assertEquals("second", secondListener.bodies.get(0));
     }
 
+    @Test
+    public void resolverFailureRetriesAndThenFetchesTheResolvedURL() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.responses.add(document(SESSION_NAME, "resolved body"));
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener listener = new RecordingListener();
+        RecordingResolver resolver = new RecordingResolver(
+            new IOException("synthetic index failure"), FILE_URL);
+
+        new OwnerCallAlertBodyFetcher(transport, scheduler)
+            .fetch(SESSION_NAME, resolver, ALERTED_AT_MILLIS, listener);
+        scheduler.runNext();
+
+        Assert.assertEquals(1, resolver.attempts);
+        Assert.assertTrue(transport.urls.isEmpty());
+        Assert.assertTrue(listener.failures.get(0).contains(SESSION_NAME));
+        Assert.assertTrue(listener.failures.get(0).contains("attempt 1 of 6"));
+        Assert.assertTrue(listener.failures.get(0).contains("synthetic index failure"));
+        Assert.assertTrue(listener.retryFlags.get(0));
+        Assert.assertEquals(OwnerCallAlertBodyFetcher.RETRY_INTERVAL_MILLIS,
+            scheduler.delays.get(1).longValue());
+
+        scheduler.runNext();
+        Assert.assertEquals(1, transport.urls.size());
+        Assert.assertEquals(FILE_URL, transport.urls.get(0));
+        Assert.assertEquals("resolved body", listener.bodies.get(0));
+    }
+
+    @Test
+    public void resolverFailureOnEveryAttemptStopsAtTheMaximum() {
+        RecordingTransport transport = new RecordingTransport();
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener listener = new RecordingListener();
+        RecordingResolver resolver = new RecordingResolver();
+
+        new OwnerCallAlertBodyFetcher(transport, scheduler)
+            .fetch(SESSION_NAME, resolver, ALERTED_AT_MILLIS, listener);
+        while (scheduler.pendingCount() > 0) scheduler.runNext();
+
+        Assert.assertEquals(OwnerCallAlertBodyFetcher.MAXIMUM_ATTEMPTS, resolver.attempts);
+        Assert.assertEquals(OwnerCallAlertBodyFetcher.MAXIMUM_ATTEMPTS, listener.failures.size());
+        Assert.assertFalse(listener.retryFlags.get(listener.retryFlags.size() - 1));
+        Assert.assertTrue(listener.bodies.isEmpty());
+        Assert.assertTrue(transport.urls.isEmpty());
+        Assert.assertEquals(0, scheduler.pendingCount());
+    }
+
+    @Test
+    public void uncheckedResolverFailureIsReportedAndRetried() {
+        RecordingTransport transport = new RecordingTransport();
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener listener = new RecordingListener();
+
+        new OwnerCallAlertBodyFetcher(transport, scheduler)
+            .fetch(SESSION_NAME, () -> { throw new IllegalStateException("synthetic resolver failure"); },
+                ALERTED_AT_MILLIS, listener);
+        scheduler.runNext();
+
+        Assert.assertTrue(listener.failures.get(0).contains(SESSION_NAME));
+        Assert.assertTrue(listener.failures.get(0).contains("attempt 1 of 6"));
+        Assert.assertTrue(listener.failures.get(0).contains("synthetic resolver failure"));
+        Assert.assertTrue(listener.retryFlags.get(0));
+        Assert.assertTrue(transport.urls.isEmpty());
+        Assert.assertEquals(OwnerCallAlertBodyFetcher.RETRY_INTERVAL_MILLIS,
+            scheduler.delays.get(1).longValue());
+    }
+
+    @Test
+    public void resolverFetchSupersedesAnEarlierResolverFetch() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.responses.add(document(SESSION_NAME, "current"));
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener staleListener = new RecordingListener();
+        RecordingListener currentListener = new RecordingListener();
+        RecordingResolver staleResolver = new RecordingResolver(FILE_URL);
+        RecordingResolver currentResolver = new RecordingResolver(FILE_URL);
+        OwnerCallAlertBodyFetcher fetcher = new OwnerCallAlertBodyFetcher(transport, scheduler);
+
+        fetcher.fetch(SESSION_NAME, staleResolver, ALERTED_AT_MILLIS, staleListener);
+        fetcher.fetch(SESSION_NAME, currentResolver, ALERTED_AT_MILLIS, currentListener);
+        scheduler.runNext();
+
+        Assert.assertEquals(0, staleResolver.attempts);
+        Assert.assertTrue(staleListener.failures.isEmpty());
+        Assert.assertTrue(staleListener.bodies.isEmpty());
+        Assert.assertTrue(transport.urls.isEmpty());
+
+        scheduler.runNext();
+        Assert.assertEquals(1, currentResolver.attempts);
+        Assert.assertEquals("current", currentListener.bodies.get(0));
+    }
+
     private static String document(String sessionName, String body) {
         return "---\n"
             + "sessionName: \"" + sessionName.replace("https://", "https_//").replace("github.com", "github_com") + "\"\n"
@@ -237,6 +329,26 @@ public class OwnerCallAlertBodyFetcherTest {
 
         @Override
         public void delete(@NonNull String url) {
+        }
+    }
+
+    private static final class RecordingResolver implements OwnerCallAlertBodyFetcher.FileUrlResolver {
+        final List<Object> responses = new ArrayList<>();
+        int attempts;
+
+        RecordingResolver(Object... responses) {
+            for (Object response : responses) this.responses.add(response);
+        }
+
+        @NonNull
+        @Override
+        public String resolve() throws IOException {
+            attempts++;
+            if (responses.isEmpty()) throw new IOException("synthetic index failure");
+            Object response = responses.remove(0);
+            if (response instanceof IOException) throw (IOException) response;
+            if (response instanceof RuntimeException) throw (RuntimeException) response;
+            return (String) response;
         }
     }
 

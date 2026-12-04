@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.shadows.ShadowNotificationManager;
+import org.robolectric.shadows.ShadowLog;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -102,6 +103,41 @@ public class TermuxServiceOwnerCallAlertBodyTest {
     }
 
     @Test
+    public void keepsTheScreenBodyAndLogsWhenSessionDefinitionsInitiallyFail() throws Exception {
+        addRunningSession();
+        server.failNextDefinitionsRequest();
+
+        service.getCallToUserTagController().onSessionTextChanged(
+            sessionHandle, "⏺ " + SCREEN_BODY + "\n<call-to-user>🔴</call-to-user>");
+        drainMainLooper();
+
+        Notification notification = notifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), notificationId());
+        Assert.assertNotNull(notification);
+        Assert.assertEquals(SCREEN_BODY,
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertTrue(awaitLogContaining(android.util.Log.WARN, SESSION_NAME,
+            "session definitions failed to load"));
+    }
+
+    @Test
+    public void keepsTheScreenBodyAndLogsWhenSessionIsNotInAnyProject() throws Exception {
+        addRunningSession();
+        server.answerWithDefinitionsForOtherSession();
+
+        service.getCallToUserTagController().onSessionTextChanged(
+            sessionHandle, "⏺ " + SCREEN_BODY + "\n<call-to-user>🔴</call-to-user>");
+        drainMainLooper();
+
+        Notification notification = notifications.getNotification(
+            CallToUserNotificationTags.tagFor(SESSION_NAME), notificationId());
+        Assert.assertNotNull(notification);
+        Assert.assertEquals(SCREEN_BODY,
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        Assert.assertTrue(awaitLogContaining(SESSION_NAME, "failed at attempt 1 of 6"));
+    }
+
+    @Test
     public void refreshesSessionDefinitionsWhenASecondSessionAppearsInTheIndex() throws Exception {
         addRunningSession();
         server.answerWithDefinitionsAndOwnerCall();
@@ -158,6 +194,33 @@ public class TermuxServiceOwnerCallAlertBodyTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
+    private static boolean hasLogContaining(String... fragments) {
+        return hasLogContaining(-1, fragments);
+    }
+
+    private static boolean hasLogContaining(int type, String... fragments) {
+        for (ShadowLog.LogItem logItem : ShadowLog.getLogs()) {
+            if (type != -1 && logItem.type != type) continue;
+            String message = logItem.msg == null ? "" : logItem.msg;
+            boolean matches = true;
+            for (String fragment : fragments) matches &= message.contains(fragment);
+            if (matches) return true;
+        }
+        return false;
+    }
+
+    private static boolean awaitLogContaining(String... fragments) throws InterruptedException {
+        return awaitLogContaining(-1, fragments);
+    }
+
+    private static boolean awaitLogContaining(int type, String... fragments) throws InterruptedException {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            if (hasLogContaining(type, fragments)) return true;
+            Thread.sleep(5L);
+        }
+        return false;
+    }
+
     private static int notificationId() throws InterruptedException {
         try {
             Field field = CallToUserAlertNotifier.class.getDeclaredField("NOTIFICATION_ID");
@@ -212,6 +275,8 @@ public class TermuxServiceOwnerCallAlertBodyTest {
         private Thread acceptThread;
         private volatile boolean serveOwnerCall;
         private volatile boolean serveSecondSessionDefinition;
+        private volatile boolean failNextDefinitions;
+        private volatile boolean definitionsForOtherSession;
         private volatile String lastRequest = "";
         private volatile String lastOwnerCallRequest = "";
 
@@ -222,6 +287,8 @@ public class TermuxServiceOwnerCallAlertBodyTest {
                     try (Socket socket = serverSocket.accept()) {
                         String request = readRequest(socket);
                         lastRequest = request;
+                        boolean failDefinitions = failNextDefinitions && request.contains("index");
+                        if (failDefinitions) failNextDefinitions = false;
                         boolean validOwnerCallPath = request.contains("/example-project/")
                             || request.contains("/project-b/");
                         String body = request.contains("call-to-user") && serveOwnerCall
@@ -237,10 +304,11 @@ public class TermuxServiceOwnerCallAlertBodyTest {
                                     ? "[{\"story\":\"synthetic-story\",\"urls\":[\""
                                         + SECOND_SESSION_NAME + "\"]}]"
                                     : "[{\"story\":\"synthetic-story\",\"urls\":[\""
-                                        + SESSION_NAME + "\"]}]";
+                                        + (definitionsForOtherSession ? SECOND_SESSION_NAME : SESSION_NAME)
+                                        + "\"]}]";
                         if (request.contains("call-to-user")) lastOwnerCallRequest = request;
-                        int statusCode = request.contains("call-to-user") && !validOwnerCallPath
-                            ? 404 : 200;
+                        int statusCode = failDefinitions ? 500
+                            : request.contains("call-to-user") && !validOwnerCallPath ? 404 : 200;
                         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                         OutputStream output = socket.getOutputStream();
                         output.write(("HTTP/1.1 " + statusCode + (statusCode == 200 ? " OK" : " Not Found")
@@ -265,6 +333,14 @@ public class TermuxServiceOwnerCallAlertBodyTest {
 
         void answerWithSecondSessionDefinition() {
             serveSecondSessionDefinition = true;
+        }
+
+        void failNextDefinitionsRequest() {
+            failNextDefinitions = true;
+        }
+
+        void answerWithDefinitionsForOtherSession() {
+            definitionsForOtherSession = true;
         }
 
         String indexUrl() {
