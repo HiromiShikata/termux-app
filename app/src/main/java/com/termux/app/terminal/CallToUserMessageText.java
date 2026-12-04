@@ -6,15 +6,16 @@ import androidx.annotation.Nullable;
 import com.termux.app.ownercall.OwnerCallBodyDisplayText;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public final class CallToUserMessageText {
 
     private static final String TAG_OPEN = "<call-to-user>";
     private static final String TAG_CLOSE = "</call-to-user>";
-    private static final String BULLET_PREFIX = "⏺ ";
+    private static final List<String> MESSAGE_BULLET_PREFIXES = Arrays.asList("⏺ ", "● ");
     private static final String UNREADABLE_NOTICE = "呼び出しの文章を読み取れませんでした。セッションを開いて確認してください。";
-    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^⏺ (?=[A-Za-z_]*[a-z])[A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
+    private static final Pattern TOOL_CALL_BULLET = Pattern.compile("^[⏺●] (?=[A-Za-z_]*[a-z])[A-Za-z_][A-Za-z0-9_]*\\(.*\\)\\s*$");
 
     private CallToUserMessageText() {
     }
@@ -57,10 +58,11 @@ public final class CallToUserMessageText {
         if (bulletLine < 0 || TOOL_CALL_BULLET.matcher(lines[bulletLine]).find()) return null;
 
         StringBuilder message = new StringBuilder();
+        int bulletPrefixLength = matchingBulletPrefixLength(lines[bulletLine]);
         if (bulletLine == tagStartLine) {
-            message.append(lines[tagStartLine].substring(BULLET_PREFIX.length(), tagOpenIndex));
+            message.append(lines[tagStartLine].substring(bulletPrefixLength, tagOpenIndex));
         } else {
-            message.append(lines[bulletLine].substring(BULLET_PREFIX.length()));
+            message.append(lines[bulletLine].substring(bulletPrefixLength));
             for (int index = bulletLine + 1; index < tagStartLine; index++) {
                 message.append('\n').append(lines[index]);
             }
@@ -84,7 +86,14 @@ public final class CallToUserMessageText {
 
     private static int lastBulletLineInRange(String[] lines, int fromLine, int toLine) {
         for (int index = toLine; index >= fromLine; index--) {
-            if (lines[index].startsWith(BULLET_PREFIX)) return index;
+            if (matchingBulletPrefixLength(lines[index]) >= 0) return index;
+        }
+        return -1;
+    }
+
+    private static int matchingBulletPrefixLength(String line) {
+        for (String prefix : MESSAGE_BULLET_PREFIXES) {
+            if (line.startsWith(prefix)) return prefix.length();
         }
         return -1;
     }
