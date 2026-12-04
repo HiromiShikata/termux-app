@@ -20,6 +20,10 @@ public final class OwnerCallAlertBodyFetcher {
         void onAttemptFailed(@NonNull String errorLogMessage, boolean willRetry);
     }
 
+    public interface FileUrlResolver {
+        @NonNull String resolve() throws IOException;
+    }
+
     private final OwnerCallFileTransport transport;
     private final AttemptScheduler scheduler;
     private final Map<String, Integer> generations = new HashMap<>();
@@ -31,8 +35,13 @@ public final class OwnerCallAlertBodyFetcher {
 
     public void fetch(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
                       @NonNull Listener listener) {
+        fetch(sessionName, () -> fileUrl, alertedAtMillis, listener);
+    }
+
+    public void fetch(@NonNull String sessionName, @NonNull FileUrlResolver fileUrlResolver,
+                      long alertedAtMillis, @NonNull Listener listener) {
         int generation = nextGeneration(sessionName);
-        scheduleAttempt(sessionName, fileUrl, alertedAtMillis, listener, generation, 1, 0L);
+        scheduleAttempt(sessionName, fileUrlResolver, alertedAtMillis, listener, generation, 1, 0L);
     }
 
     private synchronized int nextGeneration(@NonNull String sessionName) {
@@ -42,41 +51,47 @@ public final class OwnerCallAlertBodyFetcher {
         return nextGeneration;
     }
 
-    private void scheduleAttempt(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
+    private void scheduleAttempt(@NonNull String sessionName, @NonNull FileUrlResolver fileUrlResolver,
+                                 long alertedAtMillis,
                                  @NonNull Listener listener, int generation, int attempt, long delayMillis) {
-        scheduler.schedule(() -> runAttempt(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt),
+        scheduler.schedule(() -> runAttempt(sessionName, fileUrlResolver, alertedAtMillis, listener, generation, attempt),
             delayMillis);
     }
 
-    private void runAttempt(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
+    private void runAttempt(@NonNull String sessionName, @NonNull FileUrlResolver fileUrlResolver,
+                            long alertedAtMillis,
                             @NonNull Listener listener, int generation, int attempt) {
         if (!isCurrent(sessionName, generation)) return;
+        String fileUrl = null;
         try {
+            fileUrl = fileUrlResolver.resolve();
             String body = OwnerCallAlertBody.select(transport.fetch(fileUrl), sessionName, alertedAtMillis);
             if (body != null) {
                 if (isCurrent(sessionName, generation)) listener.onBodyFetched(body);
                 return;
             }
-            fail(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt,
+            fail(sessionName, fileUrlResolver, fileUrl, alertedAtMillis, listener, generation, attempt,
                 "no call at or after the alert time was found");
         } catch (IOException exception) {
-            fail(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt, exception.getMessage());
+            fail(sessionName, fileUrlResolver, fileUrl, alertedAtMillis, listener, generation, attempt,
+                exception.getMessage());
         } catch (RuntimeException exception) {
-            fail(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt,
+            fail(sessionName, fileUrlResolver, fileUrl, alertedAtMillis, listener, generation, attempt,
                 exception.getClass().getName() + ": " + exception.getMessage());
         }
     }
 
-    private void fail(@NonNull String sessionName, @NonNull String fileUrl, long alertedAtMillis,
+    private void fail(@NonNull String sessionName, @NonNull FileUrlResolver fileUrlResolver, String fileUrl,
+                      long alertedAtMillis,
                       @NonNull Listener listener, int generation, int attempt, String reason) {
         if (!isCurrent(sessionName, generation)) return;
         boolean willRetry = attempt < MAXIMUM_ATTEMPTS;
         String message = "The call alert body of session \"" + sessionName + "\" failed at attempt " + attempt
             + " of " + MAXIMUM_ATTEMPTS + ": " + (reason == null ? "unknown error" : reason)
-            + " (owner call file: " + OwnerCallFileUrl.describe(fileUrl) + ")";
+            + (fileUrl == null ? "" : " (owner call file: " + OwnerCallFileUrl.describe(fileUrl) + ")");
         listener.onAttemptFailed(message, willRetry);
         if (willRetry && isCurrent(sessionName, generation)) {
-            scheduleAttempt(sessionName, fileUrl, alertedAtMillis, listener, generation, attempt + 1,
+            scheduleAttempt(sessionName, fileUrlResolver, alertedAtMillis, listener, generation, attempt + 1,
                 RETRY_INTERVAL_MILLIS);
         }
     }
