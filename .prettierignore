@@ -28,3 +28,4 @@ CODEOWNERS
 .github/copilot-instructions.md
 .github/instructions/code-review.instructions.md
 renovate.json
+pnpm-lock.yaml
