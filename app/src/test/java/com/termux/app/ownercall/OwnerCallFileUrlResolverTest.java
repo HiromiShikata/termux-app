@@ -1,5 +1,7 @@
 package com.termux.app.ownercall;
 
+import android.os.Looper;
+
 import com.termux.app.sessiondefinition.SessionDefinitionDocumentFetcher;
 import com.termux.app.sessiondefinition.SessionDefinitionLoader;
 import com.termux.app.sessiondefinition.SessionDefinitionParser;
@@ -7,10 +9,16 @@ import com.termux.app.sessiondefinition.SessionDefinitionRepository;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
+@RunWith(RobolectricTestRunner.class)
 public class OwnerCallFileUrlResolverTest {
 
     private static final String SESSION_NAME =
@@ -19,41 +27,124 @@ public class OwnerCallFileUrlResolverTest {
 
     @Test
     public void waitsForASlowDefinitionLoadInsteadOfFailingAfterTenSeconds() throws Exception {
+        CountDownLatch fetchStarted = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        SessionDefinitionRepository repository = new SessionDefinitionRepository(
-            new SessionDefinitionLoader(new SessionDefinitionDocumentFetcher() {
-                @Override
-                public String fetch(String url) throws IOException {
-                    if (url.equals(INDEX_URL)) {
-                        try {
-                            release.await();
-                        } catch (InterruptedException exception) {
-                            Thread.currentThread().interrupt();
-                            throw new IOException(exception);
-                        }
-                        return "{\"projects\":[\"project\"]}";
+        SessionDefinitionRepository repository = repositoryWith(new SessionDefinitionDocumentFetcher() {
+            @Override
+            public String fetch(String url) throws IOException {
+                if (url.equals(INDEX_URL)) {
+                    fetchStarted.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException(exception);
                     }
-                    return "[{\"story\":\"example-owner/example-repo/issues/1\",\"urls\":[\"https://github.com/example-owner/example-repo/issues/1\"]}]";
+                    return "{\"projects\":[\"project\"]}";
                 }
-            }, new SessionDefinitionParser()));
+                return "[{\"story\":\"story\",\"urls\":[\"" + SESSION_NAME + "\"]}]";
+            }
+        });
         OwnerCallFileUrlResolver resolver = new OwnerCallFileUrlResolver(repository);
-        java.util.concurrent.atomic.AtomicReference<String> result = new java.util.concurrent.atomic.AtomicReference<>();
-        java.util.concurrent.atomic.AtomicReference<Exception> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<String> result = new AtomicReference<>();
+        AtomicReference<Exception> failure = new AtomicReference<>();
 
+        Thread thread = startResolution(resolver, SESSION_NAME, result, failure);
+        Assert.assertTrue(fetchStarted.await(5, TimeUnit.SECONDS));
+        waitAndPumpMainLooperForMoreThanTenSeconds();
+
+        Assert.assertTrue(thread.isAlive());
+        Assert.assertNull(failure.get());
+        Assert.assertNull(result.get());
+
+        release.countDown();
+        waitForResolution(thread);
+
+        Assert.assertNull(failure.get());
+        Assert.assertEquals(OwnerCallFileUrl.resolve(INDEX_URL, "project", SESSION_NAME), result.get());
+    }
+
+    @Test
+    public void reportsDefinitionLoadFailure() throws Exception {
+        SessionDefinitionRepository repository = repositoryWith(url -> {
+            throw new IOException("index unavailable");
+        });
+        Resolution resolution = resolve(repository, SESSION_NAME);
+
+        Assert.assertTrue(resolution.failure instanceof IOException);
+        Assert.assertTrue(resolution.failure.getMessage().startsWith("session definitions failed to load"));
+    }
+
+    @Test
+    public void reportsWhenNoProjectMatchesTheSessionName() throws Exception {
+        SessionDefinitionRepository repository = repositoryWith(url -> {
+            if (url.equals(INDEX_URL)) {
+                return "{\"projects\":[\"project\"]}";
+            }
+            return "[{\"story\":\"story\",\"urls\":[\"https://example.test/other\"]}]";
+        });
+        Resolution resolution = resolve(repository, SESSION_NAME);
+
+        Assert.assertTrue(resolution.failure instanceof IOException);
+        Assert.assertEquals("owner call file URL could not be resolved: no matching project",
+            resolution.failure.getMessage());
+    }
+
+    private SessionDefinitionRepository repositoryWith(SessionDefinitionDocumentFetcher fetcher) {
+        return new SessionDefinitionRepository(
+            new SessionDefinitionLoader(fetcher, new SessionDefinitionParser()));
+    }
+
+    private Thread startResolution(OwnerCallFileUrlResolver resolver,
+                                   String sessionName,
+                                   AtomicReference<String> result,
+                                   AtomicReference<Exception> failure) {
         Thread thread = new Thread(() -> {
             try {
-                result.set(resolver.resolve(SESSION_NAME, INDEX_URL));
+                result.set(resolver.resolve(sessionName, INDEX_URL));
             } catch (Exception exception) {
                 failure.set(exception);
             }
         });
         thread.start();
-        Thread.sleep(10_500L);
-        release.countDown();
-        thread.join(5_000L);
+        return thread;
+    }
 
-        Assert.assertNull(failure.get());
-        Assert.assertNotNull(result.get());
-        Assert.assertTrue(result.get().contains("project"));
+    private Resolution resolve(SessionDefinitionRepository repository, String sessionName)
+        throws InterruptedException {
+        OwnerCallFileUrlResolver resolver = new OwnerCallFileUrlResolver(repository);
+        AtomicReference<String> result = new AtomicReference<>();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        Thread thread = startResolution(resolver, sessionName, result, failure);
+        waitForResolution(thread);
+        return new Resolution(result.get(), failure.get());
+    }
+
+    private void waitAndPumpMainLooperForMoreThanTenSeconds() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(10_500L);
+        while (System.nanoTime() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(10L);
+        }
+    }
+
+    private void waitForResolution(Thread thread) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5L);
+        while (thread.isAlive() && System.nanoTime() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            thread.join(10L);
+        }
+        Assert.assertFalse(thread.isAlive());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private static final class Resolution {
+        private final String result;
+        private final Exception failure;
+
+        private Resolution(String result, Exception failure) {
+            this.result = result;
+            this.failure = failure;
+        }
     }
 }
