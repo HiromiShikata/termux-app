@@ -28,10 +28,13 @@ public class ApkFileValidatorTest {
     }
 
     @Test
-    public void acceptsValidZipWhenExpectedShaIsUnavailable() throws IOException {
+    public void rejectsValidZipWhenExpectedShaIsUnavailable() throws IOException {
         File apkFile = writeApk(new byte[]{0x50, 0x4B, 0x03, 0x04}, 2 * 1024 * 1024);
 
-        Assert.assertNull(validator.validate(apkFile, null, 0L));
+        String reason = validator.validate(apkFile, null, 0L);
+
+        Assert.assertNotNull(reason);
+        Assert.assertTrue(reason.contains("SHA-256"));
     }
 
     @Test

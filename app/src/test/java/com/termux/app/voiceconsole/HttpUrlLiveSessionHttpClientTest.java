@@ -29,4 +29,12 @@ public class HttpUrlLiveSessionHttpClientTest {
 
         Assert.assertNotEquals(InsecureConsoleUrlException.class, failure.getClass());
     }
+
+    @Test
+    public void nonHttpLoopbackEndpointReportsAnIOException() {
+        IOException failure = Assert.assertThrows(IOException.class, () -> client.post(
+            new VoiceConsoleEndpoint("ftp://localhost/definition", ACCESS_TOKEN), "offer"));
+
+        Assert.assertTrue(failure.getMessage().contains("HTTP"));
+    }
 }
