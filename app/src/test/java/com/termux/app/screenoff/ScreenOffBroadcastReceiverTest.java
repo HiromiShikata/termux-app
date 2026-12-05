@@ -12,7 +12,9 @@ import android.content.IntentFilter;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -52,16 +54,17 @@ public class ScreenOffBroadcastReceiverTest {
     }
 
     @Test
-    public void suppliedExecutorKeepsWorkOffTheCallingThread() {
+    public void suppliedExecutorKeepsWorkOffTheCallingThread() throws Exception {
         RecordingSender sender = new RecordingSender();
-        RecordingExecutor executor = new RecordingExecutor();
+        ThreadExecutor executor = new ThreadExecutor();
         ScreenOffBroadcastReceiver receiver = new ScreenOffBroadcastReceiver(sender, executor);
 
         long callingThread = Thread.currentThread().getId();
         receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
 
         assertEquals(0, sender.callCount);
-        executor.runNext();
+        assertTrue(sender.completed.await(5, TimeUnit.SECONDS));
+        executor.join();
         assertEquals(1, sender.callCount);
         assertFalse(callingThread == sender.receivingThread);
     }
@@ -80,6 +83,26 @@ public class ScreenOffBroadcastReceiverTest {
         for (ShadowLog.LogItem item : ShadowLog.getLogs()) {
             if (item.tag != null && item.tag.endsWith("ScreenOffBroadcastReceiver")
                 && item.msg != null && item.msg.contains("send failed")) {
+                logged = true;
+            }
+        }
+        assertTrue(logged);
+    }
+
+    @Test
+    public void unexpectedSenderRuntimeFailureIsLoggedAndNotLost() {
+        RecordingSender sender = new RecordingSender();
+        sender.runtimeFailure = new IllegalStateException("unexpected failure");
+        RecordingExecutor executor = new RecordingExecutor();
+        ScreenOffBroadcastReceiver receiver = new ScreenOffBroadcastReceiver(sender, executor);
+
+        receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
+        executor.runNext();
+
+        boolean logged = false;
+        for (ShadowLog.LogItem item : ShadowLog.getLogs()) {
+            if (item.tag != null && item.tag.endsWith("ScreenOffBroadcastReceiver")
+                && item.msg != null && item.msg.contains("unexpected failure")) {
                 logged = true;
             }
         }
@@ -124,11 +147,28 @@ public class ScreenOffBroadcastReceiverTest {
         }
     }
 
+    private static final class ThreadExecutor implements Executor {
+        private Thread thread;
+
+        @Override
+        public void execute(Runnable command) {
+            thread = new Thread(command);
+            thread.start();
+        }
+
+        private void join() throws InterruptedException {
+            thread.join(5000L);
+            assertFalse(thread.isAlive());
+        }
+    }
+
     private static final class RecordingSender extends ScreenOffEventSender {
         private int callCount;
         private long receivedEpochMillis;
         private long receivingThread;
         private IOException failure;
+        private RuntimeException runtimeFailure;
+        private final CountDownLatch completed = new CountDownLatch(1);
 
         private RecordingSender() {
             super(null, () -> null);
@@ -139,7 +179,12 @@ public class ScreenOffBroadcastReceiverTest {
             callCount++;
             receivedEpochMillis = epochMillis;
             receivingThread = Thread.currentThread().getId();
-            if (failure != null) throw failure;
+            try {
+                if (failure != null) throw failure;
+                if (runtimeFailure != null) throw runtimeFailure;
+            } finally {
+                completed.countDown();
+            }
         }
     }
 }

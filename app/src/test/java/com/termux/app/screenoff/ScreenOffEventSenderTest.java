@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
+@RunWith(RobolectricTestRunner.class)
 public class ScreenOffEventSenderTest {
 
     private static final String SESSION_URL = "https://console.example.com:9980/in-tmux-by-human/index.v3.json?k=session-token";
@@ -23,7 +26,7 @@ public class ScreenOffEventSenderTest {
 
     @Test
     public void fetchesOnceAndCachesConfigAcrossSends() throws Exception {
-        FakeClient client = new FakeClient(CONFIG_ONE, 204);
+        FakeClient client = new FakeClient(CONFIG_ONE, 204, 204);
         ScreenOffEventSender sender = new ScreenOffEventSender(client, () -> SESSION_URL);
 
         sender.send(1L);
