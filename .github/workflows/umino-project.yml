@@ -42,9 +42,7 @@ jobs:
        github.actor != 'app/dependabot' &&
        github.event.action != 'labeled' &&
        github.event_name == 'issues' &&
-       (github.event.action == 'reopened' ||
-        (github.event.action == 'opened' &&
-         !(vars.BOARD_AUTO_ADD == 'true' && github.event.issue.user.type != 'Bot'))))
+       (github.event.action == 'opened' || github.event.action == 'reopened'))
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -71,13 +69,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
           node-version: 26.13.1
       - name: Select project board
@@ -91,7 +91,8 @@ jobs:
           REPOSITORY_VARIABLE_PROJECT_CLEAR_FIELD_ID: ${{ vars.PROJECT_CLEAR_FIELD_ID }}
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Fetch add-project-board-item script
         run: |
           bash scripts/ensure-repositories-management-scripts-typescript.sh
@@ -99,14 +100,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Install add-project-board-item dependencies
         run: |
           cd scripts/typescript
           npm i --ignore-scripts
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Move issue to ${{ env.awaiting_workspace }}
         run: |
           cd scripts/typescript
@@ -121,7 +124,8 @@ jobs:
           PULL_REQUEST_NODE_ID: ${{ github.event.pull_request.node_id }}
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - run: |
           if [ -z "$CLEAR_FIELD_ID" ]; then
             echo "The selected project board has no clear field; skipping the clear step"
@@ -173,7 +177,8 @@ jobs:
           CLEAR_FIELD_ID: ${{ steps.board.outputs.CLEAR_FIELD_ID }}
         if: >-
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened')
+          (github.event.action == 'opened' || github.event.action == 'reopened') &&
+          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
 
       - name: Auto assign issue to owner
         if: >-
