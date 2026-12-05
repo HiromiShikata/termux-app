@@ -9,14 +9,12 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.logger.Logger;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 public class NotificationUtils {
 
@@ -133,7 +131,8 @@ public class NotificationUtils {
         NotificationChannel channel = new NotificationChannel(channelId, channelName, channelImportance);
         channel.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
         if (replacedChannel != null) {
-            if (isSoundUserLocked(replacedChannel)) {
+            Uri replacedSound = replacedChannel.getSound();
+            if (replacedSound == null || !Settings.System.DEFAULT_NOTIFICATION_URI.equals(replacedSound)) {
                 channel.setSound(replacedChannel.getSound(), replacedChannel.getAudioAttributes());
             }
             channel.enableVibration(replacedChannel.shouldVibrate());
@@ -145,20 +144,6 @@ public class NotificationUtils {
         }
         notificationManager.createNotificationChannel(channel);
         notificationManager.deleteNotificationChannel(replacedChannelId);
-    }
-
-    private static boolean isSoundUserLocked(NotificationChannel channel) {
-        try {
-            Method getUserLockedFields = NotificationChannel.class.getDeclaredMethod("getUserLockedFields");
-            Field userLockedSound = NotificationChannel.class.getDeclaredField("USER_LOCKED_SOUND");
-            getUserLockedFields.setAccessible(true);
-            userLockedSound.setAccessible(true);
-            Object lockedFields = getUserLockedFields.invoke(channel);
-            return lockedFields instanceof Integer
-                && (((Integer) lockedFields) & userLockedSound.getInt(null)) != 0;
-        } catch (ReflectiveOperationException exception) {
-            return false;
-        }
     }
 
     @NonNull
