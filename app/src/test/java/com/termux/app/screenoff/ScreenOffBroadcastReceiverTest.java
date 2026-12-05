@@ -94,13 +94,21 @@ public class ScreenOffBroadcastReceiverTest {
 
         ScreenOffBroadcastReceiver receiver = ScreenOffBroadcastReceiver.register(context, sender, executor);
 
-        assertTrue(shadowApplication.getRegisteredReceivers().containsKey(receiver));
-        IntentFilter filter = shadowApplication.getRegisteredReceivers().get(receiver);
-        assertTrue(filter.hasAction(Intent.ACTION_SCREEN_OFF));
+        boolean registered = false;
+        for (ShadowApplication.Wrapper wrapper : shadowApplication.getRegisteredReceivers()) {
+            if (wrapper.broadcastReceiver == receiver) {
+                registered = true;
+                IntentFilter filter = wrapper.intentFilter;
+                assertTrue(filter.hasAction(Intent.ACTION_SCREEN_OFF));
+            }
+        }
+        assertTrue(registered);
 
         ScreenOffBroadcastReceiver.unregister(context, receiver);
 
-        assertFalse(shadowApplication.getRegisteredReceivers().containsKey(receiver));
+        for (ShadowApplication.Wrapper wrapper : shadowApplication.getRegisteredReceivers()) {
+            assertFalse(wrapper.broadcastReceiver == receiver);
+        }
     }
 
     private static final class RecordingExecutor implements Executor {
