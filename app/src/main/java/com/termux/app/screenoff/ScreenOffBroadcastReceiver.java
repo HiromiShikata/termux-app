@@ -7,7 +7,6 @@ import android.content.IntentFilter;
 
 import com.termux.shared.logger.Logger;
 
-import java.io.IOException;
 import java.util.concurrent.Executor;
 
 public final class ScreenOffBroadcastReceiver extends BroadcastReceiver {
@@ -29,7 +28,7 @@ public final class ScreenOffBroadcastReceiver extends BroadcastReceiver {
         mExecutor.execute(() -> {
             try {
                 mSender.send(System.currentTimeMillis());
-            } catch (IOException | IllegalArgumentException failure) {
+            } catch (Exception failure) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Failed to send screen-off event", failure);
             }
         });
