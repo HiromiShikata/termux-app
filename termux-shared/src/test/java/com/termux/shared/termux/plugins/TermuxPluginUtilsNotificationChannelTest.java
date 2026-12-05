@@ -16,6 +16,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.lang.reflect.Method;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P)
 public class TermuxPluginUtilsNotificationChannelTest {
@@ -65,6 +67,71 @@ public class TermuxPluginUtilsNotificationChannelTest {
         Assert.assertEquals(android.app.Notification.VISIBILITY_SECRET, migrated.getLockscreenVisibility());
         Assert.assertFalse(migrated.canShowBadge());
         Assert.assertNull(manager.getNotificationChannel(LEGACY_CHANNEL_ID));
+    }
+
+    @Test
+    public void channelMigrationPreservesUserLockedCustomSoundAndAudioAttributes() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel legacy = new NotificationChannel(LEGACY_CHANNEL_ID, "legacy",
+            NotificationManager.IMPORTANCE_HIGH);
+        android.net.Uri customSound = android.net.Uri.parse("content://custom-sound");
+        AudioAttributes customAttributes = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .build();
+        legacy.setSound(customSound, customAttributes);
+        lockFields(legacy, userLockedSound());
+        manager.createNotificationChannel(legacy);
+
+        NotificationUtils.setupNotificationChannelWithSound(context, "new-channel", "new",
+            NotificationManager.IMPORTANCE_HIGH, LEGACY_CHANNEL_ID);
+
+        NotificationChannel migrated = manager.getNotificationChannel("new-channel");
+        Assert.assertEquals(customSound, migrated.getSound());
+        Assert.assertEquals(customAttributes, migrated.getAudioAttributes());
+    }
+
+    @Test
+    public void channelMigrationPreservesUserLockedSilencedSound() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel legacy = new NotificationChannel(LEGACY_CHANNEL_ID, "legacy",
+            NotificationManager.IMPORTANCE_HIGH);
+        legacy.setSound(null, null);
+        lockFields(legacy, userLockedSound());
+        manager.createNotificationChannel(legacy);
+
+        NotificationUtils.setupNotificationChannelWithSound(context, "new-channel", "new",
+            NotificationManager.IMPORTANCE_HIGH, LEGACY_CHANNEL_ID);
+
+        Assert.assertNull(manager.getNotificationChannel("new-channel").getSound());
+    }
+
+    @Test
+    public void channelMigrationUsesBundledSoundWhenSoundIsNotUserLocked() {
+        Context context = RuntimeEnvironment.getApplication();
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel legacy = new NotificationChannel(LEGACY_CHANNEL_ID, "legacy",
+            NotificationManager.IMPORTANCE_HIGH);
+        legacy.setSound(android.net.Uri.parse("content://unlocked-sound"),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        manager.createNotificationChannel(legacy);
+
+        NotificationUtils.setupNotificationChannelWithSound(context, "new-channel", "new",
+            NotificationManager.IMPORTANCE_HIGH, LEGACY_CHANNEL_ID);
+
+        Assert.assertEquals(NotificationUtils.getNotificationSoundUri(context),
+            manager.getNotificationChannel("new-channel").getSound());
+    }
+
+    private void lockFields(NotificationChannel channel, int fields) throws Exception {
+        Method method = NotificationChannel.class.getDeclaredMethod("lockFields", int.class);
+        method.setAccessible(true);
+        method.invoke(channel, fields);
+    }
+
+    private int userLockedSound() throws Exception {
+        return NotificationChannel.class.getDeclaredField("USER_LOCKED_SOUND").getInt(null);
     }
 
     @Test
