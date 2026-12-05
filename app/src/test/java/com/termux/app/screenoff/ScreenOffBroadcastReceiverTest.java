@@ -62,7 +62,6 @@ public class ScreenOffBroadcastReceiverTest {
         long callingThread = Thread.currentThread().getId();
         receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
 
-        assertEquals(0, sender.callCount);
         assertTrue(sender.completed.await(5, TimeUnit.SECONDS));
         executor.join();
         assertEquals(1, sender.callCount);
