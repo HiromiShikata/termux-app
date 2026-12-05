@@ -1,0 +1,137 @@
+package com.termux.app.screenoff;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.Executor;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowApplication;
+import org.robolectric.shadows.ShadowLog;
+
+@RunWith(RobolectricTestRunner.class)
+public class ScreenOffBroadcastReceiverTest {
+
+    private Context context;
+
+    @Before
+    public void setUp() {
+        context = RuntimeEnvironment.getApplication();
+        ShadowLog.clear();
+    }
+
+    @Test
+    public void screenOffSubmitsSenderWorkToTheExecutorAndOtherActionsDoNothing() {
+        RecordingSender sender = new RecordingSender();
+        RecordingExecutor executor = new RecordingExecutor();
+        ScreenOffBroadcastReceiver receiver = new ScreenOffBroadcastReceiver(sender, executor);
+
+        receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_ON));
+        assertEquals(0, executor.tasks.size());
+        receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
+        assertEquals(1, executor.tasks.size());
+        assertEquals(0, sender.callCount);
+
+        executor.runNext();
+        assertEquals(1, sender.callCount);
+        assertTrue(sender.receivedEpochMillis > 0L);
+    }
+
+    @Test
+    public void suppliedExecutorKeepsWorkOffTheCallingThread() {
+        RecordingSender sender = new RecordingSender();
+        RecordingExecutor executor = new RecordingExecutor();
+        ScreenOffBroadcastReceiver receiver = new ScreenOffBroadcastReceiver(sender, executor);
+
+        long callingThread = Thread.currentThread().getId();
+        receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
+
+        assertEquals(0, sender.callCount);
+        executor.runNext();
+        assertEquals(1, sender.callCount);
+        assertFalse(callingThread == sender.receivingThread);
+    }
+
+    @Test
+    public void senderFailureIsLoggedAndNotThrownOrSilenced() {
+        RecordingSender sender = new RecordingSender();
+        sender.failure = new IOException("send failed");
+        RecordingExecutor executor = new RecordingExecutor();
+        ScreenOffBroadcastReceiver receiver = new ScreenOffBroadcastReceiver(sender, executor);
+
+        receiver.onReceive(context, new Intent(Intent.ACTION_SCREEN_OFF));
+        executor.runNext();
+
+        boolean logged = false;
+        for (ShadowLog.LogItem item : ShadowLog.getLogs()) {
+            if (item.tag != null && item.tag.endsWith("ScreenOffBroadcastReceiver")
+                && item.msg != null && item.msg.contains("send failed")) {
+                logged = true;
+            }
+        }
+        assertTrue(logged);
+    }
+
+    @Test
+    public void registerAndUnregisterManageTheDynamicScreenOffReceiver() {
+        RecordingSender sender = new RecordingSender();
+        RecordingExecutor executor = new RecordingExecutor();
+        ShadowApplication shadowApplication = Shadows.shadowOf((Application) context);
+
+        ScreenOffBroadcastReceiver receiver = ScreenOffBroadcastReceiver.register(context, sender, executor);
+
+        assertTrue(shadowApplication.getRegisteredReceivers().containsKey(receiver));
+        IntentFilter filter = shadowApplication.getRegisteredReceivers().get(receiver);
+        assertTrue(filter.hasAction(Intent.ACTION_SCREEN_OFF));
+
+        ScreenOffBroadcastReceiver.unregister(context, receiver);
+
+        assertFalse(shadowApplication.getRegisteredReceivers().containsKey(receiver));
+    }
+
+    private static final class RecordingExecutor implements Executor {
+        private final Deque<Runnable> tasks = new ArrayDeque<>();
+
+        @Override
+        public void execute(Runnable command) {
+            tasks.add(command);
+        }
+
+        private void runNext() {
+            tasks.removeFirst().run();
+        }
+    }
+
+    private static final class RecordingSender extends ScreenOffEventSender {
+        private int callCount;
+        private long receivedEpochMillis;
+        private long receivingThread;
+        private IOException failure;
+
+        private RecordingSender() {
+            super(null, () -> null);
+        }
+
+        @Override
+        public void send(long epochMillis) throws IOException {
+            callCount++;
+            receivedEpochMillis = epochMillis;
+            receivingThread = Thread.currentThread().getId();
+            if (failure != null) throw failure;
+        }
+    }
+}
