@@ -21,3 +21,10 @@ LICENSE
 CODEOWNERS
 *.toml
 .npmrc
+.github/workflows/umino-project.yml
+.github/workflows/configs/commitlint.config.cjs
+.github/workflows/api-created_issue_pr.yml
+.github/workflows/ci-failure-issue-creator.yml
+.github/copilot-instructions.md
+.github/instructions/code-review.instructions.md
+renovate.json
