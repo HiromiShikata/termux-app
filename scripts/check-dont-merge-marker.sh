@@ -4,7 +4,7 @@ set -uo pipefail
 directory=${1:-.}
 marker='DONTMERGE'
 script_path="$directory/scripts/check-dont-merge-marker.sh"
-result=$(find "$directory" -type f ! -name '*.snap' -exec grep -Hn "$marker" {} + 2>/dev/null || true)
+result=$(find "$directory" -type f ! -name '*.snap' -exec grep -aHn "$marker" {} + 2>/dev/null || true)
 status=0
 while IFS=: read -r file line content; do
   [ -n "$file" ] || continue
