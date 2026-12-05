@@ -27,6 +27,7 @@ public final class OwnerCallAlertBodyFetcher {
     private final OwnerCallFileTransport transport;
     private final AttemptScheduler scheduler;
     private final Map<String, Integer> generations = new HashMap<>();
+    private final Map<String, Long> lastDeliveredCalledAtMillis = new HashMap<>();
 
     public OwnerCallAlertBodyFetcher(@NonNull OwnerCallFileTransport transport, @NonNull AttemptScheduler scheduler) {
         this.transport = transport;
@@ -65,9 +66,21 @@ public final class OwnerCallAlertBodyFetcher {
         String fileUrl = null;
         try {
             fileUrl = fileUrlResolver.resolve();
-            String body = OwnerCallAlertBody.select(transport.fetch(fileUrl), sessionName, alertedAtMillis);
+            String document = transport.fetch(fileUrl);
+            Long excludedCalledAtMillis;
+            synchronized (this) {
+                excludedCalledAtMillis = lastDeliveredCalledAtMillis.get(sessionName);
+            }
+            String body = OwnerCallAlertBody.select(document, sessionName, alertedAtMillis, excludedCalledAtMillis);
             if (body != null) {
-                if (isCurrent(sessionName, generation)) listener.onBodyFetched(body);
+                if (isCurrent(sessionName, generation)) {
+                    Long calledAtMillis = OwnerCallAlertBody.selectCalledAtMillis(document, sessionName,
+                        alertedAtMillis, excludedCalledAtMillis);
+                    synchronized (this) {
+                        lastDeliveredCalledAtMillis.put(sessionName, calledAtMillis);
+                    }
+                    listener.onBodyFetched(body);
+                }
                 return;
             }
             fail(sessionName, fileUrlResolver, fileUrl, alertedAtMillis, listener, generation, attempt,

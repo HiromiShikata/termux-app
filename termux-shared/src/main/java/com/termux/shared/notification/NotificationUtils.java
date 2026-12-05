@@ -89,6 +89,10 @@ public class NotificationUtils {
             builder.setChannelId(channelId);
 
         builder = setNotificationDefaults(builder, notificationMode);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+            && notificationMode == NOTIFICATION_MODE_VIBRATE) {
+            builder.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
+        }
 
         return builder;
     }
@@ -121,8 +125,18 @@ public class NotificationUtils {
         NotificationManager notificationManager = getNotificationManager(context);
         if (notificationManager == null) return;
 
-        NotificationChannel channel = new NotificationChannel(channelId, channelName, importance);
+        NotificationChannel replacedChannel = notificationManager.getNotificationChannel(replacedChannelId);
+        int channelImportance = replacedChannel == null ? importance : replacedChannel.getImportance();
+        NotificationChannel channel = new NotificationChannel(channelId, channelName, channelImportance);
         channel.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
+        if (replacedChannel != null) {
+            channel.enableVibration(replacedChannel.shouldVibrate());
+            channel.setVibrationPattern(replacedChannel.getVibrationPattern());
+            channel.enableLights(replacedChannel.shouldShowLights());
+            channel.setBypassDnd(replacedChannel.canBypassDnd());
+            channel.setLockscreenVisibility(replacedChannel.getLockscreenVisibility());
+            channel.setShowBadge(replacedChannel.canShowBadge());
+        }
         notificationManager.createNotificationChannel(channel);
         notificationManager.deleteNotificationChannel(replacedChannelId);
     }

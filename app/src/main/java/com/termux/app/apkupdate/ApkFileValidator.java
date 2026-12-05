@@ -32,10 +32,10 @@ public final class ApkFileValidator {
         if (zipMagicReason != null) {
             return zipMagicReason;
         }
-        if (expectedSha256 != null && !expectedSha256.isEmpty()) {
-            return validateSha256(file, expectedSha256);
+        if (expectedSha256 == null || expectedSha256.isEmpty()) {
+            return "expected SHA-256 is unavailable";
         }
-        return null;
+        return validateSha256(file, expectedSha256);
     }
 
     @Nullable

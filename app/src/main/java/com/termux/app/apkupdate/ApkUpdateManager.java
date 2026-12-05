@@ -174,17 +174,20 @@ public class ApkUpdateManager {
 
     public void downloadApk(String downloadUrl, String assetName, long expectedSizeBytes, DownloadListener listener) {
         new Thread(() -> {
+            File apkFile = null;
             try {
+                apkFile = apkDownloader.download(downloadUrl, sanitizeFileName(assetName));
                 String expectedSha256 = resolveExpectedSha256(downloadUrl, assetName);
-                File apkFile = apkDownloader.download(downloadUrl, sanitizeFileName(assetName));
                 String invalidReason = apkFileValidator.validate(apkFile, expectedSha256, expectedSizeBytes);
                 if (invalidReason != null) {
                     apkFile.delete();
                     mainHandler.post(() -> listener.onDownloadFailed(invalidReason));
                     return;
                 }
-                mainHandler.post(() -> listener.onDownloaded(apkFile));
+                File downloadedApkFile = apkFile;
+                mainHandler.post(() -> listener.onDownloaded(downloadedApkFile));
             } catch (Exception exception) {
+                if (apkFile != null) apkFile.delete();
                 String message = exception.getMessage() != null ? exception.getMessage() : exception.toString();
                 mainHandler.post(() -> listener.onDownloadFailed(message));
             }
@@ -192,16 +195,24 @@ public class ApkUpdateManager {
     }
 
     @Nullable
-    private String resolveExpectedSha256(String downloadUrl, String assetName) {
+    private String resolveExpectedSha256(String downloadUrl, String assetName) throws IOException {
         String sumsUrl = sha256SumsUrlResolver.resolveFromAssetDownloadUrl(downloadUrl);
         if (sumsUrl == null) {
-            return null;
+            throw new IOException("SHA-256 sums list URL could not be resolved");
         }
         try {
             String sumsContent = releaseClient.fetchReleaseSha256Sums(sumsUrl);
-            return sha256SumsParser.findExpectedSha256(sumsContent, assetName);
+            String expectedSha256 = sha256SumsParser.findExpectedSha256(sumsContent, assetName);
+            if (expectedSha256 == null || expectedSha256.isEmpty()) {
+                throw new IOException("SHA-256 sums list does not contain asset " + assetName);
+            }
+            return expectedSha256;
         } catch (Exception exception) {
-            return null;
+            if (exception instanceof IOException && exception.getMessage() != null
+                && exception.getMessage().contains("SHA-256")) {
+                throw (IOException) exception;
+            }
+            throw new IOException("SHA-256 sums list could not be fetched or parsed", exception);
         }
     }
 
