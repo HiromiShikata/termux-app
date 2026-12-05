@@ -11,7 +11,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 
-public final class ApkDownloader {
+public class ApkDownloader {
 
     private static final int CONNECT_TIMEOUT_MILLIS = 30000;
     private static final int READ_TIMEOUT_MILLIS = 60000;

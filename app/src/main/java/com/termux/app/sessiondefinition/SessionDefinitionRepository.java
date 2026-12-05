@@ -45,6 +45,10 @@ public final class SessionDefinitionRepository {
 
     private boolean loading;
 
+    private String inFlightBaseUrl;
+
+    private long loadGeneration;
+
     public SessionDefinitionRepository() {
         this(new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(), new SessionDefinitionParser()));
     }
@@ -84,7 +88,7 @@ public final class SessionDefinitionRepository {
             public void onFailed(@NonNull Exception exception) {
             }
         });
-        if (loading) {
+        if (loading && baseUrl.equals(inFlightBaseUrl)) {
             return;
         }
         startFetch(baseUrl);
@@ -92,21 +96,23 @@ public final class SessionDefinitionRepository {
 
     private void startFetch(@NonNull String baseUrl) {
         loading = true;
-        loadInFlight(baseUrl);
+        inFlightBaseUrl = baseUrl;
+        long generation = ++loadGeneration;
+        loadInFlight(baseUrl, generation);
     }
 
-    private void loadInFlight(@NonNull String baseUrl) {
+    private void loadInFlight(@NonNull String baseUrl, long generation) {
         Handler mainThreadHandler = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             try {
                 SessionDefinitionLoadResult loadResult = loader.load(baseUrl);
                 mainThreadHandler.post(() -> {
-                    finishSuccessfulLoad(loadResult);
+                    if (generation == loadGeneration) finishSuccessfulLoad(loadResult);
                 });
             } catch (Exception exception) {
                 Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.entriesLoadFailed(baseUrl), exception);
                 mainThreadHandler.post(() -> {
-                    finishFailedLoad(exception);
+                    if (generation == loadGeneration) finishFailedLoad(exception);
                 });
             }
         }).start();
@@ -133,10 +139,12 @@ public final class SessionDefinitionRepository {
         loaded = true;
         notifyInFlightWaiters(result, null);
         loading = false;
+        inFlightBaseUrl = null;
     }
 
     private void finishFailedLoad(@NonNull Exception exception) {
         loading = false;
+        inFlightBaseUrl = null;
         notifyInFlightWaiters(null, exception);
     }
 
@@ -174,7 +182,7 @@ public final class SessionDefinitionRepository {
             }
         };
         inFlightWaiters.add(waiter);
-        if (loading) {
+        if (loading && baseUrl.equals(inFlightBaseUrl)) {
             return;
         }
         startFetch(baseUrl);

@@ -18,6 +18,18 @@ public final class ApkFileValidator {
 
     @Nullable
     public String validate(File file, @Nullable String expectedSha256, long expectedSizeBytes) {
+        String structureReason = validateSizeAndZipStructure(file, expectedSizeBytes);
+        if (structureReason != null) {
+            return structureReason;
+        }
+        if (expectedSha256 == null || expectedSha256.isEmpty()) {
+            return "expected SHA-256 is unavailable";
+        }
+        return validateSha256(file, expectedSha256);
+    }
+
+    @Nullable
+    public String validateSizeAndZipStructure(File file, long expectedSizeBytes) {
         if (file == null || !file.exists() || !file.isFile()) {
             return "file is missing";
         }
@@ -31,9 +43,6 @@ public final class ApkFileValidator {
         String zipMagicReason = validateZipMagic(file);
         if (zipMagicReason != null) {
             return zipMagicReason;
-        }
-        if (expectedSha256 != null && !expectedSha256.isEmpty()) {
-            return validateSha256(file, expectedSha256);
         }
         return null;
     }

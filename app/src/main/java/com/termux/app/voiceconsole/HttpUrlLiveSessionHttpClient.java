@@ -20,7 +20,11 @@ public final class HttpUrlLiveSessionHttpClient implements LiveSessionHttpClient
     @Override
     public LiveSessionHttpResponse post(VoiceConsoleEndpoint endpoint, String offerSdp) throws IOException {
         ConsoleUrlTransportPolicy.requireHttpsOrLoopback(endpoint.getUrl());
-        HttpURLConnection connection = (HttpURLConnection) new URL(endpoint.getUrl()).openConnection();
+        java.net.URLConnection openedConnection = new URL(endpoint.getUrl()).openConnection();
+        if (!(openedConnection instanceof HttpURLConnection)) {
+            throw new IOException("voice console endpoint does not use HTTP or HTTPS");
+        }
+        HttpURLConnection connection = (HttpURLConnection) openedConnection;
         connection.setInstanceFollowRedirects(false);
         try {
             connection.setRequestMethod("POST");

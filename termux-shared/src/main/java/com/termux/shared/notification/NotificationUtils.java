@@ -9,6 +9,7 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -89,6 +90,10 @@ public class NotificationUtils {
             builder.setChannelId(channelId);
 
         builder = setNotificationDefaults(builder, notificationMode);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+            && notificationMode == NOTIFICATION_MODE_VIBRATE) {
+            builder.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
+        }
 
         return builder;
     }
@@ -121,8 +126,22 @@ public class NotificationUtils {
         NotificationManager notificationManager = getNotificationManager(context);
         if (notificationManager == null) return;
 
-        NotificationChannel channel = new NotificationChannel(channelId, channelName, importance);
+        NotificationChannel replacedChannel = notificationManager.getNotificationChannel(replacedChannelId);
+        int channelImportance = replacedChannel == null ? importance : replacedChannel.getImportance();
+        NotificationChannel channel = new NotificationChannel(channelId, channelName, channelImportance);
         channel.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
+        if (replacedChannel != null) {
+            Uri replacedSound = replacedChannel.getSound();
+            if (replacedSound == null || !Settings.System.DEFAULT_NOTIFICATION_URI.equals(replacedSound)) {
+                channel.setSound(replacedChannel.getSound(), replacedChannel.getAudioAttributes());
+            }
+            channel.enableVibration(replacedChannel.shouldVibrate());
+            channel.setVibrationPattern(replacedChannel.getVibrationPattern());
+            channel.enableLights(replacedChannel.shouldShowLights());
+            channel.setBypassDnd(replacedChannel.canBypassDnd());
+            channel.setLockscreenVisibility(replacedChannel.getLockscreenVisibility());
+            channel.setShowBadge(replacedChannel.canShowBadge());
+        }
         notificationManager.createNotificationChannel(channel);
         notificationManager.deleteNotificationChannel(replacedChannelId);
     }

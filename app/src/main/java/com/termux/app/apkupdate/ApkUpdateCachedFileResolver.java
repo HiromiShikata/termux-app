@@ -30,7 +30,8 @@ public final class ApkUpdateCachedFileResolver {
         if (!file.exists() || !file.isFile()) {
             return null;
         }
-        String invalidReason = apkFileValidator.validate(file, null, availability.getExpectedSizeBytes());
+        String invalidReason = apkFileValidator.validateSizeAndZipStructure(
+            file, availability.getExpectedSizeBytes());
         if (invalidReason != null) {
             file.delete();
             return null;

@@ -53,10 +53,10 @@ public class ApkUpdateManager {
     private final GithubReleaseListParser releaseListParser;
     private final PreviousReleaseSelector previousReleaseSelector;
     private final ApkDownloader apkDownloader;
-    private final Sha256SumsUrlResolver sha256SumsUrlResolver;
-    private final Sha256SumsParser sha256SumsParser;
+    private final ExpectedSha256Resolver expectedSha256Resolver;
     private final ApkFileValidator apkFileValidator;
     private final Handler mainHandler;
+    private final boolean postDownloadCallbacks;
 
     public ApkUpdateManager(Context context) {
         this.context = context.getApplicationContext();
@@ -69,10 +69,28 @@ public class ApkUpdateManager {
         this.releaseListParser = new GithubReleaseListParser();
         this.previousReleaseSelector = new PreviousReleaseSelector();
         this.apkDownloader = new ApkDownloader(this.context);
-        this.sha256SumsUrlResolver = new Sha256SumsUrlResolver();
-        this.sha256SumsParser = new Sha256SumsParser();
+        this.expectedSha256Resolver = new ExpectedSha256Resolver(new Sha256SumsUrlResolver(),
+            releaseClient::fetchReleaseSha256Sums, new Sha256SumsParser());
         this.apkFileValidator = new ApkFileValidator();
         this.mainHandler = new Handler(Looper.getMainLooper());
+        this.postDownloadCallbacks = true;
+    }
+
+    ApkUpdateManager(Context context, ExpectedSha256Resolver expectedSha256Resolver, ApkDownloader apkDownloader) {
+        this.context = context.getApplicationContext();
+        this.updateGuide = new ApkUpdateGuide();
+        this.releaseClient = new GithubReleaseClient();
+        this.atomReleaseFeedParser = new GithubAtomReleaseFeedParser();
+        this.atomReleaseJsonSynthesizer =
+            new AtomReleaseJsonSynthesizer(updateGuide.getReleasesOwner(), updateGuide.getReleasesRepo());
+        this.updatePlanner = new ApkUpdatePlanner();
+        this.releaseListParser = new GithubReleaseListParser();
+        this.previousReleaseSelector = new PreviousReleaseSelector();
+        this.apkDownloader = apkDownloader;
+        this.expectedSha256Resolver = expectedSha256Resolver;
+        this.apkFileValidator = new ApkFileValidator();
+        this.mainHandler = new Handler(Looper.getMainLooper());
+        this.postDownloadCallbacks = false;
     }
 
     public static boolean isAutoCheckEnabled(Context context) {
@@ -180,29 +198,36 @@ public class ApkUpdateManager {
                 String invalidReason = apkFileValidator.validate(apkFile, expectedSha256, expectedSizeBytes);
                 if (invalidReason != null) {
                     apkFile.delete();
-                    mainHandler.post(() -> listener.onDownloadFailed(invalidReason));
+                    notifyDownloadFailed(listener, invalidReason);
                     return;
                 }
-                mainHandler.post(() -> listener.onDownloaded(apkFile));
+                File downloadedApkFile = apkFile;
+                notifyDownloaded(listener, downloadedApkFile);
             } catch (Exception exception) {
                 String message = exception.getMessage() != null ? exception.getMessage() : exception.toString();
-                mainHandler.post(() -> listener.onDownloadFailed(message));
+                notifyDownloadFailed(listener, message);
             }
         }).start();
     }
 
-    @Nullable
-    private String resolveExpectedSha256(String downloadUrl, String assetName) {
-        String sumsUrl = sha256SumsUrlResolver.resolveFromAssetDownloadUrl(downloadUrl);
-        if (sumsUrl == null) {
-            return null;
+    private void notifyDownloaded(DownloadListener listener, File apkFile) {
+        if (postDownloadCallbacks) {
+            mainHandler.post(() -> listener.onDownloaded(apkFile));
+        } else {
+            listener.onDownloaded(apkFile);
         }
-        try {
-            String sumsContent = releaseClient.fetchReleaseSha256Sums(sumsUrl);
-            return sha256SumsParser.findExpectedSha256(sumsContent, assetName);
-        } catch (Exception exception) {
-            return null;
+    }
+
+    private void notifyDownloadFailed(DownloadListener listener, String message) {
+        if (postDownloadCallbacks) {
+            mainHandler.post(() -> listener.onDownloadFailed(message));
+        } else {
+            listener.onDownloadFailed(message);
         }
+    }
+
+    private String resolveExpectedSha256(String downloadUrl, String assetName) throws IOException {
+        return expectedSha256Resolver.resolve(downloadUrl, assetName);
     }
 
     private String sanitizeFileName(String assetName) {

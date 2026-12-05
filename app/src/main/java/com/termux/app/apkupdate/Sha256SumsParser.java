@@ -4,7 +4,7 @@ import androidx.annotation.Nullable;
 
 import java.util.Locale;
 
-public final class Sha256SumsParser {
+public class Sha256SumsParser {
 
     @Nullable
     public String findExpectedSha256(String sumsContent, String assetFileName) {

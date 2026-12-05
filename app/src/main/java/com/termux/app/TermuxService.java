@@ -22,9 +22,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.ownercall.HttpOwnerCallFileTransport;
 import com.termux.app.ownercall.OwnerCallAlertBodyFetcher;
-import com.termux.app.ownercall.OwnerCallFileUrl;
-import com.termux.app.sessiondefinition.SessionDefinitionEntry;
-import com.termux.app.sessiondefinition.SessionDefinitionEntryMatcher;
+import com.termux.app.ownercall.OwnerCallFileUrlResolver;
 import com.termux.app.sessiondefinition.SessionDefinitionRepository;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
@@ -90,8 +88,6 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A service holding a list of {@link TermuxSession} in {@link TermuxShellManager#mTermuxSessions} and background {@link AppShell}
@@ -140,6 +136,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private CallToUserAlertLedger mCallToUserAlertLedger;
 
     private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository = new SessionDefinitionRepository();
+    private final OwnerCallFileUrlResolver mOwnerCallFileUrlResolver =
+        new OwnerCallFileUrlResolver(mCallToUserAlertDefinitionRepository);
     private final ScheduledExecutorService mOwnerCallAlertExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "owner-call-alert-fetcher");
         thread.setDaemon(true);
@@ -1414,42 +1412,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @NonNull
     private String resolveOwnerCallFileUrl(@NonNull String sessionName, @NonNull String sessionDefinitionUrl)
         throws java.io.IOException {
-        CountDownLatch completion = new CountDownLatch(1);
-        AtomicReference<List<SessionDefinitionEntry>> entriesReference = new AtomicReference<>();
-        AtomicReference<Exception> failureReference = new AtomicReference<>();
-        mCallToUserAlertDefinitionRepository.loadForRebuild(sessionDefinitionUrl, true,
-            result -> {
-                entriesReference.set(result.getEntries());
-                completion.countDown();
-            }, exception -> {
-                failureReference.set(exception);
-                completion.countDown();
-            });
-        try {
-            if (!completion.await(10, TimeUnit.SECONDS)) {
-                throw new java.io.IOException("session definitions load timed out after 10 seconds");
-            }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new java.io.IOException("session definitions load was interrupted", exception);
-        }
-        Exception failure = failureReference.get();
-        if (failure != null) {
-            throw new java.io.IOException("session definitions failed to load: " + failure.getMessage(), failure);
-        }
-        try {
-            String projectCode = new SessionDefinitionEntryMatcher().findGroupLabelForSessionName(
-                entriesReference.get(), sessionName);
-            String fileUrl = OwnerCallFileUrl.resolve(sessionDefinitionUrl, projectCode, sessionName);
-            if (fileUrl == null) {
-                throw new java.io.IOException("owner call file URL could not be resolved: no matching project");
-            }
-            return fileUrl;
-        } catch (java.io.IOException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new java.io.IOException("owner call file URL could not be resolved: " + exception.getMessage(), exception);
-        }
+        return mOwnerCallFileUrlResolver.resolve(sessionName, sessionDefinitionUrl);
     }
 
     public synchronized void pruneSessionNewActivityStoreToLiveSessions() {

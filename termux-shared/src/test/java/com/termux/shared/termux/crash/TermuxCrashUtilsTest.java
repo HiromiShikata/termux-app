@@ -5,6 +5,7 @@ import android.os.Build;
 
 import com.termux.shared.crash.CrashHandler;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.notification.NotificationUtils;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -113,6 +114,17 @@ public class TermuxCrashUtilsTest {
     @Test
     public void setupCrashReportsNotificationChannelDoesNotThrow() {
         TermuxCrashUtils.setupCrashReportsNotificationChannel(context());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.N)
+    public void crashReportNotificationUsesBundledSoundBeforeOreo() {
+        Context context = context();
+        android.app.Notification notification = TermuxCrashUtils
+            .getCrashReportsNotificationBuilder(context, context, "title", "text", "text", null, null,
+                NotificationUtils.NOTIFICATION_MODE_VIBRATE).build();
+
+        Assert.assertEquals(NotificationUtils.getNotificationSoundUri(context), notification.sound);
     }
 
     @Test

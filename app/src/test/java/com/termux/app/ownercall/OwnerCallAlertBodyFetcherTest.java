@@ -283,10 +283,36 @@ public class OwnerCallAlertBodyFetcherTest {
         Assert.assertEquals("current", currentListener.bodies.get(0));
     }
 
+    @Test
+    public void laterFetchDoesNotRedeliverThePreviouslyDeliveredCall() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.responses.add(documentAt(SESSION_NAME, "2025-07-13T08:20:00Z", "old"));
+        transport.responses.add(documentAt(SESSION_NAME, "2025-07-13T08:20:00Z", "old"));
+        transport.responses.add(documentAt(SESSION_NAME, "2025-07-13T08:21:00Z", "new"));
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingListener firstListener = new RecordingListener();
+        RecordingListener secondListener = new RecordingListener();
+        OwnerCallAlertBodyFetcher fetcher = new OwnerCallAlertBodyFetcher(transport, scheduler);
+
+        fetcher.fetch(SESSION_NAME, FILE_URL, ALERTED_AT_MILLIS, firstListener);
+        scheduler.runNext();
+        fetcher.fetch(SESSION_NAME, FILE_URL, ALERTED_AT_MILLIS, secondListener);
+        scheduler.runNext();
+
+        Assert.assertTrue(secondListener.bodies.isEmpty());
+        Assert.assertTrue(secondListener.retryFlags.get(0));
+        scheduler.runNext();
+        Assert.assertEquals(java.util.Collections.singletonList("new"), secondListener.bodies);
+    }
+
     private static String document(String sessionName, String body) {
+        return documentAt(sessionName, "2025-07-13T08:20:00Z", body);
+    }
+
+    private static String documentAt(String sessionName, String calledAt, String body) {
         return "---\n"
             + "sessionName: \"" + sessionName.replace("https://", "https_//").replace("github.com", "github_com") + "\"\n"
-            + "calledAt: \"2025-07-13T08:20:00Z\"\n"
+            + "calledAt: \"" + calledAt + "\"\n"
             + "body: |2\n  " + body + "\n";
     }
 

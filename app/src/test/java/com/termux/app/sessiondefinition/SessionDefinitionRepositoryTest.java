@@ -324,6 +324,27 @@ public class SessionDefinitionRepositoryTest {
         assertEquals(1, secondListenerCalls.get());
     }
 
+    @Test
+    public void requestForDifferentUrlReplacesTheInFlightRequestForAllWaiters() throws Exception {
+        String secondIndexUrl = "https://example.test/other/index.json";
+        UrlSwitchBlockingFetcher fetcher = new UrlSwitchBlockingFetcher(secondIndexUrl);
+        SessionDefinitionRepository repository = repositoryWith(fetcher);
+        AtomicReference<SessionDefinitionLoadResult> first = new AtomicReference<>();
+        AtomicReference<SessionDefinitionLoadResult> second = new AtomicReference<>();
+
+        repository.loadForRebuild(INDEX_URL, true, first::set, exception -> {});
+        assertTrue(fetcher.firstStarted.await(5, TimeUnit.SECONDS));
+        repository.loadForRebuild(secondIndexUrl, true, second::set, exception -> {});
+        assertTrue(fetcher.secondStarted.await(5, TimeUnit.SECONDS));
+        fetcher.releaseFirst.countDown();
+        fetcher.releaseSecond.countDown();
+        flushMainLooper();
+
+        assertSessionNames(first.get().getEntries(), "second/secondStory");
+        assertSessionNames(second.get().getEntries(), "second/secondStory");
+        assertSessionNames(repository.getCachedEntries(), "second/secondStory");
+    }
+
     private static void assertSessionNames(List<SessionDefinitionEntry> entries, String... expected) {
         List<String> sessionNames = new java.util.ArrayList<>();
         for (SessionDefinitionEntry entry : entries) {
@@ -403,6 +424,48 @@ public class SessionDefinitionRepositoryTest {
         int fetchCount(String url) {
             AtomicInteger count = fetchCounts.get(url);
             return count == null ? 0 : count.get();
+        }
+    }
+
+    private static final class UrlSwitchBlockingFetcher implements SessionDefinitionDocumentFetcher {
+        private final String secondIndexUrl;
+        private final CountDownLatch firstStarted = new CountDownLatch(1);
+        private final CountDownLatch secondStarted = new CountDownLatch(1);
+        private final CountDownLatch releaseFirst = new CountDownLatch(1);
+        private final CountDownLatch releaseSecond = new CountDownLatch(1);
+
+        UrlSwitchBlockingFetcher(String secondIndexUrl) {
+            this.secondIndexUrl = secondIndexUrl;
+        }
+
+        @Override
+        public String fetch(String url) throws IOException {
+            if (url.equals(INDEX_URL)) {
+                firstStarted.countDown();
+                await(releaseFirst);
+                return "{\"projects\":[\"first\"]}";
+            }
+            if (url.equals(secondIndexUrl)) {
+                secondStarted.countDown();
+                await(releaseSecond);
+                return "{\"projects\":[\"second\"]}";
+            }
+            if (url.endsWith("/first.json")) {
+                return "[{\"story\":\"firstStory\",\"urls\":[\"https://example.test/first\"]}]";
+            }
+            if (url.endsWith("/second.json")) {
+                return "[{\"story\":\"secondStory\",\"urls\":[\"https://example.test/second\"]}]";
+            }
+            throw new IOException("unexpected URL: " + url);
+        }
+
+        private static void await(CountDownLatch latch) throws IOException {
+            try {
+                latch.await();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IOException(exception);
+            }
         }
     }
 }
