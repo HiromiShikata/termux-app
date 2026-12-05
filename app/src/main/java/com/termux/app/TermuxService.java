@@ -52,6 +52,9 @@ import com.termux.app.terminal.session.FileSessionNewActivityPersistence;
 import com.termux.app.terminal.session.SessionNewActivityPreferencesToCacheMigration;
 import com.termux.app.terminal.session.SessionNewActivityStateStore;
 import com.termux.app.sessiondefinition.DefinitionBackedSessionCounter;
+import com.termux.app.screenoff.ScreenOffBroadcastReceiver;
+import com.termux.app.screenoff.ScreenOffEventSender;
+import com.termux.app.screenoff.ScreenOffEventWiring;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
 import com.termux.shared.data.IntentUtils;
 import com.termux.shared.net.uri.UriUtils;
@@ -244,6 +247,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private static final String LOG_TAG = "TermuxService";
 
+    private ScreenOffBroadcastReceiver mScreenOffBroadcastReceiver;
+    private java.util.concurrent.ExecutorService mScreenOffExecutor;
+
     @Override
     public void onCreate() {
         Logger.logVerbose(LOG_TAG, "onCreate");
@@ -271,6 +277,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         }
 
         runStartForeground();
+
+        ScreenOffEventSender screenOffSender = ScreenOffEventWiring.createSender(this);
+        if (screenOffSender != null) {
+            mScreenOffExecutor = ScreenOffEventWiring.createExecutor();
+            mScreenOffBroadcastReceiver = ScreenOffBroadcastReceiver.register(
+                this, screenOffSender, mScreenOffExecutor);
+        }
 
         SystemEventReceiver.registerPackageUpdateEvents(this);
     }
@@ -334,6 +347,15 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         TermuxShellManager.onAppExit(this);
 
         SystemEventReceiver.unregisterPackageUpdateEvents(this);
+
+        if (mScreenOffBroadcastReceiver != null) {
+            ScreenOffBroadcastReceiver.unregister(this, mScreenOffBroadcastReceiver);
+            mScreenOffBroadcastReceiver = null;
+        }
+        if (mScreenOffExecutor != null) {
+            mScreenOffExecutor.shutdownNow();
+            mScreenOffExecutor = null;
+        }
 
         mSessionNewActivityStore.setOnChangeListener(null);
         mSessionNewActivityStore.shutdown();
