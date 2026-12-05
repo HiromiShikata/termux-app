@@ -102,32 +102,20 @@ public final class SessionDefinitionRepository {
     }
 
     private void loadInFlight(@NonNull String baseUrl, long generation) {
+        Handler mainThreadHandler = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             try {
                 SessionDefinitionLoadResult loadResult = loader.load(baseUrl);
-                postToMainThread(() -> {
+                mainThreadHandler.post(() -> {
                     if (generation == loadGeneration) finishSuccessfulLoad(loadResult);
                 });
             } catch (Exception exception) {
                 Logger.logStackTraceWithMessage(LOG_TAG, SessionDefinitionLogMessages.entriesLoadFailed(baseUrl), exception);
-                postToMainThread(() -> {
+                mainThreadHandler.post(() -> {
                     if (generation == loadGeneration) finishFailedLoad(exception);
                 });
             }
         }).start();
-    }
-
-    private void postToMainThread(@NonNull Runnable action) {
-        try {
-            Looper mainLooper = Looper.getMainLooper();
-            if (mainLooper == null || mainLooper.getThread() == null) {
-                action.run();
-            } else if (!new Handler(mainLooper).post(action)) {
-                action.run();
-            }
-        } catch (RuntimeException exception) {
-            action.run();
-        }
     }
 
     private void finishSuccessfulLoad(@NonNull SessionDefinitionLoadResult fetchedResult) {
@@ -177,8 +165,9 @@ public final class SessionDefinitionRepository {
     }
 
     public void loadForRebuild(@NonNull String baseUrl, boolean forceRefresh, @NonNull OnEntriesReadyListener onEntriesReady, @NonNull OnLoadFailedListener onLoadFailed) {
+        Handler mainThreadHandler = new Handler(Looper.getMainLooper());
         if (loaded && !forceRefresh) {
-            postToMainThread(() -> onEntriesReady.onEntriesReady(result));
+            mainThreadHandler.post(() -> onEntriesReady.onEntriesReady(result));
             return;
         }
         InFlightWaiter waiter = new InFlightWaiter() {
