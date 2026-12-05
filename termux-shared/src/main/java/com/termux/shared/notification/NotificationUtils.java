@@ -15,6 +15,9 @@ import androidx.annotation.Nullable;
 
 import com.termux.shared.logger.Logger;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
 public class NotificationUtils {
 
     public static final String NOTIFICATION_SOUND_RESOURCE_NAME = "termux_notification_chime";
@@ -130,6 +133,9 @@ public class NotificationUtils {
         NotificationChannel channel = new NotificationChannel(channelId, channelName, channelImportance);
         channel.setSound(getNotificationSoundUri(context), getNotificationSoundAttributes());
         if (replacedChannel != null) {
+            if (isSoundUserLocked(replacedChannel)) {
+                channel.setSound(replacedChannel.getSound(), replacedChannel.getAudioAttributes());
+            }
             channel.enableVibration(replacedChannel.shouldVibrate());
             channel.setVibrationPattern(replacedChannel.getVibrationPattern());
             channel.enableLights(replacedChannel.shouldShowLights());
@@ -139,6 +145,20 @@ public class NotificationUtils {
         }
         notificationManager.createNotificationChannel(channel);
         notificationManager.deleteNotificationChannel(replacedChannelId);
+    }
+
+    private static boolean isSoundUserLocked(NotificationChannel channel) {
+        try {
+            Method getUserLockedFields = NotificationChannel.class.getDeclaredMethod("getUserLockedFields");
+            Field userLockedSound = NotificationChannel.class.getDeclaredField("USER_LOCKED_SOUND");
+            getUserLockedFields.setAccessible(true);
+            userLockedSound.setAccessible(true);
+            Object lockedFields = getUserLockedFields.invoke(channel);
+            return lockedFields instanceof Integer
+                && (((Integer) lockedFields) & userLockedSound.getInt(null)) != 0;
+        } catch (ReflectiveOperationException exception) {
+            return false;
+        }
     }
 
     @NonNull
