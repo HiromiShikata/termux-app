@@ -76,7 +76,7 @@ public class OwnerCallFileUrlResolverTest {
     }
 
     @Test
-    public void reportsWhenNoProjectMatchesTheSessionName() throws Exception {
+    public void resolvesToNaDirectoryWhenNoProjectMatchesTheSessionName() throws Exception {
         SessionDefinitionRepository repository = repositoryWith(url -> {
             if (url.equals(INDEX_URL)) {
                 return "{\"projects\":[\"project\"]}";
@@ -84,6 +84,17 @@ public class OwnerCallFileUrlResolverTest {
             return "[{\"story\":\"story\",\"urls\":[\"https://example.test/other\"]}]";
         });
         Resolution resolution = resolve(repository, SESSION_NAME);
+
+        Assert.assertNull(resolution.failure);
+        Assert.assertEquals(OwnerCallFileUrl.resolve(INDEX_URL, null, SESSION_NAME),
+            resolution.result);
+    }
+
+    @Test
+    public void reportsWhenSessionDefinitionUrlIsUnusable() throws Exception {
+        SessionDefinitionRepository repository = repositoryWith(url ->
+            "{\"projects\":[]}");
+        Resolution resolution = resolve(repository, SESSION_NAME, "not a URL");
 
         Assert.assertTrue(resolution.failure instanceof IOException);
         Assert.assertEquals("owner call file URL could not be resolved: no matching project",
@@ -99,9 +110,17 @@ public class OwnerCallFileUrlResolverTest {
                                    String sessionName,
                                    AtomicReference<String> result,
                                    AtomicReference<Exception> failure) {
+        return startResolution(resolver, sessionName, result, failure, INDEX_URL);
+    }
+
+    private Thread startResolution(OwnerCallFileUrlResolver resolver,
+                                   String sessionName,
+                                   AtomicReference<String> result,
+                                   AtomicReference<Exception> failure,
+                                   String sessionDefinitionUrl) {
         Thread thread = new Thread(() -> {
             try {
-                result.set(resolver.resolve(sessionName, INDEX_URL));
+                result.set(resolver.resolve(sessionName, sessionDefinitionUrl));
             } catch (Exception exception) {
                 failure.set(exception);
             }
@@ -112,10 +131,15 @@ public class OwnerCallFileUrlResolverTest {
 
     private Resolution resolve(SessionDefinitionRepository repository, String sessionName)
         throws InterruptedException {
+        return resolve(repository, sessionName, INDEX_URL);
+    }
+
+    private Resolution resolve(SessionDefinitionRepository repository, String sessionName,
+                               String sessionDefinitionUrl) throws InterruptedException {
         OwnerCallFileUrlResolver resolver = new OwnerCallFileUrlResolver(repository);
         AtomicReference<String> result = new AtomicReference<>();
         AtomicReference<Exception> failure = new AtomicReference<>();
-        Thread thread = startResolution(resolver, sessionName, result, failure);
+        Thread thread = startResolution(resolver, sessionName, result, failure, sessionDefinitionUrl);
         waitForResolution(thread);
         return new Resolution(result.get(), failure.get());
     }
