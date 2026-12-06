@@ -1,6 +1,7 @@
 package com.termux.app.link;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
@@ -30,6 +31,13 @@ public class ChromeCustomTabUrlOpenerOpenUrlTest {
     private static final String PORTRAIT_QUALIFIERS = "w411dp-h891dp-port";
 
     private static final String LANDSCAPE_QUALIFIERS = "w891dp-h411dp-land";
+
+    public static final class ActivityWithoutAnyViewerForResult extends Activity {
+        @Override
+        public void startActivityForResult(Intent intent, int requestCode) {
+            throw new ActivityNotFoundException("no activity handles " + intent);
+        }
+    }
 
     private static Activity buildActivity(String qualifiers) {
         RuntimeEnvironment.setQualifiers(qualifiers);
@@ -99,5 +107,17 @@ public class ChromeCustomTabUrlOpenerOpenUrlTest {
         Assert.assertNull(started.intent.getPackage());
         Assert.assertFalse(started.intent.hasExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX));
         Assert.assertFalse(started.intent.hasExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_WIDTH_PX));
+    }
+
+    @Test
+    public void openUrlDoesNotThrowWhenNoActivityCanHandleTheUrl() {
+        RuntimeEnvironment.setQualifiers(PORTRAIT_QUALIFIERS);
+        Activity activity = Robolectric.buildActivity(ActivityWithoutAnyViewerForResult.class).create().get();
+
+        try {
+            new ChromeCustomTabUrlOpener(activity).openUrl(URL);
+        } catch (ActivityNotFoundException e) {
+            Assert.fail("openUrl must not throw when no activity handles the URL: " + e);
+        }
     }
 }
