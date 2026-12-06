@@ -35,13 +35,11 @@ public class HandednessPlacementTest {
         assertChildren(bottom, R.id.terminal_toolbar_right_column, R.id.terminal_toolbar_view_pager,
             R.id.terminal_toolbar_left_column);
         LinearLayout iconRow = root.findViewById(R.id.terminal_toolbar_icon_button_row);
-        assertChildren(iconRow, R.id.terminal_toolbar_right_drawer_toggle_button,
-            R.id.terminal_toolbar_session_sheet_button,
+        assertChildren(iconRow, R.id.terminal_toolbar_session_sheet_button,
             R.id.terminal_toolbar_jump_to_calling_session_button,
             R.id.terminal_toolbar_next_session_button,
             R.id.terminal_toolbar_previous_session_button,
-            R.id.terminal_toolbar_keyboard_toggle_button,
-            R.id.terminal_toolbar_browser_toggle_button);
+            R.id.terminal_toolbar_keyboard_toggle_button);
         Assert.assertEquals(Gravity.START | Gravity.CENTER_VERTICAL, iconRow.getGravity());
         LinearLayout textRow = root.findViewById(R.id.terminal_toolbar_text_input_row);
         assertChildren(textRow, R.id.terminal_toolbar_enter_button,

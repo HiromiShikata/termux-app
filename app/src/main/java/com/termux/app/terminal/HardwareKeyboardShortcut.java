@@ -19,8 +19,6 @@ public final class HardwareKeyboardShortcut {
         NONE,
         SWITCH_TO_NEXT_SESSION,
         SWITCH_TO_PREVIOUS_SESSION,
-        OPEN_DRAWER,
-        CLOSE_DRAWER,
         TOGGLE_SOFT_KEYBOARD,
         SHOW_CONTEXT_MENU,
         RENAME_SESSION,
@@ -69,10 +67,6 @@ public final class HardwareKeyboardShortcut {
             return of(Action.SWITCH_TO_NEXT_SESSION);
         } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP || unicodeChar == 'p' /* previous */) {
             return of(Action.SWITCH_TO_PREVIOUS_SESSION);
-        } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            return of(Action.OPEN_DRAWER);
-        } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            return of(Action.CLOSE_DRAWER);
         } else if (unicodeChar == 'k' /* keyboard */) {
             return of(Action.TOGGLE_SOFT_KEYBOARD);
         } else if (unicodeChar == 'm' /* menu */) {

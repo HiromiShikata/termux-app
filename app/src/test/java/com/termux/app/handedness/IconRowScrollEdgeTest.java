@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment;
 @RunWith(RobolectricTestRunner.class)
 public class IconRowScrollEdgeTest {
 
-    private static final int VIEWPORT_WIDTH_PX = 200;
+    private static final int VIEWPORT_WIDTH_PX = 120;
     private static final int ROOT_WIDTH_PX = 1080;
     private static final int ROOT_HEIGHT_PX = 1920;
 
@@ -120,10 +120,8 @@ public class IconRowScrollEdgeTest {
             Assert.assertEquals(mode + " must scroll to the start of the row", 0, scroll.getScrollX());
         }
 
-        assertFullyVisible(scroll, row, R.id.terminal_toolbar_browser_toggle_button, true, mode);
         assertFullyVisible(scroll, row, R.id.terminal_toolbar_keyboard_toggle_button, true, mode);
         assertFullyVisible(scroll, row, R.id.terminal_toolbar_session_sheet_button, false, mode);
-        assertFullyVisible(scroll, row, R.id.terminal_toolbar_right_drawer_toggle_button, false, mode);
     }
 
     private static void assertFullyVisible(HorizontalScrollView scroll, LinearLayout row, int buttonId,

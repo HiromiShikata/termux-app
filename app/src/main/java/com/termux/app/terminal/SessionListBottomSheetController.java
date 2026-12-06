@@ -24,7 +24,6 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.sessiondefinition.SessionGroupingRefreshGate;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.view.KeyboardUtils;
@@ -148,11 +147,7 @@ public class SessionListBottomSheetController {
     }
 
     private void openGoogle() {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) {
-            return;
-        }
-        browserController.openUrlInNewTab(GOOGLE_URL);
+        mActivity.openUrlInChromeCustomTab(GOOGLE_URL);
     }
 
     private void hideSoftKeyboard() {

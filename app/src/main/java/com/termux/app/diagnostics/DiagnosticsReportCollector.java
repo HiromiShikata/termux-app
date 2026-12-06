@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 import com.termux.BuildConfig;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.process.AppProcessPopulationReader;
 import com.termux.app.process.ProcFileSystemThreadTable;
 import com.termux.app.process.RenderThreadReader;
@@ -73,8 +72,6 @@ public final class DiagnosticsReportCollector {
         List<DiagnosticsSessionLine> sessionLines =
             buildSessionLines(service, nowMillis, sessionIndexesDisplayedInList(activity),
                 collapsedProjectSessionNames(activity), hiddenSessionNamesBeingHidden(activity));
-        int openTabCount = openTabCount(activity);
-        int tabHistoryEntryCount = tabHistoryEntryCount(activity);
         boolean wakeLockHeld = service != null && service.isWakeLockHeld();
         boolean foreground = activity.isVisible();
 
@@ -87,7 +84,7 @@ public final class DiagnosticsReportCollector {
 
         return new DiagnosticsReport(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, nowMillis,
             countedTowardCap, displayedCount, maxSessionsCap, sessionLines,
-            openTabCount, tabHistoryEntryCount, wakeLockHeld, foreground, recentEvents,
+            0, 0, wakeLockHeld, foreground, recentEvents,
             collectMemoryUsage(),
             DiagnosticsWorkCostLine.of(BackgroundOutputScanCostCounterHolder.getInstance()),
             DiagnosticsWorkCostLine.of(ForegroundOpenTagScanCostCounterHolder.getInstance()),
@@ -253,15 +250,5 @@ public final class DiagnosticsReportCollector {
                 scrollAnswer));
         }
         return lines;
-    }
-
-    private int openTabCount(@NonNull TermuxActivity activity) {
-        TermuxBrowserController browserController = activity.getTermuxBrowserController();
-        return browserController != null ? browserController.getTotalOpenTabCount() : 0;
-    }
-
-    private int tabHistoryEntryCount(@NonNull TermuxActivity activity) {
-        TermuxBrowserController browserController = activity.getTermuxBrowserController();
-        return browserController != null ? browserController.getTabHistoryEntryCount() : 0;
     }
 }

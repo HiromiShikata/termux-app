@@ -23,7 +23,7 @@ public final class OpenTagScanner {
         if (innerText == null) return null;
         String sanitized = DetectedUrlSanitizer.sanitize(urlRebuiltFrom(innerText), innerText);
         if (sanitized == null || sanitized.isEmpty()) return null;
-        if (!BrowserLinkLongPress.isOpenableLinkUrl(sanitized)) return null;
+        if (!sanitized.startsWith("http://") && !sanitized.startsWith("https://")) return null;
         return sanitized;
     }
 

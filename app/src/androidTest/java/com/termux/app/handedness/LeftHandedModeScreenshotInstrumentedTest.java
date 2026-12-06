@@ -65,13 +65,11 @@ public class LeftHandedModeScreenshotInstrumentedTest {
             settle();
             captureMainScreen(scenario, "before", false);
             captureSessionList(scenario, "before", false);
-            captureDrawer(scenario, "before", false);
 
             preferences.setLeftHandedModeEnabled(true);
             settle();
             captureMainScreen(scenario, "after", true);
             captureSessionList(scenario, "after", true);
-            captureDrawer(scenario, "after", true);
 
             captureSettingsScreen("after");
             preferences.setLeftHandedModeEnabled(false);
@@ -150,25 +148,6 @@ public class LeftHandedModeScreenshotInstrumentedTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
-    private static void captureDrawer(ActivityScenario<TermuxActivity> scenario, String state,
-                                      boolean leftHanded) {
-        int expectedEdge = leftHanded ? Gravity.LEFT : Gravity.RIGHT;
-        scenario.onActivity(activity -> {
-            Assert.assertEquals("the tab drawer must open from the " + (leftHanded ? "left" : "right")
-                + " edge", expectedEdge, horizontalEdge(activity.getDrawer()));
-            activity.getDrawer().openDrawer(TabDrawerEdge.currentGravity(activity.getDrawer()), false);
-        });
-        SystemClock.sleep(ANIMATION_SETTLE_MILLIS);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        scenario.onActivity(activity -> {
-            captureWithTerminalProbe(activity, "left-handed-drawer-" + state + ".png",
-                "drawer " + state, state, leftHanded);
-            activity.getDrawer().closeDrawers();
-        });
-        SystemClock.sleep(ANIMATION_SETTLE_MILLIS);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-    }
-
     private static void captureWithTerminalProbe(TermuxActivity activity, String fileName, String label,
                                                  String state, boolean leftHanded) {
         View decor = activity.getWindow().getDecorView();
@@ -225,11 +204,6 @@ public class LeftHandedModeScreenshotInstrumentedTest {
                 activity.finish();
             }
         });
-    }
-
-    private static int horizontalEdge(androidx.drawerlayout.widget.DrawerLayout drawer) {
-        return Gravity.getAbsoluteGravity(TabDrawerEdge.currentGravity(drawer), View.LAYOUT_DIRECTION_LTR)
-            & Gravity.HORIZONTAL_GRAVITY_MASK;
     }
 
     private static void settle() {

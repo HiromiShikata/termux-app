@@ -21,7 +21,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.browser.OpenTagUrlOnTerminal;
 import com.termux.app.diagnostics.TerminalDrawCostCounterHolder;
 import com.termux.app.diagnostics.TerminalDrawTimeRecorderHolder;
@@ -317,12 +316,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     break;
                 case SWITCH_TO_PREVIOUS_SESSION:
                     mTermuxTerminalSessionActivityClient.switchToSession(false);
-                    break;
-                case OPEN_DRAWER:
-                    mActivity.getDrawer().openDrawer(TabDrawerEdge.currentGravity(mActivity.getDrawer()));
-                    break;
-                case CLOSE_DRAWER:
-                    mActivity.getDrawer().closeDrawers();
                     break;
                 case TOGGLE_SOFT_KEYBOARD:
                     onToggleSoftKeyboardRequest();

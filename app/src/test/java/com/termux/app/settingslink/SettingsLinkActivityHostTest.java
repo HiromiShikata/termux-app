@@ -1,4 +1,4 @@
-package com.termux.app.browser;
+package com.termux.app.settingslink;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -8,7 +8,6 @@ import com.termux.app.activities.SettingsActivity;
 import com.termux.app.diagnostics.DiagnosticEvent;
 import com.termux.app.diagnostics.DiagnosticEventLogHolder;
 import com.termux.app.diagnostics.DiagnosticEventType;
-import com.termux.app.settingslink.SettingsLinkTarget;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -22,16 +21,16 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
-public class BrowserSettingsLinkHostTest {
+public class SettingsLinkActivityHostTest {
 
     @Test
     public void openTargetSessionDefinitionConfigStartsActivityWithUrl() {
         Activity activity = Robolectric.buildActivity(Activity.class).create().get();
-        BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+        SettingsLinkActivityHost host = new SettingsLinkActivityHost(activity, new Runnable() {
             @Override
             public void run() {
             }
-        }, new BrowserSettingsLinkHost.Toaster() {
+        }, new SettingsLinkActivityHost.Toaster() {
             @Override
             public void showShortToast(String text) {
             }
@@ -51,11 +50,11 @@ public class BrowserSettingsLinkHostTest {
     @Test
     public void openTargetSettingsStartsSettingsActivity() {
         Activity activity = Robolectric.buildActivity(Activity.class).create().get();
-        BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+        SettingsLinkActivityHost host = new SettingsLinkActivityHost(activity, new Runnable() {
             @Override
             public void run() {
             }
-        }, new BrowserSettingsLinkHost.Toaster() {
+        }, new SettingsLinkActivityHost.Toaster() {
             @Override
             public void showShortToast(String text) {
             }
@@ -71,7 +70,7 @@ public class BrowserSettingsLinkHostTest {
     @Test
     public void everySettingsLinkTargetHasAHandler() {
         for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
-            Assert.assertTrue(target.toString(), BrowserSettingsLinkHost.isHandled(target));
+            Assert.assertTrue(target.toString(), SettingsLinkActivityHost.isHandled(target));
         }
     }
 
@@ -80,11 +79,11 @@ public class BrowserSettingsLinkHostTest {
         for (SettingsLinkTarget target : SettingsLinkTarget.values()) {
             Activity activity = Robolectric.buildActivity(Activity.class).create().get();
             final AtomicInteger malformedReports = new AtomicInteger();
-            BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+            SettingsLinkActivityHost host = new SettingsLinkActivityHost(activity, new Runnable() {
                 @Override
                 public void run() {
                 }
-            }, new BrowserSettingsLinkHost.Toaster() {
+            }, new SettingsLinkActivityHost.Toaster() {
                 @Override
                 public void showShortToast(String text) {
                     malformedReports.incrementAndGet();
@@ -106,12 +105,12 @@ public class BrowserSettingsLinkHostTest {
     public void startAppUpdateRunsOnceWithoutStartingActivity() {
         Activity activity = Robolectric.buildActivity(Activity.class).create().get();
         final AtomicInteger calls = new AtomicInteger();
-        BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+        SettingsLinkActivityHost host = new SettingsLinkActivityHost(activity, new Runnable() {
             @Override
             public void run() {
                 calls.incrementAndGet();
             }
-        }, new BrowserSettingsLinkHost.Toaster() {
+        }, new SettingsLinkActivityHost.Toaster() {
             @Override
             public void showShortToast(String text) {
             }
@@ -131,11 +130,11 @@ public class BrowserSettingsLinkHostTest {
         final String reason = "settings link has an unsupported parameter";
         final AtomicInteger toastCalls = new AtomicInteger();
         final String[] toastText = new String[1];
-        BrowserSettingsLinkHost host = new BrowserSettingsLinkHost(activity, new Runnable() {
+        SettingsLinkActivityHost host = new SettingsLinkActivityHost(activity, new Runnable() {
             @Override
             public void run() {
             }
-        }, new BrowserSettingsLinkHost.Toaster() {
+        }, new SettingsLinkActivityHost.Toaster() {
             @Override
             public void showShortToast(String text) {
                 toastCalls.incrementAndGet();

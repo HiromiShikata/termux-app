@@ -410,17 +410,6 @@ public class DiagnosticsReportBuilderTest {
     }
 
     @Test
-    public void browserSectionShowsTabAndHistoryCounts() {
-        DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            4, 137, false, true, Collections.emptyList());
-
-        String text = new DiagnosticsReportBuilder().build(report);
-
-        Assert.assertTrue(text.contains("Open tabs: 4"));
-        Assert.assertTrue(text.contains("Tab-history entries: 137"));
-    }
-
-    @Test
     public void wakeLockSectionShowsHeldAndForegroundState() {
         DiagnosticsReport heldForeground = reportWith(Collections.emptyList(), 0, 0, 32,
             0, 0, true, true, Collections.emptyList());
