@@ -49,14 +49,6 @@ CPU, but any active process (for example `top`, a build, or a polling script) co
 full speed in the background. The maximum number of terminal sessions is 32, so the worst-case
 baseline is the sum of up to 32 concurrently running processes plus their memory overhead.
 
-### Planned in-app WebView browser (not yet measured)
-
-The planned in-app WebView browser would add a JavaScript engine, DOM rendering, and potentially
-persistent network connections per browser tab per session. With up to roughly 10 tabs per session
-and up to 32 sessions, this would add CPU and radio load whenever any session with an open tab is in
-the background. The exact CPU and radio cost depends on the WebView browser implementation, which is
-tracked separately and is not yet built, so it cannot be characterized from the current code.
-
 ## Background-idle mode
 
 When `TermuxActivity` enters the stopped state (`onStop()`), the app now reduces app-layer work:

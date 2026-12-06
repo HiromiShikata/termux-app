@@ -49,7 +49,7 @@ public class LeftHandedModeScreenshotInstrumentedTest {
         GrantPermissionRule.grant(Manifest.permission.WRITE_EXTERNAL_STORAGE);
 
     @Test
-    public void leftHandedModeMovesSessionListAndTabDrawerAndIsCapturedOffAndOn() throws Exception {
+    public void leftHandedModeMovesSessionListAndIsCapturedOffAndOn() throws Exception {
         TermuxAppSharedPreferences preferences =
             TermuxAppSharedPreferences.build(ApplicationProvider.getApplicationContext());
         preferences.setLeftHandedModeEnabled(false);
