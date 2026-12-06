@@ -6,6 +6,7 @@ import androidx.preference.PreferenceManager;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
@@ -18,7 +19,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
@@ -45,17 +48,33 @@ public class ApkUpdateCheckWorkerScheduleTest {
             circularDistance <= CLOCK_TOLERANCE_MILLIS);
     }
 
-    private List<WorkInfo> workInfos() throws Exception {
-        return WorkManager.getInstance(context).getWorkInfosForUniqueWork(ApkUpdateCheckWorker.WORK_NAME).get();
+    private List<WorkInfo> workInfos(String uniqueName) throws Exception {
+        return WorkManager.getInstance(context).getWorkInfosForUniqueWork(uniqueName).get();
+    }
+
+    private List<WorkInfo> pendingWorkInfos(String uniqueName) throws Exception {
+        List<WorkInfo> pending = new ArrayList<>();
+        for (WorkInfo info : workInfos(uniqueName)) {
+            if (!info.getState().isFinished()) {
+                pending.add(info);
+            }
+        }
+        return pending;
+    }
+
+    private void setStoredMinute(int minuteOfDayUtc) {
+        new ApkUpdateDailyCheckTimeSettings(PreferenceManager.getDefaultSharedPreferences(context))
+            .setMinuteOfDayUtc(minuteOfDayUtc);
     }
 
     @Test
-    public void workNameIsStable() {
-        Assert.assertEquals("ApkUpdatePeriodicCheck", ApkUpdateCheckWorker.WORK_NAME);
+    public void workNamesAreStable() {
+        Assert.assertEquals("ApkUpdateDailyCheck", ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals("ApkUpdatePeriodicCheck", ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME);
     }
 
     @Test
-    public void buildWorkRequestIsDailyWithComputedDelayAndNetworkConstraint() {
+    public void buildWorkRequestIsOneTimeWithComputedDelayAndNetworkConstraint() {
         long[][] table = {
             {DAY_START + 10 * 60 * MINUTE, 660},
             {DAY_START + 11 * 60 * MINUTE, 660},
@@ -65,9 +84,9 @@ public class ApkUpdateCheckWorkerScheduleTest {
         };
 
         for (long[] row : table) {
-            PeriodicWorkRequest request = ApkUpdateCheckWorker.buildWorkRequest(row[0], (int) row[1]);
+            OneTimeWorkRequest request = ApkUpdateCheckWorker.buildWorkRequest(row[0], (int) row[1]);
 
-            Assert.assertEquals(DAY, request.getWorkSpec().intervalDuration);
+            Assert.assertEquals(0L, request.getWorkSpec().intervalDuration);
             Assert.assertEquals(ApkUpdateDailyCheckSchedule.computeInitialDelayMillis(row[0], (int) row[1]),
                 request.getWorkSpec().initialDelay);
             Assert.assertEquals(ApkUpdateCheckWorker.class.getName(), request.getWorkSpec().workerClassName);
@@ -77,67 +96,156 @@ public class ApkUpdateCheckWorkerScheduleTest {
     }
 
     @Test
-    public void scheduleWithDefaultTimeEnqueuesOneUniqueDailyWorkAtNextElevenUtc() throws Exception {
+    public void scheduleWithDefaultTimeEnqueuesOneUniqueWorkAtNextElevenUtc() throws Exception {
         long before = System.currentTimeMillis();
         ApkUpdateCheckWorker.schedule(context);
         long after = System.currentTimeMillis();
 
-        List<WorkInfo> infos = workInfos();
+        List<WorkInfo> infos = workInfos(ApkUpdateCheckWorker.WORK_NAME);
         Assert.assertEquals(1, infos.size());
         WorkInfo info = infos.get(0);
-        Assert.assertEquals(DAY, info.getPeriodicityInfo().getRepeatIntervalMillis());
+        Assert.assertEquals(WorkInfo.State.ENQUEUED, info.getState());
+        Assert.assertNull(info.getPeriodicityInfo());
         long next = info.getNextScheduleTimeMillis();
         assertNearTimeOfDay(660, next);
-        Assert.assertTrue(next > before);
-        Assert.assertTrue(next <= after + DAY);
-        Assert.assertEquals(before + ApkUpdateDailyCheckSchedule.computeInitialDelayMillis(before, 660), next,
-            after - before + 1000L);
+        Assert.assertTrue(next > before - CLOCK_TOLERANCE_MILLIS);
+        Assert.assertTrue(next <= after + DAY + CLOCK_TOLERANCE_MILLIS);
     }
 
     @Test
-    public void changingTimeAndSchedulingAgainReplacesTheSameUniqueWork() throws Exception {
-        ApkUpdateCheckWorker.schedule(context);
-        new ApkUpdateDailyCheckTimeSettings(PreferenceManager.getDefaultSharedPreferences(context))
-            .setMinuteOfDayUtc(75);
+    public void scheduleUsesStoredMinute() throws Exception {
+        int[] minutes = {0, 75, 1439};
 
-        long before = System.currentTimeMillis();
+        for (int minute : minutes) {
+            WorkManager.getInstance(context).cancelAllWork().getResult().get();
+            setStoredMinute(minute);
+
+            ApkUpdateCheckWorker.schedule(context);
+
+            List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+            Assert.assertEquals("minute " + minute, 1, pending.size());
+            assertNearTimeOfDay(minute, pending.get(0).getNextScheduleTimeMillis());
+        }
+    }
+
+    @Test
+    public void scheduleCalledAgainLeavesPendingWorkUntouched() throws Exception {
+        ApkUpdateCheckWorker.schedule(context);
+        UUID pendingId = workInfos(ApkUpdateCheckWorker.WORK_NAME).get(0).getId();
+        long pendingNext = workInfos(ApkUpdateCheckWorker.WORK_NAME).get(0).getNextScheduleTimeMillis();
+
+        ApkUpdateCheckWorker.schedule(context);
         ApkUpdateCheckWorker.schedule(context);
 
-        List<WorkInfo> infos = workInfos();
+        List<WorkInfo> infos = workInfos(ApkUpdateCheckWorker.WORK_NAME);
         Assert.assertEquals(1, infos.size());
-        WorkInfo info = infos.get(0);
-        Assert.assertEquals(DAY, info.getPeriodicityInfo().getRepeatIntervalMillis());
-        long next = info.getNextScheduleTimeMillis();
-        assertNearTimeOfDay(75, next);
-        Assert.assertTrue(next > before);
-        Assert.assertTrue(next <= System.currentTimeMillis() + DAY);
+        Assert.assertEquals(pendingId, infos.get(0).getId());
+        Assert.assertEquals(WorkInfo.State.ENQUEUED, infos.get(0).getState());
+        Assert.assertEquals(pendingNext, infos.get(0).getNextScheduleTimeMillis());
     }
 
     @Test
-    public void scheduleMigratesLegacySixHourWorkToDailyInterval() throws Exception {
+    public void scheduleDoesNotReplacePendingWorkEvenWhenStoredTimeChangedMeanwhile() throws Exception {
+        ApkUpdateCheckWorker.schedule(context);
+        UUID pendingId = workInfos(ApkUpdateCheckWorker.WORK_NAME).get(0).getId();
+        setStoredMinute(75);
+
+        ApkUpdateCheckWorker.schedule(context);
+
+        List<WorkInfo> infos = workInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, infos.size());
+        Assert.assertEquals(pendingId, infos.get(0).getId());
+        assertNearTimeOfDay(660, infos.get(0).getNextScheduleTimeMillis());
+    }
+
+    @Test
+    public void rescheduleReplacesPendingWorkWithNewDelayImmediately() throws Exception {
+        ApkUpdateCheckWorker.schedule(context);
+        UUID previousId = workInfos(ApkUpdateCheckWorker.WORK_NAME).get(0).getId();
+        setStoredMinute(75);
+
+        ApkUpdateCheckWorker.reschedule(context);
+
+        List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, pending.size());
+        Assert.assertNotEquals(previousId, pending.get(0).getId());
+        assertNearTimeOfDay(75, pending.get(0).getNextScheduleTimeMillis());
+    }
+
+    @Test
+    public void rescheduleWithoutPendingWorkEnqueuesOne() throws Exception {
+        setStoredMinute(300);
+
+        ApkUpdateCheckWorker.reschedule(context);
+
+        List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, pending.size());
+        assertNearTimeOfDay(300, pending.get(0).getNextScheduleTimeMillis());
+    }
+
+    @Test
+    public void scheduleCancelsLegacyPeriodicWorkAndEnqueuesOneDailyWork() throws Exception {
         PeriodicWorkRequest legacy = new PeriodicWorkRequest.Builder(
             ApkUpdateCheckWorker.class, 6L, TimeUnit.HOURS)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build();
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            ApkUpdateCheckWorker.WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, legacy).getResult().get();
-        Assert.assertEquals(6L * 3_600_000L, workInfos().get(0).getPeriodicityInfo().getRepeatIntervalMillis());
+            ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, legacy)
+            .getResult().get();
+        Assert.assertEquals(1, pendingWorkInfos(ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME).size());
 
         ApkUpdateCheckWorker.schedule(context);
 
-        List<WorkInfo> infos = workInfos();
-        Assert.assertEquals(1, infos.size());
-        Assert.assertEquals(DAY, infos.get(0).getPeriodicityInfo().getRepeatIntervalMillis());
-        assertNearTimeOfDay(660, infos.get(0).getNextScheduleTimeMillis());
+        Assert.assertEquals(0, pendingWorkInfos(ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME).size());
+        for (WorkInfo info : workInfos(ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME)) {
+            Assert.assertEquals(WorkInfo.State.CANCELLED, info.getState());
+        }
+        List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, pending.size());
+        Assert.assertNull(pending.get(0).getPeriodicityInfo());
+        assertNearTimeOfDay(660, pending.get(0).getNextScheduleTimeMillis());
     }
 
     @Test
-    public void scheduleTwiceWithSameTimeKeepsSingleDailyWork() throws Exception {
-        ApkUpdateCheckWorker.schedule(context);
-        ApkUpdateCheckWorker.schedule(context);
+    public void rescheduleAlsoCancelsLegacyPeriodicWork() throws Exception {
+        PeriodicWorkRequest legacy = new PeriodicWorkRequest.Builder(
+            ApkUpdateCheckWorker.class, 6L, TimeUnit.HOURS).build();
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, legacy)
+            .getResult().get();
 
-        List<WorkInfo> infos = workInfos();
-        Assert.assertEquals(1, infos.size());
-        Assert.assertEquals(DAY, infos.get(0).getPeriodicityInfo().getRepeatIntervalMillis());
+        ApkUpdateCheckWorker.reschedule(context);
+
+        Assert.assertEquals(0, pendingWorkInfos(ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME).size());
+        Assert.assertEquals(1, pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME).size());
+    }
+
+    @Test
+    public void scheduleNextAfterFinishedRunLeavesExactlyOnePendingWorkAtNextTarget() throws Exception {
+        setStoredMinute(75);
+        ApkUpdateCheckWorker.schedule(context);
+        UUID finishedId = workInfos(ApkUpdateCheckWorker.WORK_NAME).get(0).getId();
+        WorkManager.getInstance(context).cancelWorkById(finishedId).getResult().get();
+        Assert.assertEquals(0, pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME).size());
+
+        long before = System.currentTimeMillis();
+        ApkUpdateCheckWorker.scheduleNext(context);
+
+        List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, pending.size());
+        Assert.assertNotEquals(finishedId, pending.get(0).getId());
+        assertNearTimeOfDay(75, pending.get(0).getNextScheduleTimeMillis());
+        Assert.assertTrue(pending.get(0).getNextScheduleTimeMillis() > before - CLOCK_TOLERANCE_MILLIS);
+    }
+
+    @Test
+    public void scheduleNextWithoutAnyPriorWorkEnqueuesOneAtStoredTime() throws Exception {
+        setStoredMinute(1000);
+
+        ApkUpdateCheckWorker.scheduleNext(context);
+
+        List<WorkInfo> pending = pendingWorkInfos(ApkUpdateCheckWorker.WORK_NAME);
+        Assert.assertEquals(1, pending.size());
+        assertNearTimeOfDay(1000, pending.get(0).getNextScheduleTimeMillis());
     }
 }

@@ -30,19 +30,13 @@ public class ApkUpdateCheckWorkerExistingBehaviorTest {
     }
 
     @Test
-    public void scheduleEnqueuesOneEnqueuedPeriodicWorkNamedApkUpdatePeriodicCheckRequiringNetwork() throws Exception {
+    public void scheduleEnqueuesOneEnqueuedUniqueWorkRequiringNetwork() throws Exception {
         ApkUpdateCheckWorker.schedule(context);
 
         List<WorkInfo> infos = WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWork("ApkUpdatePeriodicCheck").get();
+            .getWorkInfosForUniqueWork(ApkUpdateCheckWorker.WORK_NAME).get();
         Assert.assertEquals(1, infos.size());
         Assert.assertEquals(WorkInfo.State.ENQUEUED, infos.get(0).getState());
-        Assert.assertNotNull(infos.get(0).getPeriodicityInfo());
         Assert.assertEquals(NetworkType.CONNECTED, infos.get(0).getConstraints().getRequiredNetworkType());
-    }
-
-    @Test
-    public void scheduleKeepsTheWorkNameConstant() {
-        Assert.assertEquals("ApkUpdatePeriodicCheck", ApkUpdateCheckWorker.WORK_NAME);
     }
 }
