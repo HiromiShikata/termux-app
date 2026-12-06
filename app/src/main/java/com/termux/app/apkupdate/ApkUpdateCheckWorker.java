@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.preference.PreferenceManager;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.NetworkType;
@@ -27,7 +28,7 @@ public final class ApkUpdateCheckWorker extends Worker {
 
     public static final String WORK_NAME = "ApkUpdatePeriodicCheck";
     private static final String LOG_TAG = "ApkUpdateCheckWorker";
-    private static final long INTERVAL_HOURS = 6L;
+    private static final long INTERVAL_HOURS = 24L;
     private static final long OUTCOME_TIMEOUT_MINUTES = 10L;
 
     public ApkUpdateCheckWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -182,20 +183,30 @@ public final class ApkUpdateCheckWorker extends Worker {
         if (!new ApkInstaller(context).canRequestPackageInstalls()) {
             new ApkUpdateInstallResumeRequest(store).saveResumeRequest(downloadedAvailability);
         }
-        ApkUpdateNotifier.notifyDownloadedUpdate(context, availability.getLatestVersionName(), apkFile, changesText);
+        long nowEpochMillis = System.currentTimeMillis();
+        new ApkUpdateDailyNotificationDispatcher(new ApkUpdateDailyNotificationGate(
+            PreferenceManager.getDefaultSharedPreferences(context)))
+            .dispatchIfNotYetNotified(nowEpochMillis, () -> ApkUpdateNotifier.notifyDownloadedUpdate(
+                context, availability.getLatestVersionName(), apkFile, changesText));
     }
 
-    public static void schedule(Context context) {
+    public static PeriodicWorkRequest buildWorkRequest(long nowEpochMillis, int minuteOfDayUtc) {
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
-        PeriodicWorkRequest workRequest = new PeriodicWorkRequest.Builder(
-            ApkUpdateCheckWorker.class, INTERVAL_HOURS, TimeUnit.HOURS)
+        return new PeriodicWorkRequest.Builder(ApkUpdateCheckWorker.class, INTERVAL_HOURS, TimeUnit.HOURS)
+            .setInitialDelay(ApkUpdateDailyCheckSchedule.computeInitialDelayMillis(nowEpochMillis, minuteOfDayUtc),
+                TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .build();
+    }
+
+    public static void schedule(Context context) {
+        int minuteOfDayUtc = new ApkUpdateDailyCheckTimeSettings(
+            PreferenceManager.getDefaultSharedPreferences(context)).getMinuteOfDayUtc();
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest);
+            ExistingPeriodicWorkPolicy.UPDATE,
+            buildWorkRequest(System.currentTimeMillis(), minuteOfDayUtc));
     }
 }

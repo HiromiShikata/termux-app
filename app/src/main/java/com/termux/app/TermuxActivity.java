@@ -37,7 +37,6 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.apkupdate.ApkUpdateFloatingIndicatorController;
-import com.termux.app.apkupdate.ApkUpdateForegroundCheckThrottle;
 import com.termux.app.apkupdate.ApkUpdateUiController;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.apkupdate.UpdateTagUpdateRunner;
@@ -524,8 +523,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Send the {@link TermuxConstants#BROADCAST_TERMUX_OPENED} broadcast to notify apps that Termux
         // app has been opened.
         TermuxUtils.sendTermuxOpenedBroadcast(this);
-
-        checkForApkUpdateAndShowIndicator();
     }
 
     private void buildActivityComponents() {
@@ -604,16 +601,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             termuxTerminalSessionActivityClientComponent,
             termuxTerminalViewClientComponent,
             sessionSwitchPickerControllerComponent);
-    }
-
-    private void checkForApkUpdateAndShowIndicator() {
-        ApkUpdateForegroundCheckThrottle throttle = new ApkUpdateForegroundCheckThrottle(this);
-        long nowMillis = System.currentTimeMillis();
-        if (!throttle.shouldCheckNow(nowMillis)) {
-            return;
-        }
-        throttle.recordCheckedAt(nowMillis);
-        new ApkUpdateUiController(this).checkAndShowFloatingIndicator(new ApkUpdateFloatingIndicatorView());
     }
 
     private void requestPostNotificationsPermissionIfNeeded() {
@@ -696,7 +683,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         apkUpdateUiController.resumePendingInstallIfPermissionGranted();
         apkUpdateUiController.showPendingIndicatorIfAny(new ApkUpdateFloatingIndicatorView());
 
-        checkForApkUpdateAndShowIndicator();
         requestPostNotificationsPermissionIfNeeded();
 
         mSessionDefinitionAutoReloadScheduler.onForeground(mPreferences.getSessionDefinitionReloadIntervalMinutes());

@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -22,7 +23,8 @@ import com.termux.R;
 import com.termux.app.apkupdate.ApkUpdateCheckTimeFormatter;
 import com.termux.app.apkupdate.ApkRevertUiController;
 import com.termux.app.apkupdate.ApkUpdateManager;
-import com.termux.app.apkupdate.ApkUpdateSettingsOpenCheckThrottle;
+import com.termux.app.apkupdate.ApkUpdateCheckWorker;
+import com.termux.app.apkupdate.ApkUpdateDailyCheckTimeSettings;
 import com.termux.app.apkupdate.ApkUpdateUiController;
 import com.termux.app.TermuxActivity;
 import com.termux.app.diagnostics.DiagnosticsPhantomProcessMonitor;
@@ -92,7 +94,6 @@ public class SettingsActivity extends AppCompatActivity {
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
 
             registerLastCheckSummaryUpdater(context);
-            checkForApkUpdateOnSettingsOpen(context);
 
             configureStylePreference(context);
             configureAutosshConfigPreference(context);
@@ -106,6 +107,7 @@ public class SettingsActivity extends AppCompatActivity {
             configureClearSavedSessionsPreference(context);
             configureUpdateApkPreference(context);
             configureRevertApkPreference();
+            configureDailyUpdateCheckTimePreference(context);
             configureAboutPreference(context);
 
             configurePluginPreferenceVisibility(context);
@@ -328,14 +330,22 @@ public class SettingsActivity extends AppCompatActivity {
             }
         }
 
-        private void checkForApkUpdateOnSettingsOpen(@NonNull Context context) {
-            ApkUpdateSettingsOpenCheckThrottle throttle = new ApkUpdateSettingsOpenCheckThrottle(context);
-            long nowMillis = System.currentTimeMillis();
-            if (!throttle.shouldCheckNow(nowMillis)) {
-                return;
-            }
-            throttle.recordCheckedAt(nowMillis);
-            new ApkUpdateUiController(requireActivity()).checkAndPrompt(false);
+        private void configureDailyUpdateCheckTimePreference(@NonNull Context context) {
+            Preference timePreference = findPreference("daily_update_check_time_utc");
+            if (timePreference == null) return;
+            ApkUpdateDailyCheckTimeSettings timeSettings = new ApkUpdateDailyCheckTimeSettings(
+                PreferenceManager.getDefaultSharedPreferences(context));
+            timePreference.setSummary(ApkUpdateDailyCheckTimeSettings.format(timeSettings.getMinuteOfDayUtc()));
+            timePreference.setOnPreferenceClickListener(preference -> {
+                int currentMinuteOfDayUtc = timeSettings.getMinuteOfDayUtc();
+                new TimePickerDialog(requireActivity(), (view, hourOfDay, minute) -> {
+                    timeSettings.setMinuteOfDayUtc(hourOfDay * 60 + minute);
+                    timePreference.setSummary(
+                        ApkUpdateDailyCheckTimeSettings.format(timeSettings.getMinuteOfDayUtc()));
+                    ApkUpdateCheckWorker.schedule(context);
+                }, currentMinuteOfDayUtc / 60, currentMinuteOfDayUtc % 60, true).show();
+                return true;
+            });
         }
 
         private void registerLastCheckSummaryUpdater(@NonNull Context context) {
