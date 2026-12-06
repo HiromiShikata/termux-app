@@ -39,10 +39,14 @@ public final class ApkUpdateCheckWorker extends Worker {
     @Override
     public Result doWork() {
         Result result = checkAndPrepare();
-        if (!Result.retry().equals(result)) {
+        if (shouldScheduleNext(result)) {
             scheduleNext(getApplicationContext());
         }
         return result;
+    }
+
+    public static boolean shouldScheduleNext(Result result) {
+        return !Result.retry().equals(result);
     }
 
     private Result checkAndPrepare() {
