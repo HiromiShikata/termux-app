@@ -42,7 +42,12 @@ jobs:
        github.actor != 'app/dependabot' &&
        github.event.action != 'labeled' &&
        github.event_name == 'issues' &&
-       (github.event.action == 'opened' || github.event.action == 'reopened'))
+       (github.event.action == 'opened' || github.event.action == 'reopened') &&
+       !(github.event_name == 'issues' &&
+         github.event.action == 'opened' &&
+         vars.BOARD_AUTO_ADD == 'true' &&
+         github.event.issue.user.type != 'Bot' &&
+         contains(github.event.issue.assignees.*.login, 'HiromiShikata')))
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -341,6 +346,10 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check-pull-request-linked-issues-runner.sh
+            /scripts/typescript/
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         id: linked-issues-node
         if: >-
