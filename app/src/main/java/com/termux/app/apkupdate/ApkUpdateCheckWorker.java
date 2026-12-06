@@ -38,17 +38,28 @@ public class ApkUpdateCheckWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Result result;
+        Result result = Result.failure();
         try {
             result = checkAndPrepare();
         } catch (RuntimeException exception) {
             Logger.logStackTraceWithMessage(LOG_TAG, "APK update background check threw unexpectedly", exception);
-            result = Result.failure();
-        }
-        if (shouldScheduleNext(result)) {
-            scheduleNext(getApplicationContext());
+        } finally {
+            if (shouldScheduleNext(result)) {
+                scheduleNext(getApplicationContext());
+            }
         }
         return result;
+    }
+
+    static Result resolveBackgroundRunResult(BackgroundDownloadRun.Status status,
+                                             Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome,
+                                             boolean interrupted, @Nullable RuntimeException unexpectedFailure) {
+        if (unexpectedFailure != null) {
+            return Result.failure();
+        }
+        return BackgroundPreparationDecision.shouldRetryRun(status, preparationOutcome, interrupted)
+            ? Result.retry()
+            : Result.success();
     }
 
     public static boolean shouldScheduleNext(Result result) {
@@ -67,6 +78,7 @@ public class ApkUpdateCheckWorker extends Worker {
                 new Thread(() -> {
                     Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome = Optional.empty();
                     boolean interrupted = false;
+                    RuntimeException unexpectedFailure = null;
                     BackgroundDownloadRun.Status status = BackgroundDownloadRun.Status.TIMED_OUT;
                     try {
                         BackgroundDownloadRun.Result<ApkUpdateBackgroundPreparation.Outcome> run =
@@ -88,10 +100,13 @@ public class ApkUpdateCheckWorker extends Worker {
                         Thread.currentThread().interrupt();
                         interrupted = true;
                         Logger.logError(LOG_TAG, "APK update background preparation was interrupted");
+                    } catch (RuntimeException exception) {
+                        unexpectedFailure = exception;
+                        Logger.logStackTraceWithMessage(LOG_TAG,
+                            "APK update background preparation threw unexpectedly", exception);
                     } finally {
-                        outcome.set(BackgroundPreparationDecision.shouldRetryRun(status, preparationOutcome, interrupted)
-                            ? Result.retry()
-                            : Result.success());
+                        outcome.set(resolveBackgroundRunResult(status, preparationOutcome, interrupted,
+                            unexpectedFailure));
                         latch.countDown();
                     }
                 }).start();
