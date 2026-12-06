@@ -41,8 +41,9 @@ public class ApkUpdateCheckWorker extends Worker {
         Result result = Result.failure();
         try {
             result = checkAndPrepare();
-        } catch (RuntimeException exception) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "APK update background check threw unexpectedly", exception);
+        } catch (Throwable throwable) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "APK update background check threw unexpectedly", throwable);
+            result = Result.failure();
         } finally {
             if (shouldScheduleNext(result)) {
                 scheduleNext(getApplicationContext());
@@ -53,7 +54,7 @@ public class ApkUpdateCheckWorker extends Worker {
 
     static Result resolveBackgroundRunResult(BackgroundDownloadRun.Status status,
                                              Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome,
-                                             boolean interrupted, @Nullable RuntimeException unexpectedFailure) {
+                                             boolean interrupted, @Nullable Throwable unexpectedFailure) {
         if (unexpectedFailure != null) {
             return Result.failure();
         }
@@ -78,7 +79,7 @@ public class ApkUpdateCheckWorker extends Worker {
                 new Thread(() -> {
                     Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome = Optional.empty();
                     boolean interrupted = false;
-                    RuntimeException unexpectedFailure = null;
+                    Throwable unexpectedFailure = null;
                     BackgroundDownloadRun.Status status = BackgroundDownloadRun.Status.TIMED_OUT;
                     try {
                         BackgroundDownloadRun.Result<ApkUpdateBackgroundPreparation.Outcome> run =
@@ -100,10 +101,10 @@ public class ApkUpdateCheckWorker extends Worker {
                         Thread.currentThread().interrupt();
                         interrupted = true;
                         Logger.logError(LOG_TAG, "APK update background preparation was interrupted");
-                    } catch (RuntimeException exception) {
-                        unexpectedFailure = exception;
+                    } catch (Throwable throwable) {
+                        unexpectedFailure = throwable;
                         Logger.logStackTraceWithMessage(LOG_TAG,
-                            "APK update background preparation threw unexpectedly", exception);
+                            "APK update background preparation threw unexpectedly", throwable);
                     } finally {
                         outcome.set(resolveBackgroundRunResult(status, preparationOutcome, interrupted,
                             unexpectedFailure));
