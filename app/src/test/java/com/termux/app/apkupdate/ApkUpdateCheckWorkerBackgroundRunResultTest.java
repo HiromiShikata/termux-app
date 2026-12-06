@@ -14,12 +14,12 @@ public class ApkUpdateCheckWorkerBackgroundRunResultTest {
         final BackgroundDownloadRun.Status status;
         final Optional<ApkUpdateBackgroundPreparation.Outcome> outcome;
         final boolean interrupted;
-        final RuntimeException unexpectedFailure;
+        final Throwable unexpectedFailure;
         final ListenableWorker.Result expected;
 
         RunResultCase(String name, BackgroundDownloadRun.Status status,
                       Optional<ApkUpdateBackgroundPreparation.Outcome> outcome, boolean interrupted,
-                      RuntimeException unexpectedFailure, ListenableWorker.Result expected) {
+                      Throwable unexpectedFailure, ListenableWorker.Result expected) {
             this.name = name;
             this.status = status;
             this.outcome = outcome;
@@ -34,6 +34,8 @@ public class ApkUpdateCheckWorkerBackgroundRunResultTest {
         RunResultCase[] cases = new RunResultCase[] {
             new RunResultCase("unexpected failure", BackgroundDownloadRun.Status.TIMED_OUT, Optional.empty(), false,
                 new IllegalStateException("download blew up"), ListenableWorker.Result.failure()),
+            new RunResultCase("unexpected Error", BackgroundDownloadRun.Status.TIMED_OUT, Optional.empty(), false,
+                new OutOfMemoryError("out of memory while downloading"), ListenableWorker.Result.failure()),
             new RunResultCase("notified", BackgroundDownloadRun.Status.RAN,
                 Optional.of(ApkUpdateBackgroundPreparation.Outcome.NOTIFIED), false, null,
                 ListenableWorker.Result.success()),
