@@ -93,6 +93,9 @@ public class ApkUpdateCheckWorkerRescheduleOnExceptionTest {
             new CheckOutcomeCase("throws unexpected exception", () -> {
                 throw new IllegalStateException("unexpected failure inside the check");
             }, ListenableWorker.Result.failure(), true),
+            new CheckOutcomeCase("throws an Error", () -> {
+                throw new AssertionError("error raised inside the check");
+            }, null, true),
             new CheckOutcomeCase("returns success", ListenableWorker.Result::success,
                 ListenableWorker.Result.success(), true),
             new CheckOutcomeCase("returns failure", ListenableWorker.Result::failure,
@@ -102,7 +105,13 @@ public class ApkUpdateCheckWorkerRescheduleOnExceptionTest {
         };
         for (CheckOutcomeCase testCase : cases) {
             WorkManagerTestInitHelper.initializeTestWorkManager(context);
-            ListenableWorker.Result result = runDoWork(testCase.check);
+            ListenableWorker.Result result = null;
+            try {
+                result = runDoWork(testCase.check);
+            } catch (AssertionError error) {
+                Assert.assertNull(testCase.name + " propagates only when no result is expected",
+                    testCase.expectedResult);
+            }
             Assert.assertEquals(testCase.name + " result", testCase.expectedResult, result);
             Assert.assertEquals(testCase.name + " next check enqueued",
                 testCase.expectedNextCheckEnqueued, isNextCheckEnqueued());
