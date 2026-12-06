@@ -161,6 +161,7 @@ dependencies {
     implementation "io.github.webrtc-sdk:android:150.7871.04"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.10"
+    testImplementation "androidx.work:work-testing:2.9.0"
     testImplementation "org.yaml:snakeyaml:2.6"
     androidTestImplementation "androidx.test.ext:junit:1.1.5"
     androidTestImplementation "androidx.test:core:1.5.0"
