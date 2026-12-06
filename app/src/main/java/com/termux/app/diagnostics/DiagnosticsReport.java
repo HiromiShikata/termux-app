@@ -21,9 +21,6 @@ public final class DiagnosticsReport {
     @NonNull
     private final List<DiagnosticsSessionLine> mSessionLines;
 
-    private final int mOpenTabCount;
-    private final int mTabHistoryEntryCount;
-
     private final boolean mWakeLockHeld;
     private final boolean mForeground;
 
@@ -85,7 +82,6 @@ public final class DiagnosticsReport {
     public DiagnosticsReport(@NonNull String versionName, int versionCode, long reportTimestampMillis,
                              int sessionsCountedTowardCap, int sessionsDisplayedCount, int maxSessionsCap,
                              @NonNull List<DiagnosticsSessionLine> sessionLines,
-                             int openTabCount, int tabHistoryEntryCount,
                              boolean wakeLockHeld, boolean foreground,
                              @NonNull List<DiagnosticEvent> recentEvents,
                              @NonNull DiagnosticsMemoryUsage memoryUsage,
@@ -114,7 +110,7 @@ public final class DiagnosticsReport {
                              @NonNull DiagnosticsPreviousProcessExits previousProcessExits,
                              @NonNull ProcessConditionSnapshot previousProcessCondition) {
         this(versionName, versionCode, reportTimestampMillis, sessionsCountedTowardCap,
-            sessionsDisplayedCount, maxSessionsCap, sessionLines, openTabCount, tabHistoryEntryCount,
+            sessionsDisplayedCount, maxSessionsCap, sessionLines,
             wakeLockHeld, foreground, recentEvents, memoryUsage, backgroundOutputScanCost,
             foregroundOpenTagScanCost, bufferReflowCost, sessionReconnectCost,
             replacedSessionShellInput, mainThreadStalls, mainLooperQueue, scrollbarViewCensus,
@@ -127,7 +123,6 @@ public final class DiagnosticsReport {
     public DiagnosticsReport(@NonNull String versionName, int versionCode, long reportTimestampMillis,
                              int sessionsCountedTowardCap, int sessionsDisplayedCount, int maxSessionsCap,
                              @NonNull List<DiagnosticsSessionLine> sessionLines,
-                             int openTabCount, int tabHistoryEntryCount,
                              boolean wakeLockHeld, boolean foreground,
                              @NonNull List<DiagnosticEvent> recentEvents,
                              @NonNull DiagnosticsMemoryUsage memoryUsage,
@@ -172,8 +167,6 @@ public final class DiagnosticsReport {
         mSessionsDisplayedCount = sessionsDisplayedCount;
         mMaxSessionsCap = maxSessionsCap;
         mSessionLines = Collections.unmodifiableList(sessionLines);
-        mOpenTabCount = openTabCount;
-        mTabHistoryEntryCount = tabHistoryEntryCount;
         mWakeLockHeld = wakeLockHeld;
         mForeground = foreground;
         mRecentEvents = Collections.unmodifiableList(recentEvents);
@@ -314,14 +307,6 @@ public final class DiagnosticsReport {
     @NonNull
     public List<DiagnosticsSessionLine> getSessionLines() {
         return mSessionLines;
-    }
-
-    public int getOpenTabCount() {
-        return mOpenTabCount;
-    }
-
-    public int getTabHistoryEntryCount() {
-        return mTabHistoryEntryCount;
     }
 
     public boolean isWakeLockHeld() {

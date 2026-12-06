@@ -84,7 +84,7 @@ public final class DiagnosticsReportCollector {
 
         return new DiagnosticsReport(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, nowMillis,
             countedTowardCap, displayedCount, maxSessionsCap, sessionLines,
-            0, 0, wakeLockHeld, foreground, recentEvents,
+            wakeLockHeld, foreground, recentEvents,
             collectMemoryUsage(),
             DiagnosticsWorkCostLine.of(BackgroundOutputScanCostCounterHolder.getInstance()),
             DiagnosticsWorkCostLine.of(ForegroundOpenTagScanCostCounterHolder.getInstance()),

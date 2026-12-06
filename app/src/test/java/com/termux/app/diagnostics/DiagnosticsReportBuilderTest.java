@@ -44,7 +44,7 @@ public class DiagnosticsReportBuilderTest {
             new BackgroundCycleInterval(61_500L, REPORT_MILLIS, 60_000L, true)));
 
         String text = new DiagnosticsReportBuilder().build(reportWith(
-            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, 0, 0, false, true,
+            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, false, true,
             Collections.<DiagnosticEvent>emptyList(), NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             NO_MAIN_THREAD_STALLS, 0L, backgroundCycle));
 
@@ -66,7 +66,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void backgroundCycleSectionSaysSoWhenNoGapHasBeenRecordedYet() {
         String text = new DiagnosticsReportBuilder().build(reportWith(
-            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, 0, 0, false, true,
+            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, false, true,
             Collections.<DiagnosticEvent>emptyList(), NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             NO_MAIN_THREAD_STALLS, 0L, NO_BACKGROUND_CYCLE));
 
@@ -100,7 +100,7 @@ public class DiagnosticsReportBuilderTest {
                 hotPathLedBy(thirdBlocker, 188L, 4L, 55L)), 0L, 0L);
 
         String text = new DiagnosticsReportBuilder().build(reportWith(
-            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, 0, 0, false, true,
+            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, false, true,
             Collections.<DiagnosticEvent>emptyList(), NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             stalls, 0L, NO_BACKGROUND_CYCLE));
 
@@ -124,7 +124,7 @@ public class DiagnosticsReportBuilderTest {
                 new MainThreadStallHotPath(platformOnlyTrace.toString(), 3L, 640L, 240L)), 0L, 0L);
 
         String text = new DiagnosticsReportBuilder().build(reportWith(
-            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, 0, 0, false, true,
+            Collections.<DiagnosticsSessionLine>emptyList(), 0, 0, 32, false, true,
             Collections.<DiagnosticEvent>emptyList(), NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             stalls, 0L, NO_BACKGROUND_CYCLE));
 
@@ -135,17 +135,15 @@ public class DiagnosticsReportBuilderTest {
 
     private DiagnosticsReport reportWith(List<DiagnosticsSessionLine> sessionLines,
                                          int countedTowardCap, int displayedCount, int maxCap,
-                                         int openTabCount, int tabHistoryEntryCount,
                                          boolean wakeLockHeld, boolean foreground,
                                          List<DiagnosticEvent> events) {
         return reportWith(sessionLines, countedTowardCap, displayedCount, maxCap,
-            openTabCount, tabHistoryEntryCount, wakeLockHeld, foreground, events,
+            wakeLockHeld, foreground, events,
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_MAIN_THREAD_STALLS, 0L);
     }
 
     private DiagnosticsReport reportWith(List<DiagnosticsSessionLine> sessionLines,
                                          int countedTowardCap, int displayedCount, int maxCap,
-                                         int openTabCount, int tabHistoryEntryCount,
                                          boolean wakeLockHeld, boolean foreground,
                                          List<DiagnosticEvent> events,
                                          DiagnosticsMemoryUsage memoryUsage,
@@ -153,15 +151,14 @@ public class DiagnosticsReportBuilderTest {
                                          DiagnosticsWorkCostLine bufferReflowCost,
                                          DiagnosticsMainThreadStalls mainThreadStalls,
                                          long processUptimeMillis) {
-        return reportWith(sessionLines, countedTowardCap, displayedCount, maxCap, openTabCount,
-            tabHistoryEntryCount, wakeLockHeld, foreground, events, memoryUsage,
+        return reportWith(sessionLines, countedTowardCap, displayedCount, maxCap,
+            wakeLockHeld, foreground, events, memoryUsage,
             backgroundOutputScanCost, bufferReflowCost, mainThreadStalls, processUptimeMillis,
             NO_BACKGROUND_CYCLE);
     }
 
     private DiagnosticsReport reportWith(List<DiagnosticsSessionLine> sessionLines,
                                          int countedTowardCap, int displayedCount, int maxCap,
-                                         int openTabCount, int tabHistoryEntryCount,
                                          boolean wakeLockHeld, boolean foreground,
                                          List<DiagnosticEvent> events,
                                          DiagnosticsMemoryUsage memoryUsage,
@@ -172,7 +169,7 @@ public class DiagnosticsReportBuilderTest {
                                          DiagnosticsBackgroundCycle backgroundCycle) {
         return new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             countedTowardCap, displayedCount, maxCap, sessionLines,
-            openTabCount, tabHistoryEntryCount, wakeLockHeld, foreground, events,
+            wakeLockHeld, foreground, events,
             memoryUsage, backgroundOutputScanCost, NO_WORK_COST, bufferReflowCost,
             NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, mainThreadStalls,
             DiagnosticsMainLooperQueue.parse(Collections.<String>emptyList()), ScrollbarViewCensus.empty(),
@@ -187,7 +184,7 @@ public class DiagnosticsReportBuilderTest {
     private DiagnosticsReport reportWithVersionChange(DiagnosticsVersionChange versionChange) {
         return new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             0, 0, 32, Collections.<DiagnosticsSessionLine>emptyList(),
-            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
+            false, true, Collections.<DiagnosticEvent>emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_WORK_COST,
             NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, NO_MAIN_THREAD_STALLS,
             DiagnosticsMainLooperQueue.parse(Collections.<String>emptyList()), ScrollbarViewCensus.empty(), 0L, NO_BACKGROUND_CYCLE,
@@ -223,7 +220,7 @@ public class DiagnosticsReportBuilderTest {
     private DiagnosticsReport reportWithMainLooperQueue(DiagnosticsMainLooperQueue mainLooperQueue) {
         return new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             0, 0, 32, Collections.<DiagnosticsSessionLine>emptyList(),
-            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
+            false, true, Collections.<DiagnosticEvent>emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_WORK_COST,
             NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, NO_MAIN_THREAD_STALLS,
             mainLooperQueue, ScrollbarViewCensus.empty(), 0L, new DiagnosticsBackgroundCycle(0L, java.util.Collections.<BackgroundCycleInterval>emptyList()),
@@ -238,7 +235,7 @@ public class DiagnosticsReportBuilderTest {
     private DiagnosticsReport reportWithForegroundOpenTagScanCost(DiagnosticsWorkCostLine cost) {
         return new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             0, 0, 32, Collections.<DiagnosticsSessionLine>emptyList(),
-            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
+            false, true, Collections.<DiagnosticEvent>emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, cost, NO_WORK_COST,
             NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, NO_MAIN_THREAD_STALLS,
             DiagnosticsMainLooperQueue.parse(Collections.<String>emptyList()), ScrollbarViewCensus.empty(), 0L, new DiagnosticsBackgroundCycle(0L, java.util.Collections.<BackgroundCycleInterval>emptyList()),
@@ -313,7 +310,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void headerContainsVersionAndTimestamp() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -324,7 +321,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void sessionsSectionShowsCountsAndCap() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 5, 5, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -336,11 +333,11 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void orphanedLineShownOnlyWhenCountsDiffer() {
         DiagnosticsReport equalCounts = reportWith(Collections.emptyList(), 23, 23, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
         Assert.assertFalse(new DiagnosticsReportBuilder().build(equalCounts).contains("Orphaned"));
 
         DiagnosticsReport differingCounts = reportWith(Collections.emptyList(), 32, 23, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
         String text = new DiagnosticsReportBuilder().build(differingCounts);
         Assert.assertTrue(text.contains("Orphaned (counted but not displayed): 9"));
     }
@@ -353,7 +350,7 @@ public class DiagnosticsReportBuilderTest {
         lines.add(new DiagnosticsSessionLine("host-b", false, 0, false, 0, 80, DiagnosticsSessionListDisplay.DISPLAYED, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         DiagnosticsReport report = reportWith(lines, 2, 2, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -369,7 +366,7 @@ public class DiagnosticsReportBuilderTest {
                 SessionNewActivityTier.RED), SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         DiagnosticsReport report = reportWith(lines, 1, 1, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -388,7 +385,7 @@ public class DiagnosticsReportBuilderTest {
             NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         DiagnosticsReport report = reportWith(lines, 1, 1, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -402,7 +399,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void noSessionsRendersPlaceholder() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -412,13 +409,13 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void wakeLockSectionShowsHeldAndForegroundState() {
         DiagnosticsReport heldForeground = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, true, true, Collections.emptyList());
+            true, true, Collections.emptyList());
         String heldText = new DiagnosticsReportBuilder().build(heldForeground);
         Assert.assertTrue(heldText.contains("Held: yes"));
         Assert.assertTrue(heldText.contains("App state: foreground"));
 
         DiagnosticsReport releasedBackground = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, false, Collections.emptyList());
+            false, false, Collections.emptyList());
         String releasedText = new DiagnosticsReportBuilder().build(releasedBackground);
         Assert.assertTrue(releasedText.contains("Held: no"));
         Assert.assertTrue(releasedText.contains("App state: background"));
@@ -430,7 +427,7 @@ public class DiagnosticsReportBuilderTest {
             new DiagnosticEvent(EVENT_MILLIS, DiagnosticEventType.SESSION_CREATED, "host-a"),
             new DiagnosticEvent(EVENT_MILLIS, DiagnosticEventType.MAX_SESSIONS_REACHED, "cap=32"));
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, events);
+            false, true, events);
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -441,7 +438,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void noEventsRendersPlaceholder() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -453,7 +450,7 @@ public class DiagnosticsReportBuilderTest {
         List<DiagnosticEvent> events = Collections.singletonList(
             new DiagnosticEvent(EVENT_MILLIS, DiagnosticEventType.WAKE_LOCK_RELEASED, ""));
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, false, events);
+            false, false, events);
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -463,7 +460,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void memorySectionShowsJavaAndNativeHeapInWholeMegabytes() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             new DiagnosticsMemoryUsage(187, 224, 512, 96), NO_WORK_COST, NO_WORK_COST,
             NO_MAIN_THREAD_STALLS, 0L);
 
@@ -489,7 +486,7 @@ public class DiagnosticsReportBuilderTest {
         lines.add(new DiagnosticsSessionLine("host-a", true, 12, true, 4213, 92, DiagnosticsSessionListDisplay.DISPLAYED, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         DiagnosticsReport report = reportWith(lines, 1, 1, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -507,7 +504,7 @@ public class DiagnosticsReportBuilderTest {
         lines.add(new DiagnosticsSessionLine("host-off-screen", false, 0, false, 0, 0,
             DiagnosticsSessionListDisplay.NOT_DISPLAYED, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
-        DiagnosticsReport report = reportWith(lines, 2, 1, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(lines, 2, 1, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -531,7 +528,7 @@ public class DiagnosticsReportBuilderTest {
         lines.add(new DiagnosticsSessionLine("host-a", true, 12, true, 0, 80,
             DiagnosticsSessionListDisplay.NOT_KNOWN, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
-        DiagnosticsReport report = reportWith(lines, 1, 0, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(lines, 1, 0, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -552,7 +549,7 @@ public class DiagnosticsReportBuilderTest {
         lines.add(new DiagnosticsSessionLine("host-b", true, 2, true, 1787, 92, DiagnosticsSessionListDisplay.DISPLAYED, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         DiagnosticsReport report = reportWith(lines, 2, 2, 32,
-            0, 0, false, true, Collections.emptyList());
+            false, true, Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -564,7 +561,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void mainThreadCostSectionShowsScanAndReflowCounters() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE,
             new DiagnosticsWorkCostLine(1204, 8600, 41, 4213),
             new DiagnosticsWorkCostLine(9, 730, 213, 3980),
@@ -609,7 +606,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void workCostWithNoSamplesReportsMaxAsNotApplicable() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_MAIN_THREAD_STALLS, 0L);
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -628,7 +625,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void headerShowsProcessUptime() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_MAIN_THREAD_STALLS, 45296000L);
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -642,7 +639,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void mainThreadStallSectionRanksTheCodePathsThatBlockedTheMainThreadTheLongest() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             new DiagnosticsMainThreadStalls(80L, 31L, 900L,
                 "com.termux.app.Rare.once(Rare.java:1)",
@@ -672,7 +669,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void mainThreadStallSectionNamesTheCodeTheLongestStallWasRunning() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             new DiagnosticsMainThreadStalls(250L, 12L, 4300L,
                 "com.termux.app.SlowThing.doWork(SlowThing.java:42)\nandroid.os.Looper.loop(Looper.java:223)",
@@ -701,7 +698,7 @@ public class DiagnosticsReportBuilderTest {
     @Test
     public void mainThreadStallSectionWithNoStallReportsNoLongestStall() {
         DiagnosticsReport report = reportWith(Collections.emptyList(), 0, 0, 32,
-            0, 0, false, true, Collections.emptyList(),
+            false, true, Collections.emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             new DiagnosticsMainThreadStalls(250L, 0L, 0L, "", java.util.Collections.emptyList(), 0L, 0L),
             0L);
@@ -723,7 +720,7 @@ public class DiagnosticsReportBuilderTest {
             DiagnosticsSessionListDisplay.DISPLAYED,
             new DiagnosticsShellInputDelivery(4096L, 3000L, 64L, true, null, null, null), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
-        DiagnosticsReport report = reportWith(lines, 1, 1, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(lines, 1, 1, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -749,7 +746,7 @@ public class DiagnosticsReportBuilderTest {
             new DiagnosticsShellInputDelivery(4096L, 0L, 0L, false,
                 "writing to the pseudo terminal failed: java.io.IOException: broken pipe", null, null), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
-        DiagnosticsReport report = reportWith(lines, 1, 1, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(lines, 1, 1, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -773,7 +770,7 @@ public class DiagnosticsReportBuilderTest {
         for (int eventIndex = 0; eventIndex < 50; eventIndex++) {
             events.add(new DiagnosticEvent(EVENT_MILLIS, DiagnosticEventType.SESSION_RECONNECTED, ""));
         }
-        DiagnosticsReport report = reportWith(lines, 19, 19, 64, 0, 0, false, true, events);
+        DiagnosticsReport report = reportWith(lines, 19, 19, 64, false, true, events);
 
         String text = new DiagnosticsReportBuilder().build(report);
 
@@ -869,7 +866,7 @@ public class DiagnosticsReportBuilderTest {
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
 
         String text = new DiagnosticsReportBuilder().build(new DiagnosticsReport("0.119.0", 119,
-            REPORT_MILLIS, 19, 19, 64, sessionLines, 0, 0, false, true,
+            REPORT_MILLIS, 19, 19, 64, sessionLines, false, true,
             Collections.<DiagnosticEvent>emptyList(), NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST,
             NO_WORK_COST, NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, stalls,
             DiagnosticsMainLooperQueue.parse(looperDumpLines), ScrollbarViewCensus.empty(), 0L, NO_BACKGROUND_CYCLE, DiagnosticsVersionChange.sameVersionAsThePreviousLaunch(), DiagnosticsShellExits.NONE, DiagnosticsPhantomProcessMonitor.UNMEASURED, DiagnosticsAppProcessPopulation.UNMEASURED,
@@ -906,7 +903,7 @@ public class DiagnosticsReportBuilderTest {
                 true, 100, 80, DiagnosticsSessionListDisplay.DISPLAYED, deliveringEverything(), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
         }
-        DiagnosticsReport report = reportWith(sessionLines, 3, 3, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(sessionLines, 3, 3, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -924,7 +921,7 @@ public class DiagnosticsReportBuilderTest {
             new DiagnosticsShellInputDelivery(2048L, 2048L, 0L, false,
                 "writing to the pseudo terminal failed: java.io.IOException: broken pipe", null, null), NO_STATUSLINE_HELD, SCROLLS_THE_VIEW, PRESENT_IN_THE_LIST,
                 new DiagnosticsScrollAnswer(0L, 0L, null, null)));
-        DiagnosticsReport report = reportWith(sessionLines, 1, 1, 32, 0, 0, false, true,
+        DiagnosticsReport report = reportWith(sessionLines, 1, 1, 32, false, true,
             Collections.emptyList());
 
         String text = new DiagnosticsReportBuilder().build(report);
@@ -953,7 +950,7 @@ public class DiagnosticsReportBuilderTest {
                                                              DiagnosticsMainLooperQueue looperQueue) {
         return new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             19, 19, 64, Collections.<DiagnosticsSessionLine>emptyList(),
-            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
+            false, true, Collections.<DiagnosticEvent>emptyList(),
             NO_MEMORY_USAGE, NO_WORK_COST, NO_WORK_COST, NO_WORK_COST,
             NO_SESSION_RECONNECT_COST, NO_REPLACED_SESSION_SHELL_INPUT, stalls,
             looperQueue, ScrollbarViewCensus.empty(), 0L, NO_BACKGROUND_CYCLE, DiagnosticsVersionChange.sameVersionAsThePreviousLaunch(), DiagnosticsShellExits.NONE, DiagnosticsPhantomProcessMonitor.UNMEASURED, DiagnosticsAppProcessPopulation.UNMEASURED,
