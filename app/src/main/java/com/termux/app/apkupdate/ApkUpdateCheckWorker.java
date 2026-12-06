@@ -248,7 +248,7 @@ public class ApkUpdateCheckWorker extends Worker {
     }
 
     public static void scheduleNext(Context context) {
-        enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE);
+        enqueue(context, ExistingWorkPolicy.REPLACE);
     }
 
     private static void enqueue(Context context, ExistingWorkPolicy policy) {
