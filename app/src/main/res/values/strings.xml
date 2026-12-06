@@ -466,8 +466,7 @@
     <string name="update_apk_preference_summary">Download and install the latest build from GitHub Releases</string>
     <string name="update_apk_last_check_summary">Last checked: %1$s</string>
     <string name="update_apk_never_checked_summary">Not checked for updates yet</string>
-    <string name="auto_check_for_updates_title">Auto-check for updates on launch</string>
-    <string name="auto_check_for_updates_summary">Check GitHub Releases for a newer build each time the app starts</string>
+    <string name="daily_update_check_time_title">Daily update check time (UTC)</string>
     <string name="session_switch_preview_first_title">Preview before switching sessions</string>
     <string name="session_switch_preview_first_summary">When on, the first volume-key press only previews the session list and the switch commits after you stop. When off (default), each volume-key press switches to the next session instantly with no wait.</string>
     <string name="session_switch_overlay_enabled_title">Show session-switch overlay</string>

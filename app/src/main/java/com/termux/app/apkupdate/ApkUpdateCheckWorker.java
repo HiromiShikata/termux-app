@@ -4,10 +4,11 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.preference.PreferenceManager;
 import androidx.work.Constraints;
-import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
-import androidx.work.PeriodicWorkRequest;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
@@ -25,9 +26,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public final class ApkUpdateCheckWorker extends Worker {
 
-    public static final String WORK_NAME = "ApkUpdatePeriodicCheck";
+    public static final String WORK_NAME = "ApkUpdateDailyCheck";
+    public static final String LEGACY_PERIODIC_WORK_NAME = "ApkUpdatePeriodicCheck";
     private static final String LOG_TAG = "ApkUpdateCheckWorker";
-    private static final long INTERVAL_HOURS = 6L;
     private static final long OUTCOME_TIMEOUT_MINUTES = 10L;
 
     public ApkUpdateCheckWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -37,6 +38,18 @@ public final class ApkUpdateCheckWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
+        Result result = checkAndPrepare();
+        if (shouldScheduleNext(result)) {
+            scheduleNext(getApplicationContext());
+        }
+        return result;
+    }
+
+    public static boolean shouldScheduleNext(Result result) {
+        return !Result.retry().equals(result);
+    }
+
+    private Result checkAndPrepare() {
         Context context = getApplicationContext();
         ApkUpdateManager manager = new ApkUpdateManager(context);
         CountDownLatch latch = new CountDownLatch(1);
@@ -182,20 +195,43 @@ public final class ApkUpdateCheckWorker extends Worker {
         if (!new ApkInstaller(context).canRequestPackageInstalls()) {
             new ApkUpdateInstallResumeRequest(store).saveResumeRequest(downloadedAvailability);
         }
-        ApkUpdateNotifier.notifyDownloadedUpdate(context, availability.getLatestVersionName(), apkFile, changesText);
+        long nowEpochMillis = System.currentTimeMillis();
+        new ApkUpdateDailyNotificationDispatcher(new ApkUpdateDailyNotificationGate(
+            PreferenceManager.getDefaultSharedPreferences(context)))
+            .dispatchIfNotYetNotified(nowEpochMillis, () -> ApkUpdateNotifier.notifyDownloadedUpdate(
+                context, availability.getLatestVersionName(), apkFile, changesText));
     }
 
-    public static void schedule(Context context) {
+    public static OneTimeWorkRequest buildWorkRequest(long nowEpochMillis, int minuteOfDayUtc) {
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
-        PeriodicWorkRequest workRequest = new PeriodicWorkRequest.Builder(
-            ApkUpdateCheckWorker.class, INTERVAL_HOURS, TimeUnit.HOURS)
+        return new OneTimeWorkRequest.Builder(ApkUpdateCheckWorker.class)
+            .setInitialDelay(ApkUpdateDailyCheckSchedule.computeInitialDelayMillis(nowEpochMillis, minuteOfDayUtc),
+                TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .build();
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest);
+    }
+
+    public static void schedule(Context context) {
+        WorkManager workManager = WorkManager.getInstance(context);
+        workManager.cancelUniqueWork(LEGACY_PERIODIC_WORK_NAME);
+        enqueue(context, ExistingWorkPolicy.KEEP);
+    }
+
+    public static void reschedule(Context context) {
+        WorkManager.getInstance(context).cancelUniqueWork(LEGACY_PERIODIC_WORK_NAME);
+        enqueue(context, ExistingWorkPolicy.REPLACE);
+    }
+
+    public static void scheduleNext(Context context) {
+        enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE);
+    }
+
+    private static void enqueue(Context context, ExistingWorkPolicy policy) {
+        int minuteOfDayUtc = new ApkUpdateDailyCheckTimeSettings(
+            PreferenceManager.getDefaultSharedPreferences(context)).getMinuteOfDayUtc();
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WORK_NAME, policy, buildWorkRequest(System.currentTimeMillis(), minuteOfDayUtc));
     }
 }

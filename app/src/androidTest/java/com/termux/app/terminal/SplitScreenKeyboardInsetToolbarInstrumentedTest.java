@@ -16,7 +16,6 @@ import android.view.ViewGroup;
 
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.preference.PreferenceManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
@@ -24,7 +23,6 @@ import androidx.test.uiautomator.UiDevice;
 import com.termux.R;
 import com.termux.app.RetryRule;
 import com.termux.app.TermuxActivity;
-import com.termux.app.apkupdate.ApkUpdateForegroundCheckThrottle;
 import com.termux.shared.view.ViewUtils;
 import com.termux.view.TerminalView;
 
@@ -79,8 +77,6 @@ public class SplitScreenKeyboardInsetToolbarInstrumentedTest {
     private static final float[] GROWN_HEIGHT_FRACTIONS_OF_DISPLAY_HEIGHT =
         {0.55f, 0.56f, 0.565f, 0.57f, 0.58f};
 
-    private static final long APK_UPDATE_FOREGROUND_CHECK_SUPPRESSION_MILLIS = 600_000L;
-
     private static final int CLAMPED_TASK_TOUCHABLE_BOUNDARY_SAFETY_MARGIN_PX = 20;
 
     private static final long DOUBLE_TAP_TIMEOUT_SAFETY_MARGIN_MILLIS = 150L;
@@ -110,7 +106,6 @@ public class SplitScreenKeyboardInsetToolbarInstrumentedTest {
             throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         String targetPackageName = instrumentation.getTargetContext().getPackageName();
-        suppressApkUpdateForegroundCheckForTestDuration(instrumentation);
 
         Assume.assumeTrue(
             "this scenario requires a device that reports split-screen multi-window support",
@@ -204,7 +199,6 @@ public class SplitScreenKeyboardInsetToolbarInstrumentedTest {
             throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         String targetPackageName = instrumentation.getTargetContext().getPackageName();
-        suppressApkUpdateForegroundCheckForTestDuration(instrumentation);
 
         Assume.assumeTrue(
             "this scenario requires a device that reports split-screen multi-window support",
@@ -335,15 +329,6 @@ public class SplitScreenKeyboardInsetToolbarInstrumentedTest {
             instrumentation.runOnMainSync(activity::finish);
             forceStopSettingsSecondaryPaneQuietly(instrumentation);
         }
-    }
-
-    private static void suppressApkUpdateForegroundCheckForTestDuration(
-            Instrumentation instrumentation) {
-        PreferenceManager.getDefaultSharedPreferences(instrumentation.getTargetContext())
-            .edit()
-            .putLong(ApkUpdateForegroundCheckThrottle.PREFERENCE_KEY_LAST_FOREGROUND_CHECK_AT,
-                System.currentTimeMillis() + APK_UPDATE_FOREGROUND_CHECK_SUPPRESSION_MILLIS)
-            .commit();
     }
 
     /** Force-stops the Settings app that
