@@ -86,6 +86,7 @@ public class ApkUpdateCheckWorkerChainThroughWorkManagerTest {
             }),
             new CheckEndingCase("check returns success", ListenableWorker.Result::success),
         };
+        StringBuilder missingNextRun = new StringBuilder();
         for (CheckEndingCase testCase : cases) {
             TestDriver driver = startTestWorkManager(testCase.check);
             ApkUpdateCheckWorker.schedule(context);
@@ -102,7 +103,10 @@ public class ApkUpdateCheckWorkerChainThroughWorkManagerTest {
                     nextRunEnqueued = true;
                 }
             }
-            Assert.assertTrue(testCase.name + " leaves the next daily run ENQUEUED, states: " + infos, nextRunEnqueued);
+            if (!nextRunEnqueued) {
+                missingNextRun.append(testCase.name).append(" -> ").append(infos).append('\n');
+            }
         }
+        Assert.assertEquals("cases that left no next daily run ENQUEUED", "", missingNextRun.toString());
     }
 }
