@@ -138,7 +138,7 @@ Even if you think you have not installed any of the plugins, it's strongly sugge
 
 ## Settings Deep Links
 
-The in-app browser recognizes settings links using this format:
+The app recognizes settings links using this format:
 `https://github.com/HiromiShikata/termux-app/releases/latest#hs-termux-open=<target>`.
 The supported targets are `settings` and `session-definition-config`. The latter also accepts a percent-encoded `url` parameter containing an absolute HTTP or HTTPS URL. An optional `min-version-code` parameter starts the app update flow when the installed version is older than the requested version.
 

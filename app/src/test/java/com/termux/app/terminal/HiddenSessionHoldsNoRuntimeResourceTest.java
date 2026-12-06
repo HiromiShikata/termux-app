@@ -14,7 +14,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -463,9 +462,6 @@ public class HiddenSessionHoldsNoRuntimeResourceTest {
 
     private static View bottomSheetStubContentView(Context appContext) {
         FrameLayout contentView = new FrameLayout(appContext);
-        DrawerLayout drawerLayout = new DrawerLayout(appContext);
-        drawerLayout.setId(R.id.drawer_layout);
-        contentView.addView(drawerLayout);
         contentView.addView(viewWithId(appContext, R.id.session_list_bottom_sheet));
         contentView.addView(viewWithId(appContext, R.id.session_list_bottom_sheet_scrim));
         contentView.addView(viewWithId(appContext, R.id.session_info_bottom_container));

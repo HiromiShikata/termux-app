@@ -21,9 +21,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.browser.OpenTagUrlOnTerminal;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.diagnostics.TerminalDrawCostCounterHolder;
 import com.termux.app.diagnostics.TerminalDrawTimeRecorderHolder;
 import com.termux.app.link.NativeAppLink;
@@ -53,8 +51,6 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-
-import androidx.drawerlayout.widget.DrawerLayout;
 
 public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
@@ -284,16 +280,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         return mActivity.getTerminalToolbarViewPager() == null || mActivity.isTerminalViewSelected() || mActivity.getTerminalView().hasFocus();
     }
 
-
-
-    @Override
-    public void copyModeChanged(boolean copyMode) {
-        // Disable drawer while copying.
-        mActivity.getDrawer().setDrawerLockMode(copyMode ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
-    }
-
-
-
     @SuppressLint("RtlHardcoded")
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession currentSession) {
@@ -318,12 +304,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     break;
                 case SWITCH_TO_PREVIOUS_SESSION:
                     mTermuxTerminalSessionActivityClient.switchToSession(false);
-                    break;
-                case OPEN_DRAWER:
-                    mActivity.getDrawer().openDrawer(TabDrawerEdge.currentGravity(mActivity.getDrawer()));
-                    break;
-                case CLOSE_DRAWER:
-                    mActivity.getDrawer().closeDrawers();
                     break;
                 case TOGGLE_SOFT_KEYBOARD:
                     onToggleSoftKeyboardRequest();
@@ -503,14 +483,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mLongPressedUrl = null;
     }
 
-    public void openLongPressedUrlInApp() {
+    public void openLongPressedUrlInChromeCustomTab() {
         if (DataUtils.isNullOrEmpty(mLongPressedUrl)) return;
-        openUrlInApp(mLongPressedUrl);
-    }
-
-    public void openLongPressedUrlInAppBackground() {
-        if (DataUtils.isNullOrEmpty(mLongPressedUrl)) return;
-        openUrlInAppBackground(mLongPressedUrl);
+        mActivity.openUrlInChromeCustomTab(mLongPressedUrl);
     }
 
     public void openLongPressedUrlInChrome() {
@@ -535,7 +510,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     @Override
     public boolean onOpenSelectedUrlRequested(String url) {
         if (DataUtils.isNullOrEmpty(url)) return false;
-        if (mActivity.getTermuxBrowserController() == null) return false;
         openUrlInMatchingAppOrBrowser(url);
         return true;
     }
@@ -918,7 +892,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             .setTitle(url)
             .setItems(actions, (di, which) -> {
                 if (which == 0) {
-                    openUrlInApp(url);
+                    mActivity.openUrlInChromeCustomTab(url);
                 } else if (which == 1) {
                     ShareUtils.openUrlInChrome(mActivity, url);
                 } else {
@@ -928,19 +902,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void openUrlInMatchingAppOrBrowser(String url) {
-        NativeAppLink.openInNativeAppOrElse(mActivity, url, () -> openUrlInApp(url));
-    }
-
-    private void openUrlInApp(String url) {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) return;
-        browserController.openUrlInNewTab(url);
-    }
-
-    private void openUrlInAppBackground(String url) {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) return;
-        browserController.openUrlInNewBackgroundTab(url);
+        NativeAppLink.openInNativeAppOrElse(mActivity, url, () -> mActivity.openUrlInChromeCustomTab(url));
     }
 
     public void doPaste() {

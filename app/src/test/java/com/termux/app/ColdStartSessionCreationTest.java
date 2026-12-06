@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
-import androidx.drawerlayout.widget.DrawerLayout;
+import android.widget.FrameLayout;
 
 import com.termux.R;
 import com.termux.app.terminal.TermuxSessionsListViewController;
@@ -89,9 +89,8 @@ public class ColdStartSessionCreationTest {
         set(activity, TermuxActivity.class, "mTermuxSessionListViewController", listViewController);
         listViewController.setEntries(Collections.emptyList());
 
-        DrawerLayout drawerLayout = new DrawerLayout(appContext);
-        drawerLayout.setId(R.id.drawer_layout);
-        activity.setContentView(drawerLayout);
+        FrameLayout contentView = new FrameLayout(appContext);
+        activity.setContentView(contentView);
 
         set(activity, TermuxActivity.class, "mTerminalView", new TerminalView(appContext, null));
     }

@@ -30,9 +30,6 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.handedness.SessionRowHandednessLayout;
-import com.termux.app.browser.BrowserUrlInput;
-import com.termux.app.browser.BrowserViewMode;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.sessiondefinition.SessionDefinitionEntry;
 import com.termux.app.sessiondefinition.SessionDefinitionEntryMatcher;
 import com.termux.shared.interact.DialogUtils;
@@ -949,17 +946,12 @@ public class TermuxSessionsListViewController extends RecyclerView.Adapter<Termu
             String url = SessionHierarchyBuilder.projectActionUrl(allRows,
                 projectActionToken.getNormalizedProjectName(), projectActionToken.getAction());
             if (url != null && !url.isEmpty()) {
-                openProjectUrlInNewTab(url, projectActionViewMode(projectActionToken.getAction()),
-                    projectHeaderRow);
+                openProjectUrl(url, projectHeaderRow);
             }
             int topSessionIndex = SessionHierarchyBuilder.firstSessionIndexForProject(allRows,
                 projectActionToken.getNormalizedProjectName());
             selectSessionAtIndex(topSessionIndex);
         }
-    }
-
-    static BrowserViewMode projectActionViewMode(@NonNull ProjectAction projectAction) {
-        return BrowserViewMode.DESKTOP;
     }
 
     private void selectSessionAtIndex(int sessionIndex) {
@@ -1281,18 +1273,13 @@ public class TermuxSessionsListViewController extends RecyclerView.Adapter<Termu
         }
     }
 
-    private void openProjectUrlInNewTab(@NonNull String url, @NonNull BrowserViewMode viewMode,
-                                        @Nullable SessionHierarchyRow projectHeaderRow) {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) {
-            return;
-        }
+    private void openProjectUrl(@NonNull String url, @Nullable SessionHierarchyRow projectHeaderRow) {
         if (projectHeaderRow != null && projectHeaderRow.getLabel() != null) {
             int topSessionIndex = SessionHierarchyBuilder.firstSessionIndexForProject(
                 buildAllRows(), projectHeaderRow.getLabel());
             selectSessionAtIndex(topSessionIndex);
         }
-        browserController.openUrlInNewTab(BrowserUrlInput.normalize(url), viewMode);
+        mActivity.openUrlInChromeCustomTab(url);
     }
 
     static void applySessionNameStyling(@NonNull SpannableString styled, int start, int end, @NonNull StyleSpan boldSpan) {

@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
-import androidx.drawerlayout.widget.DrawerLayout;
+import android.widget.FrameLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -79,9 +79,8 @@ public class HiddenSessionRuntimeReleaseTest {
         set(activity, TermuxActivity.class, "mProperties", TermuxAppSharedProperties.init(appContext));
         set(activity, TermuxActivity.class, "mIsVisible", true);
 
-        DrawerLayout drawerLayout = new DrawerLayout(appContext);
-        drawerLayout.setId(R.id.drawer_layout);
-        activity.setContentView(drawerLayout);
+        FrameLayout contentView = new FrameLayout(appContext);
+        activity.setContentView(contentView);
 
         TerminalView terminalView = new TerminalView(appContext, null);
         set(activity, TermuxActivity.class, "mTerminalView", terminalView);

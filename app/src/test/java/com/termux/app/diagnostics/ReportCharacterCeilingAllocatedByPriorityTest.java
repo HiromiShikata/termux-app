@@ -149,7 +149,7 @@ public class ReportCharacterCeilingAllocatedByPriorityTest {
                                          DiagnosticsReplacedSessionShellInput replacedSessionInput) {
         DiagnosticsReport report = new DiagnosticsReport("0.119.3831", 3831, REPORT_MILLIS,
             sessionLines.size(), sessionLines.size(), 64, sessionLines,
-            4, 37, true, true, Collections.<DiagnosticEvent>emptyList(),
+            true, true, Collections.<DiagnosticEvent>emptyList(),
             new DiagnosticsMemoryUsage(212, 384, 512, 96),
             new DiagnosticsWorkCostLine(27, 28, 6, 4000),
             new DiagnosticsWorkCostLine(7, 16, 5, 4000),

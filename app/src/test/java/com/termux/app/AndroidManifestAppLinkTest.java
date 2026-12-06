@@ -63,18 +63,12 @@ public class AndroidManifestAppLinkTest {
         Assert.assertTrue(paths.contains("/termux-app/open"));
         Assert.assertTrue(paths.contains("/termux-app/open/"));
 
-        Element meetFilter = null;
         for (int index = 0; index < filters.getLength(); index++) {
             Element filter = (Element) filters.item(index);
+            Assert.assertFalse(hasHost(filter, "meet.google.com"));
             if (filter == verifiedFilter) continue;
             Assert.assertFalse(hasHost(filter, UMINOSEISAKU_HOST));
-            if (hasAction(filter, "android.intent.action.VIEW")) {
-                if (hasHost(filter, "meet.google.com")) meetFilter = filter;
-            }
         }
-        Assert.assertNotNull(meetFilter);
-        Assert.assertNotSame(verifiedFilter, meetFilter);
-        Assert.assertFalse(hasHost(meetFilter, UMINOSEISAKU_HOST));
 
         NodeList allElements = manifest.getElementsByTagName("intent-filter");
         for (int index = 0; index < allElements.getLength(); index++) {

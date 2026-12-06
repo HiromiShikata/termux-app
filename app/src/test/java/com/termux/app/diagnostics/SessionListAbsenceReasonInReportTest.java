@@ -24,7 +24,7 @@ public class SessionListAbsenceReasonInReportTest {
                 new DiagnosticsScrollAnswer(0L, 0L, null, null));
         DiagnosticsReport report = new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             1, 0, 32, Collections.singletonList(sessionLine),
-            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
+            false, true, Collections.<DiagnosticEvent>emptyList(),
             new DiagnosticsMemoryUsage(0, 0, 0, 0),
             NO_WORK_COST, NO_WORK_COST, NO_WORK_COST,
             new DiagnosticsSessionReconnectCost(0, 0, 0, 0, Collections.emptyList()),

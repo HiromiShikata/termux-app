@@ -14,8 +14,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Environment;
 import android.os.SystemClock;
-import android.text.Spanned;
-import android.text.style.ClickableSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -29,8 +27,6 @@ import androidx.test.rule.GrantPermissionRule;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.browser.BrowserTab;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.terminal.SessionNewActivityStore;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
@@ -535,54 +531,6 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
 
         scenario.onActivity(activity -> assertEquals(View.GONE,
             activity.findViewById(R.id.owner_call_pending_indicator).getVisibility()));
-    }
-
-    @Test
-    public void tappingAUrlInTheDialogOpensItInTheInAppBrowser() throws Exception {
-        String tappedUrl = server.tappedPageUrl();
-        server.serveOwnerCallFile(
-            ownerCallDocument("2026-08-14T05:00:00Z", "Approve the release at " + tappedUrl));
-        ActivityScenario<TermuxActivity> scenario = launchWithACallingSession();
-        awaitDialogShowing(scenario, "1 / 1");
-
-        scenario.onActivity(activity -> {
-            TextView body = activity.findViewById(R.id.owner_call_dialog_body);
-            assertNotNull(body);
-            tappableUrlSpanOf(body).onClick(body);
-        });
-
-        awaitBrowserShowingTheTappedUrl(scenario, tappedUrl);
-    }
-
-    private static ClickableSpan tappableUrlSpanOf(TextView body) {
-        CharSequence text = body.getText();
-        assertTrue("the dialog body must carry tappable spans", text instanceof Spanned);
-        ClickableSpan[] spans = ((Spanned) text).getSpans(0, text.length(), ClickableSpan.class);
-        assertEquals("the URL in the body is the only tappable span", 1, spans.length);
-        return spans[0];
-    }
-
-    private static void awaitBrowserShowingTheTappedUrl(ActivityScenario<TermuxActivity> scenario,
-                                                        String tappedUrl)
-        throws InterruptedException {
-        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        long deadline = System.currentTimeMillis() + DIALOG_TIMEOUT_MILLIS;
-        AtomicReference<String> openedUrl = new AtomicReference<>(null);
-        while (System.currentTimeMillis() < deadline) {
-            instrumentation.waitForIdleSync();
-            scenario.onActivity(activity -> {
-                TermuxBrowserController browserController = activity.getTermuxBrowserController();
-                if (browserController == null || !browserController.isBrowserVisible()) return;
-                BrowserTab tab = browserController.getActiveTab();
-                openedUrl.set(tab == null ? null : tab.getUrl());
-            });
-            if (tappedUrl.equals(openedUrl.get())) {
-                return;
-            }
-            Thread.sleep(POLL_INTERVAL_MILLIS);
-        }
-        throw new AssertionError("a tap on the URL in the owner call dialog did not open it in the "
-            + "in-app browser; the browser showed " + openedUrl.get());
     }
 
     private ActivityScenario<TermuxActivity> launchWithACallingSession() throws Exception {

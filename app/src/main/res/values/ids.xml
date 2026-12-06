@@ -8,5 +8,4 @@
     <item name="handedness_original_margin_tag" type="id" />
     <item name="handedness_scroll_edge_tag" type="id" />
     <item name="handedness_original_frame_gravity_tag" type="id" />
-    <item name="handedness_original_drawer_gravity_tag" type="id" />
 </resources>

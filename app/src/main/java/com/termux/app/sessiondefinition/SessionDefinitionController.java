@@ -170,9 +170,9 @@ public final class SessionDefinitionController {
                 break;
             }
             if (plannedSession.hasCommand()) {
-                activity.getTermuxTerminalSessionClient().addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand(), false);
+                activity.getTermuxTerminalSessionClient().addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand());
             } else {
-                activity.getTermuxTerminalSessionClient().addNewSession(false, plannedSession.getName(), false);
+                activity.getTermuxTerminalSessionClient().addNewSession(false, plannedSession.getName());
             }
             createdCount++;
         }
