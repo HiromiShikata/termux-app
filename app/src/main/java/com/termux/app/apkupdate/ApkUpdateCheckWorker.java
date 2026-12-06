@@ -24,7 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-public final class ApkUpdateCheckWorker extends Worker {
+public class ApkUpdateCheckWorker extends Worker {
 
     public static final String WORK_NAME = "ApkUpdateDailyCheck";
     public static final String LEGACY_PERIODIC_WORK_NAME = "ApkUpdatePeriodicCheck";
@@ -38,18 +38,37 @@ public final class ApkUpdateCheckWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Result result = checkAndPrepare();
-        if (shouldScheduleNext(result)) {
-            scheduleNext(getApplicationContext());
+        Result result = Result.failure();
+        try {
+            result = checkAndPrepare();
+        } catch (Throwable throwable) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "APK update background check threw unexpectedly", throwable);
+            result = Result.failure();
+        } finally {
+            if (shouldScheduleNext(result)) {
+                scheduleNext(getApplicationContext());
+            }
         }
         return result;
+    }
+
+    static Result resolveBackgroundRunResult(BackgroundDownloadRun.Status status,
+                                             Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome,
+                                             boolean interrupted, @Nullable Throwable unexpectedFailure) {
+        if (unexpectedFailure != null) {
+            return Result.failure();
+        }
+        return BackgroundPreparationDecision.shouldRetryRun(status, preparationOutcome, interrupted)
+            ? Result.retry()
+            : Result.success();
     }
 
     public static boolean shouldScheduleNext(Result result) {
         return !Result.retry().equals(result);
     }
 
-    private Result checkAndPrepare() {
+    @NonNull
+    Result checkAndPrepare() {
         Context context = getApplicationContext();
         ApkUpdateManager manager = new ApkUpdateManager(context);
         CountDownLatch latch = new CountDownLatch(1);
@@ -60,6 +79,7 @@ public final class ApkUpdateCheckWorker extends Worker {
                 new Thread(() -> {
                     Optional<ApkUpdateBackgroundPreparation.Outcome> preparationOutcome = Optional.empty();
                     boolean interrupted = false;
+                    Throwable unexpectedFailure = null;
                     BackgroundDownloadRun.Status status = BackgroundDownloadRun.Status.TIMED_OUT;
                     try {
                         BackgroundDownloadRun.Result<ApkUpdateBackgroundPreparation.Outcome> run =
@@ -81,10 +101,13 @@ public final class ApkUpdateCheckWorker extends Worker {
                         Thread.currentThread().interrupt();
                         interrupted = true;
                         Logger.logError(LOG_TAG, "APK update background preparation was interrupted");
+                    } catch (Throwable throwable) {
+                        unexpectedFailure = throwable;
+                        Logger.logStackTraceWithMessage(LOG_TAG,
+                            "APK update background preparation threw unexpectedly", throwable);
                     } finally {
-                        outcome.set(BackgroundPreparationDecision.shouldRetryRun(status, preparationOutcome, interrupted)
-                            ? Result.retry()
-                            : Result.success());
+                        outcome.set(resolveBackgroundRunResult(status, preparationOutcome, interrupted,
+                            unexpectedFailure));
                         latch.countDown();
                     }
                 }).start();
