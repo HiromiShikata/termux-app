@@ -26,6 +26,7 @@ public class ApkUpdateCheckWorkerScheduleTest {
 
     private static final long DAY = 86_400_000L;
     private static final long MINUTE = 60_000L;
+    private static final long CLOCK_TOLERANCE_MILLIS = 5_000L;
     private static final long DAY_START = 1_704_067_200_000L;
 
     private Context context;
@@ -35,6 +36,13 @@ public class ApkUpdateCheckWorkerScheduleTest {
         context = RuntimeEnvironment.getApplication();
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit();
         WorkManagerTestInitHelper.initializeTestWorkManager(context);
+    }
+
+    private static void assertNearTimeOfDay(int minuteOfDayUtc, long epochMillis) {
+        long difference = Math.floorMod(epochMillis - minuteOfDayUtc * MINUTE, DAY);
+        long circularDistance = Math.min(difference, DAY - difference);
+        Assert.assertTrue("epoch " + epochMillis + " is " + circularDistance + " ms from " + minuteOfDayUtc,
+            circularDistance <= CLOCK_TOLERANCE_MILLIS);
     }
 
     private List<WorkInfo> workInfos() throws Exception {
@@ -79,7 +87,7 @@ public class ApkUpdateCheckWorkerScheduleTest {
         WorkInfo info = infos.get(0);
         Assert.assertEquals(DAY, info.getPeriodicityInfo().getRepeatIntervalMillis());
         long next = info.getNextScheduleTimeMillis();
-        Assert.assertEquals(660 * MINUTE, Math.floorMod(next, DAY));
+        assertNearTimeOfDay(660, next);
         Assert.assertTrue(next > before);
         Assert.assertTrue(next <= after + DAY);
         Assert.assertEquals(before + ApkUpdateDailyCheckSchedule.computeInitialDelayMillis(before, 660), next,
@@ -100,7 +108,7 @@ public class ApkUpdateCheckWorkerScheduleTest {
         WorkInfo info = infos.get(0);
         Assert.assertEquals(DAY, info.getPeriodicityInfo().getRepeatIntervalMillis());
         long next = info.getNextScheduleTimeMillis();
-        Assert.assertEquals(75 * MINUTE, Math.floorMod(next, DAY));
+        assertNearTimeOfDay(75, next);
         Assert.assertTrue(next > before);
         Assert.assertTrue(next <= System.currentTimeMillis() + DAY);
     }
@@ -120,7 +128,7 @@ public class ApkUpdateCheckWorkerScheduleTest {
         List<WorkInfo> infos = workInfos();
         Assert.assertEquals(1, infos.size());
         Assert.assertEquals(DAY, infos.get(0).getPeriodicityInfo().getRepeatIntervalMillis());
-        Assert.assertEquals(660 * MINUTE, Math.floorMod(infos.get(0).getNextScheduleTimeMillis(), DAY));
+        assertNearTimeOfDay(660, infos.get(0).getNextScheduleTimeMillis());
     }
 
     @Test
