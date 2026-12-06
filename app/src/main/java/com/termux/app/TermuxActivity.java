@@ -476,7 +476,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setTerminalToolbarView(savedInstanceState);
 
-        setBrowserView();
+        setOpenTagActionHandlers();
 
         setKeyboardToggleBarView();
 
@@ -1349,7 +1349,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             -1, null, -1, null, null);
     }
 
-    private void setBrowserView() {
+    private void setOpenTagActionHandlers() {
         mOpenTagUrlOpener = new OpenTagUrlNativeAppOpener(this, this::openUrlInChromeCustomTab);
         mAppLauncher = new InstalledAppLauncher(
             getPackageManager()::getLaunchIntentForPackage, this::startActivity);

@@ -34,7 +34,7 @@ public class TermuxActivityOpenTagUrlOpensInMatchingAppTest {
     @Test
     public void openTagUrlOpenerResolvesTheMatchingNativeApplicationFirst() throws IOException {
         String methodBody = methodBody(
-            readModuleFile(ACTIVITY_RELATIVE_PATH), "private void setBrowserView(");
+            readModuleFile(ACTIVITY_RELATIVE_PATH), "private void setOpenTagActionHandlers(");
 
         Assert.assertTrue("a URL opened by the open tag must resolve to the matching Google application before the in-app browser",
             methodBody.contains("new OpenTagUrlNativeAppOpener("));
@@ -43,7 +43,7 @@ public class TermuxActivityOpenTagUrlOpensInMatchingAppTest {
     @Test
     public void openTagUrlOpenerDoesNotGoStraightToTheInAppBrowser() throws IOException {
         String methodBody = methodBody(
-            readModuleFile(ACTIVITY_RELATIVE_PATH), "private void setBrowserView(");
+            readModuleFile(ACTIVITY_RELATIVE_PATH), "private void setOpenTagActionHandlers(");
 
         Assert.assertFalse("a URL opened by the open tag must not bypass native-application resolution",
             methodBody.contains("mOpenTagUrlOpener = mTermuxBrowserController::openUrlInTabForSession"));
