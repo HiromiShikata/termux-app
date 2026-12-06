@@ -209,7 +209,9 @@ public class ApkUpdateCheckWorkerScheduleTest {
     @Test
     public void rescheduleAlsoCancelsLegacyPeriodicWork() throws Exception {
         PeriodicWorkRequest legacy = new PeriodicWorkRequest.Builder(
-            ApkUpdateCheckWorker.class, 6L, TimeUnit.HOURS).build();
+            ApkUpdateCheckWorker.class, 6L, TimeUnit.HOURS)
+            .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build();
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             ApkUpdateCheckWorker.LEGACY_PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, legacy)
             .getResult().get();
