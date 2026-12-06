@@ -24,7 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-public final class ApkUpdateCheckWorker extends Worker {
+public class ApkUpdateCheckWorker extends Worker {
 
     public static final String WORK_NAME = "ApkUpdateDailyCheck";
     public static final String LEGACY_PERIODIC_WORK_NAME = "ApkUpdatePeriodicCheck";
@@ -38,7 +38,13 @@ public final class ApkUpdateCheckWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Result result = checkAndPrepare();
+        Result result;
+        try {
+            result = checkAndPrepare();
+        } catch (RuntimeException exception) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "APK update background check threw unexpectedly", exception);
+            result = Result.failure();
+        }
         if (shouldScheduleNext(result)) {
             scheduleNext(getApplicationContext());
         }
@@ -49,7 +55,8 @@ public final class ApkUpdateCheckWorker extends Worker {
         return !Result.retry().equals(result);
     }
 
-    private Result checkAndPrepare() {
+    @NonNull
+    Result checkAndPrepare() {
         Context context = getApplicationContext();
         ApkUpdateManager manager = new ApkUpdateManager(context);
         CountDownLatch latch = new CountDownLatch(1);
