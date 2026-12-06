@@ -8,7 +8,7 @@ import android.content.Context;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
-import androidx.drawerlayout.widget.DrawerLayout;
+import android.widget.FrameLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -73,9 +73,8 @@ public class ForegroundTransitionEagerLoadMainThreadBatchTest {
         preferences.setAutosshCommand("ssh {name}");
         set(activity, TermuxActivity.class, "mProperties", TermuxAppSharedProperties.init(appContext));
 
-        DrawerLayout drawerLayout = new DrawerLayout(appContext);
-        drawerLayout.setId(R.id.drawer_layout);
-        activity.setContentView(drawerLayout);
+        FrameLayout contentView = new FrameLayout(appContext);
+        activity.setContentView(contentView);
 
         TerminalView terminalView = new TerminalView(appContext, null);
         terminalView.setTextSize(12);

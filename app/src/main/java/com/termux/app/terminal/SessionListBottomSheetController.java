@@ -670,7 +670,6 @@ public class SessionListBottomSheetController {
     }
 
     private void dismissAfterSessionSelected() {
-        mActivity.getDrawer().closeDrawers();
         hideSoftKeyboard();
         hide();
     }

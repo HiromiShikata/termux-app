@@ -306,15 +306,15 @@ public class SessionGroupingRefreshTest {
         }
 
         @Override
-        public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter) {
+        public void addNewSession(boolean isFailSafe, String sessionName) {
             calls.add("addNewSession");
-            super.addNewSession(isFailSafe, sessionName, closeDrawerAfter);
+            super.addNewSession(isFailSafe, sessionName);
         }
 
         @Override
-        public void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter) {
+        public void addNewAutosshSession(String sessionName, String command) {
             calls.add("addNewAutosshSession");
-            super.addNewAutosshSession(sessionName, command, closeDrawerAfter);
+            super.addNewAutosshSession(sessionName, command);
         }
 
         @Override

@@ -13,7 +13,6 @@ import android.os.SystemClock;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import com.termux.R;
@@ -102,10 +101,9 @@ public class DisplayedSessionReconnectPreservesDisplayedContextTest {
         preferences.setAutosshCommand("ssh {name}");
         set(activity, TermuxActivity.class, "mProperties", TermuxAppSharedProperties.init(appContext));
 
-        DrawerLayout drawerLayout = new DrawerLayout(appContext);
-        drawerLayout.setId(R.id.drawer_layout);
-        drawerLayout.addView(buildTerminalToolbar(appContext));
-        activity.setContentView(drawerLayout);
+        FrameLayout contentView = new FrameLayout(appContext);
+        contentView.addView(buildTerminalToolbar(appContext));
+        activity.setContentView(contentView);
 
         terminalView = new TerminalView(appContext, null);
         terminalView.setTextSize(12);

@@ -1930,7 +1930,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 TermuxService service = mActivity.getTermuxService();
                 if (service == null) return false;
 
-                if (revealExistingSessionByName(commandSessionName, true)) return false;
+                if (revealExistingSessionByName(commandSessionName)) return false;
 
                 int liveSessionCount = cappedSessionCount(service);
                 if (liveSessionCount >= maxSessions()) {
@@ -1992,7 +1992,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         }
 
         String resetSessionName = plan.getSessionName();
-        if (revealExistingSessionByName(resetSessionName, true)) return;
+        if (revealExistingSessionByName(resetSessionName)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2013,7 +2013,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (resetTermuxSession == null) return;
 
         setCurrentSession(resetTermuxSession.getTerminalSession());
-        mActivity.getDrawer().closeDrawers();
     }
 
     private void showResetSessionUnavailableDialog(@NonNull ResetSessionPlan.Outcome outcome) {
@@ -2044,16 +2043,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         addNewSession(isFailSafe, sessionName, true);
     }
 
-    public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter) {
-        addNewSession(isFailSafe, sessionName, closeDrawerAfter, true);
-    }
-
-    public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter,
-                              boolean displayNewSession) {
+    public void addNewSession(boolean isFailSafe, String sessionName, boolean displayNewSession) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
-        if (revealExistingSessionByName(sessionName, closeDrawerAfter)) return;
+        if (revealExistingSessionByName(sessionName)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2085,8 +2079,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 termuxSessionListNotifyUpdated();
             }
 
-            if (closeDrawerAfter)
-                mActivity.getDrawer().closeDrawers();
         }
     }
 
@@ -2094,20 +2086,14 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         addNewSessionApplyingAutosshConfig(sessionName, true);
     }
 
-    public void addNewSessionApplyingAutosshConfig(String sessionName, boolean closeDrawerAfter) {
-        addNewSessionApplyingAutosshConfig(sessionName, closeDrawerAfter, true);
-    }
-
-    private void addNewSessionApplyingAutosshConfig(String sessionName, boolean closeDrawerAfter,
-                                                    boolean displayNewSession) {
+    private void addNewSessionApplyingAutosshConfig(String sessionName, boolean displayNewSession) {
         String commandTemplate = mActivity.getPreferences().getAutosshCommand();
         SessionDefinitionPlannedSession plannedSession =
             new SessionDefinitionPlanner().planNamedSession(sessionName, commandTemplate);
         if (plannedSession.hasCommand()) {
-            addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand(), closeDrawerAfter,
-                displayNewSession);
+            addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand(), displayNewSession);
         } else {
-            addNewSession(false, plannedSession.getName(), closeDrawerAfter, displayNewSession);
+            addNewSession(false, plannedSession.getName(), displayNewSession);
         }
     }
 
@@ -2115,16 +2101,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         addNewAutosshSession(sessionName, command, true);
     }
 
-    public void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter) {
-        addNewAutosshSession(sessionName, command, closeDrawerAfter, true);
-    }
-
-    private void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter,
-                                      boolean displayNewSession) {
+    private void addNewAutosshSession(String sessionName, String command, boolean displayNewSession) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
-        if (revealExistingSessionByName(sessionName, closeDrawerAfter)) return;
+        if (revealExistingSessionByName(sessionName)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2157,8 +2138,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 termuxSessionListNotifyUpdated();
             }
 
-            if (closeDrawerAfter)
-                mActivity.getDrawer().closeDrawers();
         }
     }
 
@@ -2168,7 +2147,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (service == null) return;
         if (service.getTermuxSessionForSessionName(sessionName) != null) return;
 
-        addNewSessionApplyingAutosshConfig(sessionName, false, false);
+        addNewSessionApplyingAutosshConfig(sessionName, false);
         mActivity.eagerLoadAllSessions();
     }
 
@@ -2224,7 +2203,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         return liveTermuxSession == null || liveTermuxSession.getTerminalSession() != null;
     }
 
-    private boolean revealExistingSessionByName(@Nullable String sessionName, boolean closeDrawerAfter) {
+    private boolean revealExistingSessionByName(@Nullable String sessionName) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return false;
 
@@ -2251,8 +2230,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
             mActivity.getPreferences().setSessionDisabled(existingSessionName, false);
         setCurrentSession(existingTerminalSession);
 
-        if (closeDrawerAfter)
-            mActivity.getDrawer().closeDrawers();
 
         return true;
     }
@@ -3221,7 +3198,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         service.pruneSessionNewActivityStoreToLiveSessions();
         if (shouldSwitchSessionOnReconnect(hasValidCurrentDisplayedSession()))
             setStartupDisplayedSession(firstRestoredSession);
-        mActivity.getDrawer().closeDrawers();
         return true;
     }
 
@@ -3291,7 +3267,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
         if (shouldSwitchSessionOnReconnect(hasValidCurrentDisplayedSession()))
             setStartupDisplayedSession(firstCreatedSession);
-        mActivity.getDrawer().closeDrawers();
         return true;
     }
 
