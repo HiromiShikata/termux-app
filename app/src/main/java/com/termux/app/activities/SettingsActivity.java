@@ -342,7 +342,7 @@ public class SettingsActivity extends AppCompatActivity {
                     timeSettings.setMinuteOfDayUtc(hourOfDay * 60 + minute);
                     timePreference.setSummary(
                         ApkUpdateDailyCheckTimeSettings.format(timeSettings.getMinuteOfDayUtc()));
-                    ApkUpdateCheckWorker.schedule(context);
+                    ApkUpdateCheckWorker.reschedule(context);
                 }, currentMinuteOfDayUtc / 60, currentMinuteOfDayUtc % 60, true).show();
                 return true;
             });
