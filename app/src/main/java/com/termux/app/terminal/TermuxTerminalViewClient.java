@@ -23,7 +23,6 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.browser.OpenTagUrlOnTerminal;
-import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.diagnostics.TerminalDrawCostCounterHolder;
 import com.termux.app.diagnostics.TerminalDrawTimeRecorderHolder;
 import com.termux.app.link.NativeAppLink;
@@ -503,14 +502,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mLongPressedUrl = null;
     }
 
-    public void openLongPressedUrlInApp() {
+    public void openLongPressedUrlInChromeCustomTab() {
         if (DataUtils.isNullOrEmpty(mLongPressedUrl)) return;
-        openUrlInApp(mLongPressedUrl);
-    }
-
-    public void openLongPressedUrlInAppBackground() {
-        if (DataUtils.isNullOrEmpty(mLongPressedUrl)) return;
-        openUrlInAppBackground(mLongPressedUrl);
+        mActivity.openUrlInChromeCustomTab(mLongPressedUrl);
     }
 
     public void openLongPressedUrlInChrome() {
@@ -535,7 +529,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     @Override
     public boolean onOpenSelectedUrlRequested(String url) {
         if (DataUtils.isNullOrEmpty(url)) return false;
-        if (mActivity.getTermuxBrowserController() == null) return false;
         openUrlInMatchingAppOrBrowser(url);
         return true;
     }
@@ -918,7 +911,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             .setTitle(url)
             .setItems(actions, (di, which) -> {
                 if (which == 0) {
-                    openUrlInApp(url);
+                    mActivity.openUrlInChromeCustomTab(url);
                 } else if (which == 1) {
                     ShareUtils.openUrlInChrome(mActivity, url);
                 } else {
@@ -928,19 +921,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void openUrlInMatchingAppOrBrowser(String url) {
-        NativeAppLink.openInNativeAppOrElse(mActivity, url, () -> openUrlInApp(url));
-    }
-
-    private void openUrlInApp(String url) {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) return;
-        browserController.openUrlInNewTab(url);
-    }
-
-    private void openUrlInAppBackground(String url) {
-        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
-        if (browserController == null) return;
-        browserController.openUrlInNewBackgroundTab(url);
+        NativeAppLink.openInNativeAppOrElse(mActivity, url, () -> mActivity.openUrlInChromeCustomTab(url));
     }
 
     public void doPaste() {

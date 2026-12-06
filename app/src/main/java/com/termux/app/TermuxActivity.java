@@ -34,6 +34,7 @@ import android.widget.Toast;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
+import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.apkupdate.ApkUpdateFloatingIndicatorController;
@@ -45,9 +46,13 @@ import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.tts.TtsManager;
 import com.termux.app.appopen.AppOpenTagController;
 import com.termux.app.appopen.InstalledAppLauncher;
-import com.termux.app.browser.BrowserInboundViewUrl;
+import com.termux.app.browser.BrowserSettingsLinkHost;
+import com.termux.app.link.ChromeCustomTabUrlOpener;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.link.OpenTagUrlNativeAppOpener;
+import com.termux.app.link.UrlOpener;
+import com.termux.app.settingslink.SettingsLinkParser;
+import com.termux.app.settingslink.SettingsLinkRouter;
 import com.termux.app.browser.OpenTagBrowserController;
 import com.termux.app.consoleurl.InsecureConsoleUrlException;
 import com.termux.app.diagnostics.ActivityWindowRecorderHolder;
@@ -249,7 +254,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private List<ProjectActionToken> mPendingProjectActionTokens = Collections.emptyList();
 
     @Nullable
-    private String mPendingInboundBrowserUrl;
+    private String mPendingInboundSettingsLinkUrl;
+
+    @Nullable
+    private UrlOpener mChromeCustomTabUrlOpener;
+
+    @Nullable
+    private SettingsLinkRouter mSettingsLinkRouter;
 
     private String mPendingCallToUserSessionName;
 
@@ -403,7 +414,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_OPEN_LINK_IN_CHROME_ID = 15;
     private static final int CONTEXT_MENU_COPY_LINK_URL_ID = 16;
     static final int CONTEXT_MENU_OPEN_LINK_IN_GOOGLE_APP_ID = 17;
-    private static final int CONTEXT_MENU_OPEN_LINK_IN_BROWSER_BACKGROUND_ID = 18;
 
     static final String GOOGLE_TRANSLATE_PACKAGE_NAME = "com.google.android.apps.translate";
 
@@ -817,7 +827,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mPendingExpandedProjectsAllowlist = parseExpandedProjectsAllowlist(intent);
         mPendingProjectActionTokens = parseProjectActionTokens(intent);
-        mPendingInboundBrowserUrl = parseInboundBrowserUrl(intent);
+        mPendingInboundSettingsLinkUrl = parseInboundSettingsLinkUrl(intent);
 
         setTermuxSessionsListView();
 
@@ -835,7 +845,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         BootstrapCompletionSequence.run(
                             () -> createStartupSessions(launchFailsafe),
                             this::eagerLoadAllSessions,
-                            this::routePendingInboundBrowserUrl);
+                            this::routePendingInboundSettingsLinkUrl);
                     } catch (WindowManager.BadTokenException e) {
                         // Activity finished - ignore.
                     }
@@ -877,7 +887,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         eagerLoadAllSessions();
 
-        routePendingInboundBrowserUrl();
+        routePendingInboundSettingsLinkUrl();
         routePendingCallToUserSession();
     }
 
@@ -901,16 +911,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setIntent(intent);
         mPendingCallToUserSessionName = CallToUserAlertNotifier.sessionNameFromTapIntent(intent);
         routePendingCallToUserSession();
-        String inboundUrl = parseInboundBrowserUrl(intent);
+        String inboundUrl = parseInboundSettingsLinkUrl(intent);
         if (inboundUrl == null) return;
-        mPendingInboundBrowserUrl = inboundUrl;
-        routePendingInboundBrowserUrl();
+        mPendingInboundSettingsLinkUrl = inboundUrl;
+        routePendingInboundSettingsLinkUrl();
     }
 
     @Nullable
-    private String parseInboundBrowserUrl(@Nullable Intent intent) {
+    private String parseInboundSettingsLinkUrl(@Nullable Intent intent) {
         if (intent == null) return null;
-        return BrowserInboundViewUrl.resolveInAppBrowserUrl(intent.getAction(), intent.getDataString());
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())) return null;
+        String dataString = intent.getDataString();
+        if (dataString == null) return null;
+        String trimmedDataString = dataString.trim();
+        if (!SettingsLinkParser.isSettingsLinkUrl(trimmedDataString)) return null;
+        return trimmedDataString;
     }
 
     public void routePendingCallToUserSession() {
@@ -935,13 +950,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    public void routePendingInboundBrowserUrl() {
-        if (mPendingInboundBrowserUrl == null) return;
-        if (mTermuxBrowserController == null) return;
+    public void routePendingInboundSettingsLinkUrl() {
+        if (mPendingInboundSettingsLinkUrl == null) return;
         if (getCurrentSession() == null) return;
-        String inboundUrl = mPendingInboundBrowserUrl;
-        mPendingInboundBrowserUrl = null;
-        mMainThreadHandler.post(() -> mTermuxBrowserController.openInboundBrowserUrl(inboundUrl));
+        String inboundUrl = mPendingInboundSettingsLinkUrl;
+        mPendingInboundSettingsLinkUrl = null;
+        mMainThreadHandler.post(() -> getSettingsLinkRouter().route(inboundUrl));
+    }
+
+    @NonNull
+    private SettingsLinkRouter getSettingsLinkRouter() {
+        if (mSettingsLinkRouter == null) {
+            mSettingsLinkRouter = new SettingsLinkRouter(new BrowserSettingsLinkHost(this,
+                () -> new ApkUpdateUiController(this).checkAndPrompt(true),
+                text -> showToast(text, false)), BuildConfig.VERSION_CODE);
+        }
+        return mSettingsLinkRouter;
+    }
+
+    public void openUrlInChromeCustomTab(@NonNull String url) {
+        if (SettingsLinkParser.isSettingsLinkUrl(url.trim())) {
+            getSettingsLinkRouter().route(url);
+            return;
+        }
+        if (mChromeCustomTabUrlOpener == null) {
+            mChromeCustomTabUrlOpener = new ChromeCustomTabUrlOpener(this);
+        }
+        mChromeCustomTabUrlOpener.openUrl(url);
     }
 
     @Override
@@ -1018,10 +1053,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 @Override
                 public void onUrlTapped(@NonNull String url) {
-                    TermuxBrowserController browserController = getTermuxBrowserController();
-                    if (browserController == null) return;
                     openOwnerCallUrlInMatchingAppOrBrowser(TermuxActivity.this, url,
-                        () -> browserController.openUrlInNewTab(url));
+                        () -> openUrlInChromeCustomTab(url));
                 }
             },
             new OwnerCallDialogController.OwnerCallDialogPlacementStore() {
@@ -1377,8 +1410,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void setBrowserView() {
         mTermuxBrowserController = new TermuxBrowserController(this);
-        mOpenTagUrlOpener = new OpenTagUrlNativeAppOpener(this,
-            mTermuxBrowserController::openUrlInTabForSession);
+        mOpenTagUrlOpener = new OpenTagUrlNativeAppOpener(this, this::openUrlInChromeCustomTab);
         mAppLauncher = new InstalledAppLauncher(
             getPackageManager()::getLaunchIntentForPackage, this::startActivity);
         // The update-flow trigger only needs the activity for its UI; it is registered with the
@@ -1620,10 +1652,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         switch (item.getItemId()) {
             case CONTEXT_MENU_OPEN_LINK_IN_BROWSER_ID:
-                mTermuxTerminalViewClient.openLongPressedUrlInApp();
-                return true;
-            case CONTEXT_MENU_OPEN_LINK_IN_BROWSER_BACKGROUND_ID:
-                mTermuxTerminalViewClient.openLongPressedUrlInAppBackground();
+                mTermuxTerminalViewClient.openLongPressedUrlInChromeCustomTab();
                 return true;
             case CONTEXT_MENU_OPEN_LINK_IN_CHROME_ID:
                 mTermuxTerminalViewClient.openLongPressedUrlInChrome();
@@ -1748,8 +1777,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!TermuxTerminalViewClient.shouldShowLongPressedUrlMenuItems(longPressedUrl)) return items;
         items.add(new LongPressedUrlMenuItem(CONTEXT_MENU_OPEN_LINK_IN_BROWSER_ID,
             context.getString(R.string.action_open_link_in_browser)));
-        items.add(new LongPressedUrlMenuItem(CONTEXT_MENU_OPEN_LINK_IN_BROWSER_BACKGROUND_ID,
-            context.getString(R.string.action_open_link_in_browser_background)));
         items.add(new LongPressedUrlMenuItem(CONTEXT_MENU_OPEN_LINK_IN_CHROME_ID,
             context.getString(R.string.action_open_link_in_chrome)));
         String nativeAppMenuTitle = longPressedUrlNativeAppMenuTitle(context, longPressedUrl);

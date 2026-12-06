@@ -1655,7 +1655,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (mActivity.getTermuxBrowserController() != null)
             mActivity.getTermuxBrowserController().onSessionChanged(session);
 
-        mActivity.routePendingInboundBrowserUrl();
+        mActivity.routePendingInboundSettingsLinkUrl();
 
         SessionListBottomSheetController sessionListBottomSheetController = mActivity.getSessionListBottomSheetController();
         if (sessionListBottomSheetController != null)
