@@ -100,7 +100,8 @@ public class ChromeCustomTabUrlOpenerBuildIntentTest {
             Assert.assertFalse(intent.hasExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX));
             Assert.assertFalse(intent.hasExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_WIDTH_PX));
             Assert.assertFalse(intent.hasExtra(CustomTabsIntent.EXTRA_ACTIVITY_SIDE_SHEET_BREAKPOINT_DP));
-            Assert.assertFalse(CustomTabsIntent.isBackgroundInteractionEnabled(intent));
+            Assert.assertFalse(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION));
+            Assert.assertFalse(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION_ID));
         }
     }
 }
