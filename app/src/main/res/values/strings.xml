@@ -63,7 +63,6 @@
     <string name="action_toggle_soft_keyboard">Keyboard</string>
     <string name="action_toggle_soft_keyboard_bar">Toggle soft keyboard</string>
     <string name="action_toggle_drawer_bar">Drawer</string>
-    <string name="action_toggle_right_drawer_bar">Tabs drawer</string>
     <string name="action_open_session_sheet">Session list sheet</string>
     <string name="action_switch_to_previous_session">Switch to previous session</string>
     <string name="action_switch_to_next_session">Switch to next session</string>
@@ -71,78 +70,9 @@
     <string name="action_send_input_to_terminal">Send</string>
     <string name="title_session_list_bottom_sheet">Sessions</string>
 
-    <!-- In-app browser -->
-    <string name="action_toggle_browser">Toggle browser</string>
     <string name="action_switch_handedness_layout">Switch between left-handed and right-handed layout</string>
-    <string name="action_resize_browser_terminal_split">Drag to resize the browser and terminal areas</string>
-    <string name="action_browser_new_tab">New tab</string>
-    <string name="action_browser_copy_link_text">Copy link text</string>
-    <string name="action_browser_copy_link_url">Copy link URL</string>
-    <string name="action_browser_open_link">Open in Browser</string>
-    <string name="action_browser_open_link_background">Open in Browser (background)</string>
-    <string name="action_browser_desktop_mode">Desktop site (PC mode)</string>
-    <string name="action_browser_desktop_mode_toggle">Toggle desktop mode</string>
     <string name="action_browser_open_in_chrome">Open in Chrome</string>
-    <string name="action_browser_open_in_native_app">Open in %1$s</string>
-    <string name="action_browser_copy_url">Copy URL</string>
-    <string name="action_browser_new_session">New session</string>
-    <string name="action_browser_send_page_text">Send page text to terminal</string>
-    <string name="action_browser_send_screenshot">Send screenshot to terminal</string>
-    <string name="action_browser_clear_cache">Clear cache</string>
-    <string name="action_browser_find_in_page">Find in page</string>
-    <string name="action_browser_find_prev">Previous match</string>
-    <string name="action_browser_find_next">Next match</string>
-    <string name="action_browser_find_close">Close find bar</string>
-    <string name="hint_browser_find_in_page">Find in page</string>
-    <string name="msg_browser_cache_cleared">Cache cleared</string>
-    <string name="msg_browser_page_text_sent">Page text sent to terminal</string>
-    <string name="msg_browser_page_text_failed">Failed to capture page text</string>
-    <string name="msg_browser_screenshot_sent">Screenshot sent to terminal</string>
-    <string name="msg_browser_screenshot_failed">Failed to capture screenshot</string>
-    <string name="msg_browser_no_session">No terminal session available</string>
-    <string name="msg_browser_render_process_gone">Browser page stopped responding and was reloaded</string>
-    <string name="msg_browser_render_process_gone_repeatedly">Browser page kept crashing and was not reloaded again</string>
-    <string name="action_browser_create_session_for_link">Create new session</string>
-    <string name="action_browser_close_tab">Close tab</string>
-    <string name="title_browser_tabs">Browser tabs</string>
-    <string name="title_browser_new_tab">New tab</string>
-    <string name="hint_browser_omnibox">Search bookmarks or history, or enter URL</string>
-    <string name="action_browser_new_tab_open">Open</string>
-    <string name="action_browser_new_tab_open_clipboard_url">Open %1$s</string>
-    <string name="label_browser_new_tab_bookmark_badge">★</string>
-    <string name="hint_browser_url">https://example.com</string>
-    <string name="title_browser_edit_url">Edit URL</string>
-    <string name="action_browser_edit_url_confirm">Go</string>
-    <string name="action_browser_edit_url_copy">Copy</string>
-    <string name="action_browser_edit_url_create_session">Create session</string>
-    <string name="msg_browser_no_current_url">No page to open.</string>
-    <string name="msg_browser_url_copied">URL copied</string>
-    <string name="msg_browser_link_text_copied">Link text copied</string>
     <string name="msg_copy_tag_content_copied">Copied</string>
-    <string name="action_browser_edit_url_add_bookmark">Bookmark</string>
-    <string name="action_browser_edit_url_bookmarks">Bookmarks</string>
-    <string name="action_browser_bookmark_current_page">Bookmark this page</string>
-    <string name="action_browser_remove_bookmark_current_page">Remove bookmark for this page</string>
-    <string name="msg_browser_bookmark_removed">Bookmark removed</string>
-    <string name="action_browser_reopen_closed_tab_undo">UNDO</string>
-    <string name="msg_browser_tab_closed">Tab closed</string>
-    <string name="msg_browser_bookmarked">Bookmarked</string>
-    <string name="title_browser_bookmarks">Bookmarks</string>
-    <string name="msg_browser_no_bookmarks">No bookmarks yet.</string>
-    <string name="msg_browser_bookmarks_unreadable">The stored bookmarks could not be read, so they were left untouched instead of being overwritten.</string>
-    <string name="title_browser_bookmark_delete">Delete bookmark?</string>
-    <string name="action_browser_bookmark_delete">Delete</string>
-    <string name="action_browser_open_all_tasks">All</string>
-    <string name="action_browser_open_first_ten_tasks">10</string>
-    <string name="msg_browser_no_task_urls_found">No GitHub issue or pull request links found on this page.</string>
-    <string name="msg_browser_download_started">Downloading %1$s</string>
-    <string name="msg_browser_download_complete">Download complete. Opening Downloads.</string>
-    <string name="msg_browser_download_failed">Could not start download.</string>
-    <string name="title_browser_http_auth">Sign in</string>
-    <string name="msg_browser_http_auth_prompt">%1$s requires a username and password.</string>
-    <string name="hint_browser_http_auth_username">Username</string>
-    <string name="hint_browser_http_auth_password">Password</string>
-    <string name="action_browser_http_auth_sign_in">Sign in</string>
 
     <string name="action_open_autossh_config">AutoSSH Config</string>
     <string name="title_autossh_config">AutoSSH Config</string>
@@ -190,9 +120,6 @@
     <string name="summary_always_na_session_names_config">Sessions with these names are always shown in the N/A group, even if they would otherwise match a project. Enter one session name per line.</string>
     <string name="hint_always_na_session_names">One session name per line</string>
     <string name="action_always_na_session_names_config_save">Save</string>
-    <string name="action_open_project_overview">Open project overview</string>
-    <string name="action_open_project_tdpm_console">Open project TDPM console</string>
-    <string name="action_open_project_new_issue">Create a new project issue</string>
 
     <string name="action_open_crash_log_viewer">Crash log</string>
     <string name="title_crash_log_viewer">Crash log</string>
@@ -226,7 +153,6 @@
     <string name="action_open_url_in_app">Open</string>
     <string name="action_create_session_from_url">Create new session</string>
     <string name="action_open_link_in_browser">Open in Browser</string>
-    <string name="action_open_link_in_browser_background">Open in Browser (background)</string>
     <string name="action_open_link_in_chrome">Open in Chrome</string>
     <string name="action_open_link_in_native_app">Open in %1$s</string>
     <string name="action_copy_link_url">Copy URL</string>
@@ -350,18 +276,6 @@
                 <string name="termux_crash_report_notifications_enabled_on">Show notifications for crash reports. (Default)</string>
 
 
-        <!-- Browser Preferences -->
-        <string name="browser_preferences_title">Browser</string>
-        <string name="browser_preferences_summary">Preferences for the in-app browser</string>
-
-            <!-- Meet low-power video Category -->
-            <string name="browser_meet_low_power_video_header">Google Meet low-power video</string>
-            <string name="browser_meet_low_power_video_enabled_title">Reduce outgoing video</string>
-            <string name="browser_meet_low_power_video_enabled_off">Camera sends at the call\'s normal resolution and framerate.</string>
-            <string name="browser_meet_low_power_video_enabled_on">Camera keeps working but sends lower-resolution, lower-framerate video to save battery on meet.google.com.</string>
-            <string name="browser_meet_low_power_video_max_resolution_title">Max send resolution</string>
-            <string name="browser_meet_low_power_video_max_framerate_title">Max send framerate</string>
-
         <!-- Terminal IO Preferences -->
         <string name="termux_terminal_io_preferences_title">Terminal I/O</string>
         <string name="termux_terminal_io_preferences_summary">Preferences for terminal I/O</string>
@@ -401,9 +315,9 @@
             <string name="termux_auto_open_header">Auto-Open</string>
 
                 <!-- Open Tag Auto Open -->
-                <string name="termux_open_tag_auto_open_enabled_title">Auto-open &lt;open&gt; Tag URLs in the In-App Browser</string>
+                <string name="termux_open_tag_auto_open_enabled_title">Auto-open &lt;open&gt; Tag URLs in a Chrome Custom Tab</string>
                 <string name="termux_open_tag_auto_open_enabled_off">A URL inside &lt;open&gt;…&lt;/open&gt; tags in the terminal output will not be opened automatically. (Default)</string>
-                <string name="termux_open_tag_auto_open_enabled_on">A URL inside &lt;open&gt;…&lt;/open&gt; tags in the terminal output will be opened automatically in the in-app browser.</string>
+                <string name="termux_open_tag_auto_open_enabled_on">A URL inside &lt;open&gt;…&lt;/open&gt; tags in the terminal output will be opened automatically in a Chrome Custom Tab.</string>
 
 
         <!-- Terminal View Preferences -->
@@ -427,7 +341,7 @@
                 <!-- Tap URL To Open In Browser -->
                 <string name="termux_terminal_view_tap_to_open_url_title">Tap URL to open in browser</string>
                 <string name="termux_terminal_view_tap_to_open_url_off">Tapping a URL in the terminal will not open it. Use long press and the Open action instead.</string>
-                <string name="termux_terminal_view_tap_to_open_url_on">A single tap on a URL in the terminal opens it in the in-app browser.
+                <string name="termux_terminal_view_tap_to_open_url_on">A single tap on a URL in the terminal opens it in a Chrome Custom Tab.
                     When a program has mouse tracking active, tapping a URL opens it instead of forwarding that tap. (Default)</string>
 
 
