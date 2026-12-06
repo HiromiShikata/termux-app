@@ -1,6 +1,7 @@
 package com.termux.app.link;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -13,7 +14,11 @@ import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.browser.customtabs.CustomTabsService;
 
+import com.termux.shared.logger.Logger;
+
 public final class ChromeCustomTabUrlOpener implements UrlOpener {
+
+    private static final String LOG_TAG = "ChromeCustomTabUrlOpener";
 
     public static final String CHROME_PACKAGE_NAME = "com.android.chrome";
 
@@ -65,7 +70,11 @@ public final class ChromeCustomTabUrlOpener implements UrlOpener {
             == Configuration.ORIENTATION_LANDSCAPE;
         Intent intent = buildIntent(Uri.parse(url), resolvePackageName(mActivity), landscape,
             displayMetrics.widthPixels, displayMetrics.heightPixels);
-        mActivity.startActivityForResult(intent, REQUEST_CODE_OPEN_URL);
+        try {
+            mActivity.startActivityForResult(intent, REQUEST_CODE_OPEN_URL);
+        } catch (ActivityNotFoundException activityNotFound) {
+            Logger.logError(LOG_TAG, "No activity can open the URL: " + activityNotFound.getMessage());
+        }
     }
 
     @Nullable

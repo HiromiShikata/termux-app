@@ -12,7 +12,6 @@ public enum SettingsLinkEntryPoint {
     CLIPBOARD,
     EXTERNAL_BROWSER,
     NATIVE_APP,
-    BULK_OPEN,
     INBOUND_INTENT,
     DIAGNOSTICS
 }

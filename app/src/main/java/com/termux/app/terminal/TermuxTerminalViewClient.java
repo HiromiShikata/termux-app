@@ -52,7 +52,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
-
 public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     final TermuxActivity mActivity;
@@ -280,14 +279,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean isTerminalViewSelected() {
         return mActivity.getTerminalToolbarViewPager() == null || mActivity.isTerminalViewSelected() || mActivity.getTerminalView().hasFocus();
     }
-
-
-
-    @Override
-    public void copyModeChanged(boolean copyMode) {
-    }
-
-
 
     @SuppressLint("RtlHardcoded")
     @Override

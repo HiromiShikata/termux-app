@@ -146,7 +146,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     private final RestoredSessionCommandPlanner mRestoredSessionCommandPlanner =
         new RestoredSessionCommandPlanner();
 
-
     private final SessionOutputProgressTracker mSessionOutputProgressTracker = new SessionOutputProgressTracker();
 
     private final BackgroundOutputScanGate mBackgroundOutputScanGate = new BackgroundOutputScanGate();
@@ -2229,7 +2228,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (resolution.requiresUnhide())
             mActivity.getPreferences().setSessionDisabled(existingSessionName, false);
         setCurrentSession(existingTerminalSession);
-
 
         return true;
     }
