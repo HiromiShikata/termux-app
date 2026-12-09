@@ -1,6 +1,5 @@
 package com.termux.app.ownercall;
 
-import android.text.method.LinkMovementMethod;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
@@ -9,6 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+
+import com.termux.shared.interact.TextViewUrlLongPressMenu;
 
 public final class OwnerCallBodySegmentView {
 
@@ -26,7 +27,7 @@ public final class OwnerCallBodySegmentView {
         TextView text = new TextView(textStyle.getContext());
         text.setTextColor(textStyle.getCurrentTextColor());
         text.setTextSize(TypedValue.COMPLEX_UNIT_PX, textStyle.getTextSize());
-        text.setMovementMethod(LinkMovementMethod.getInstance());
+        TextViewUrlLongPressMenu.attachTo(text);
         text.setText(displayed.subSequence(segment.getStartIndex(), segment.getEndIndex()));
         return text;
     }
