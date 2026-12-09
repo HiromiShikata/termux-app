@@ -7,7 +7,7 @@ import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 
-import android.widget.FrameLayout;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -76,8 +76,9 @@ public class AlwaysPresentHiddenSessionIsNotRecreatedTest {
         preferences.setAutosshCommand("ssh {name}");
         preferences.setSessionDefinitionMaxSessions(16);
 
-        FrameLayout contentView = new FrameLayout(appContext);
-        activity.setContentView(contentView);
+        DrawerLayout drawerLayout = new DrawerLayout(appContext);
+        drawerLayout.setId(R.id.drawer_layout);
+        activity.setContentView(drawerLayout);
 
         TerminalView terminalView = new TerminalView(appContext, null);
         set(activity, TermuxActivity.class, "mTerminalView", terminalView);

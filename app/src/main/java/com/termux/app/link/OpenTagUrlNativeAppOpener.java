@@ -10,11 +10,12 @@ public final class OpenTagUrlNativeAppOpener implements OpenTagBrowserController
 
     private final Context mContext;
 
-    private final UrlOpener mUrlOpener;
+    private final OpenTagBrowserController.UrlOpener mInAppBrowserOpener;
 
-    public OpenTagUrlNativeAppOpener(@NonNull Context context, @NonNull UrlOpener urlOpener) {
+    public OpenTagUrlNativeAppOpener(@NonNull Context context,
+                                     @NonNull OpenTagBrowserController.UrlOpener inAppBrowserOpener) {
         this.mContext = context;
-        this.mUrlOpener = urlOpener;
+        this.mInAppBrowserOpener = inAppBrowserOpener;
     }
 
     @Override
@@ -23,6 +24,6 @@ public final class OpenTagUrlNativeAppOpener implements OpenTagBrowserController
         if (target != null) {
             return;
         }
-        mUrlOpener.openUrl(url);
+        mInAppBrowserOpener.openUrlInTabForSession(sessionHandle, url);
     }
 }

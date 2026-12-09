@@ -188,6 +188,7 @@ public final class DiagnosticsReportBuilder {
         appendMemorySection(builder, report);
 
         builder.append('\n');
+        appendBrowserSection(builder, report);
 
         builder.append('\n');
         appendWakeLockSection(builder, report);
@@ -958,6 +959,12 @@ public final class DiagnosticsReportBuilder {
             return "n/a";
         }
         return line.getSecondsSinceLastActivity() + "s ago";
+    }
+
+    private void appendBrowserSection(@NonNull DiagnosticsReportText builder, @NonNull DiagnosticsReport report) {
+        builder.append("Browser\n");
+        builder.append("  Open tabs: ").append(report.getOpenTabCount()).append('\n');
+        builder.append("  Tab-history entries: ").append(report.getTabHistoryEntryCount()).append('\n');
     }
 
     private void appendWakeLockSection(@NonNull DiagnosticsReportText builder, @NonNull DiagnosticsReport report) {

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
-import android.widget.FrameLayout;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -87,8 +87,9 @@ public class OwnerHiddenMarkSurvivesTheDefinitionDocumentTest {
         preferences.setSessionDefinitionMaxSessions(16);
         preferences.setRemoveGithubSessionsNotInList(true);
 
-        FrameLayout contentView = new FrameLayout(appContext);
-        activity.setContentView(contentView);
+        DrawerLayout drawerLayout = new DrawerLayout(appContext);
+        drawerLayout.setId(R.id.drawer_layout);
+        activity.setContentView(drawerLayout);
 
         TerminalView terminalView = new TerminalView(appContext, null);
         set(activity, TermuxActivity.class, "mTerminalView", terminalView);

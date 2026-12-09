@@ -6,9 +6,9 @@ public final class BootstrapCompletionSequence {
     }
 
     public static void run(Runnable createStartupSessions, Runnable eagerLoadAllSessions,
-                           Runnable routePendingInboundSettingsLinkUrl) {
+                           Runnable routePendingInboundBrowserUrl) {
         createStartupSessions.run();
         eagerLoadAllSessions.run();
-        routePendingInboundSettingsLinkUrl.run();
+        routePendingInboundBrowserUrl.run();
     }
 }

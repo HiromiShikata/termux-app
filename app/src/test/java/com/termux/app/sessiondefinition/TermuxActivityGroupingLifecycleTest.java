@@ -186,15 +186,15 @@ public class TermuxActivityGroupingLifecycleTest {
         }
 
         @Override
-        public void addNewSession(boolean isFailSafe, String sessionName) {
+        public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter) {
             calls.add("addNewSession");
-            super.addNewSession(isFailSafe, sessionName);
+            super.addNewSession(isFailSafe, sessionName, closeDrawerAfter);
         }
 
         @Override
-        public void addNewAutosshSession(String sessionName, String command) {
+        public void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter) {
             calls.add("addNewAutosshSession");
-            super.addNewAutosshSession(sessionName, command);
+            super.addNewAutosshSession(sessionName, command, closeDrawerAfter);
         }
 
         @Override

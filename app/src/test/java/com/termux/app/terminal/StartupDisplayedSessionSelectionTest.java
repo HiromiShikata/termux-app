@@ -6,7 +6,7 @@ import static org.junit.Assert.assertNotNull;
 
 import android.content.Context;
 
-import android.widget.FrameLayout;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -82,8 +82,9 @@ public class StartupDisplayedSessionSelectionTest {
         set(activity, TermuxActivity.class, "mPreferences", preferences);
         set(activity, TermuxActivity.class, "mProperties", TermuxAppSharedProperties.init(appContext));
 
-        FrameLayout contentView = new FrameLayout(appContext);
-        activity.setContentView(contentView);
+        DrawerLayout drawerLayout = new DrawerLayout(appContext);
+        drawerLayout.setId(R.id.drawer_layout);
+        activity.setContentView(drawerLayout);
 
         terminalView = new TerminalView(appContext, null);
         set(activity, TermuxActivity.class, "mTerminalView", terminalView);
