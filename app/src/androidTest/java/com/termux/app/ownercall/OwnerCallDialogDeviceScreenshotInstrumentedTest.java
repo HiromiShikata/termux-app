@@ -8,12 +8,17 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.net.Uri;
 import android.os.Environment;
 import android.os.SystemClock;
+import android.text.Layout;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
 import android.view.MotionEvent;
@@ -26,6 +31,10 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.GrantPermissionRule;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -81,6 +90,13 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
     private static final long TAP_DURATION_MILLIS = 50L;
     private static final long POLL_INTERVAL_MILLIS = 100L;
     private static final int QUARTER_OF_THE_SCREEN = 4;
+    private static final String CHROME_PACKAGE = "com.android.chrome";
+    private static final String URL_MENU_OPEN_IN_CHROME = "Open in Chrome";
+    private static final String URL_MENU_COPY_URL = "Copy URL";
+    private static final String URL_MENU_SHARE_URL = "Share URL";
+    private static final long URL_MENU_TIMEOUT_MILLIS = 5_000L;
+    private static final long URL_MENU_ABSENT_MILLIS = 2_000L;
+    private static final long LONG_PRESS_EXTRA_HOLD_MILLIS = 500L;
     private static final String SCREENSHOT_DIRECTORY_NAME = "termux-instrumentation-screenshots";
     private static final int TERMINAL_BACKGROUND_COLOR = 0xFF000000;
 
@@ -552,6 +568,165 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
         });
 
         awaitBrowserShowingTheTappedUrl(scenario, tappedUrl);
+    }
+
+    @Test
+    public void longPressingAUrlInTheDialogShowsTheUrlMenuAndOpenInChromeFiresAViewIntent()
+        throws Exception {
+        String url = server.tappedPageUrl();
+        ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+
+        pressTheBodyText(scenario, url, longPressHoldMillis());
+
+        assertTrue("a long-press on the URL must show the URL menu",
+            device.wait(Until.hasObject(By.text(URL_MENU_OPEN_IN_CHROME)), URL_MENU_TIMEOUT_MILLIS));
+        assertTrue(device.hasObject(By.text(URL_MENU_COPY_URL)));
+        assertTrue(device.hasObject(By.text(URL_MENU_SHARE_URL)));
+        assertFalse("a long-press on the URL must not open the in-app browser",
+            isInAppBrowserVisible(scenario));
+        captureDeviceScreenshot("owner-call-url-long-press-menu.png");
+
+        ViewIntentRecorder recorder = new ViewIntentRecorder();
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.addMonitor(recorder);
+        try {
+            device.findObject(By.text(URL_MENU_OPEN_IN_CHROME)).click();
+            Intent opened = recorder.awaitViewIntent();
+            assertEquals(Uri.parse(url), opened.getData());
+            assertEquals(CHROME_PACKAGE, opened.getPackage());
+        } finally {
+            instrumentation.removeMonitor(recorder);
+        }
+        captureDeviceScreenshot("owner-call-url-open-in-chrome-fired.png");
+    }
+
+    @Test
+    public void copyUrlFromTheLongPressMenuPutsTheUrlOnTheClipboard() throws Exception {
+        String url = server.tappedPageUrl();
+        ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+
+        pressTheBodyText(scenario, url, longPressHoldMillis());
+        assertTrue("a long-press on the URL must show the URL menu",
+            device.wait(Until.hasObject(By.text(URL_MENU_COPY_URL)), URL_MENU_TIMEOUT_MILLIS));
+        UiObject2 copyUrl = device.findObject(By.text(URL_MENU_COPY_URL));
+        copyUrl.click();
+        device.wait(Until.gone(By.text(URL_MENU_COPY_URL)), URL_MENU_TIMEOUT_MILLIS);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        AtomicReference<String> clipboardText = new AtomicReference<>(null);
+        scenario.onActivity(activity -> {
+            ClipboardManager clipboard =
+                (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard.getPrimaryClip() != null) {
+                clipboardText.set(String.valueOf(
+                    clipboard.getPrimaryClip().getItemAt(0).getText()));
+            }
+        });
+        assertEquals(url, clipboardText.get());
+        captureDeviceScreenshot("owner-call-url-copied.png");
+    }
+
+    @Test
+    public void aShortTapOnTheUrlStillOpensItInTheInAppBrowser() throws Exception {
+        String url = server.tappedPageUrl();
+        ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
+
+        pressTheBodyText(scenario, url, TAP_DURATION_MILLIS);
+
+        awaitBrowserShowingTheTappedUrl(scenario, url);
+        captureDeviceScreenshot("owner-call-url-short-tap-in-app-browser.png");
+    }
+
+    @Test
+    public void longPressingTextThatIsNotAUrlShowsNoUrlMenu() throws Exception {
+        String url = server.tappedPageUrl();
+        ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+
+        pressTheBodyText(scenario, "release", longPressHoldMillis());
+
+        assertFalse("a long-press on text that is not a URL must not show the URL menu",
+            device.wait(Until.hasObject(By.text(URL_MENU_OPEN_IN_CHROME)), URL_MENU_ABSENT_MILLIS));
+        captureDeviceScreenshot("owner-call-non-url-long-press-no-menu.png");
+    }
+
+    private ActivityScenario<TermuxActivity> launchWithAUrlCall(String url) throws Exception {
+        server.serveOwnerCallFile(
+            ownerCallDocument("2026-08-14T05:00:00Z", "Approve the release at " + url));
+        ActivityScenario<TermuxActivity> launched = launchWithACallingSession();
+        awaitDialogShowing(launched, "1 / 1");
+        awaitWindowLocationSettled(launched, R.id.owner_call_dialog_body);
+        return launched;
+    }
+
+    private static long longPressHoldMillis() {
+        return ViewConfiguration.getLongPressTimeout() + LONG_PRESS_EXTRA_HOLD_MILLIS;
+    }
+
+    private static void pressTheBodyText(ActivityScenario<TermuxActivity> scenario, String text,
+                                         long holdMillis) throws InterruptedException {
+        AtomicInteger pressX = new AtomicInteger();
+        AtomicInteger pressY = new AtomicInteger();
+        scenario.onActivity(activity -> {
+            TextView body = activity.findViewById(R.id.owner_call_dialog_body);
+            int offset = body.getText().toString().indexOf(text) + 2;
+            assertTrue("the dialog body must show " + text, offset >= 2);
+            Layout layout = body.getLayout();
+            int line = layout.getLineForOffset(offset);
+            int[] location = new int[2];
+            body.getLocationInWindow(location);
+            pressX.set(location[0] + body.getTotalPaddingLeft() - body.getScrollX()
+                + Math.round(layout.getPrimaryHorizontal(offset)) + 1);
+            pressY.set(location[1] + body.getTotalPaddingTop() - body.getScrollY()
+                + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2);
+        });
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        long downTime = SystemClock.uptimeMillis();
+        dispatchToWindow(scenario, MotionEvent.ACTION_DOWN, downTime, downTime,
+            pressX.get(), pressY.get());
+        Thread.sleep(holdMillis);
+        dispatchToWindow(scenario, MotionEvent.ACTION_UP, downTime, SystemClock.uptimeMillis(),
+            pressX.get(), pressY.get());
+        instrumentation.waitForIdleSync();
+        Thread.sleep(TAP_SETTLE_MILLIS);
+        instrumentation.waitForIdleSync();
+    }
+
+    private static boolean isInAppBrowserVisible(ActivityScenario<TermuxActivity> scenario) {
+        AtomicBoolean visible = new AtomicBoolean(false);
+        scenario.onActivity(activity -> {
+            TermuxBrowserController browserController = activity.getTermuxBrowserController();
+            visible.set(browserController != null && browserController.isBrowserVisible());
+        });
+        return visible.get();
+    }
+
+    private static final class ViewIntentRecorder extends Instrumentation.ActivityMonitor {
+
+        private final AtomicReference<Intent> viewIntent = new AtomicReference<>(null);
+
+        @Override
+        public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+            if (!Intent.ACTION_VIEW.equals(intent.getAction())) {
+                return null;
+            }
+            viewIntent.compareAndSet(null, intent);
+            return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+        }
+
+        Intent awaitViewIntent() throws InterruptedException {
+            long deadline = System.currentTimeMillis() + URL_MENU_TIMEOUT_MILLIS;
+            while (System.currentTimeMillis() < deadline) {
+                Intent intent = viewIntent.get();
+                if (intent != null) {
+                    return intent;
+                }
+                Thread.sleep(POLL_INTERVAL_MILLIS);
+            }
+            throw new AssertionError("Open in Chrome did not fire an ACTION_VIEW intent");
+        }
     }
 
     private static ClickableSpan tappableUrlSpanOf(TextView body) {
