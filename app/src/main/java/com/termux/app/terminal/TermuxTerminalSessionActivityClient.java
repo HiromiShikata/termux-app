@@ -33,9 +33,12 @@ import com.termux.shared.termux.settings.preferences.HiddenSessionNameMatcher;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.app.TermuxActivity;
+import com.termux.app.browser.BrowserSessionRemovalReason;
 import com.termux.app.appopen.AppOpenTagController;
 import com.termux.app.browser.OpenTagAutoOpenEligibility;
 import com.termux.app.browser.OpenTagBrowserController;
+import com.termux.app.browser.SessionNameBrowserTabUrlResolver;
+import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.store.ParsedTextStore;
 import com.termux.app.diagnostics.BackgroundOutputScanCostCounterHolder;
 import com.termux.app.diagnostics.ForegroundOpenTagScanCostCounterHolder;
@@ -145,6 +148,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     private final RestoredSessionCommandPlanner mRestoredSessionCommandPlanner =
         new RestoredSessionCommandPlanner();
+
+    private final SessionNameBrowserTabUrlResolver mSessionNameBrowserTabUrlResolver = new SessionNameBrowserTabUrlResolver();
 
     private final SessionOutputProgressTracker mSessionOutputProgressTracker = new SessionOutputProgressTracker();
 
@@ -1647,7 +1652,10 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         termuxSessionListNotifyUpdated();
         updateBackgroundColor();
 
-        mActivity.routePendingInboundSettingsLinkUrl();
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionChanged(session);
+
+        mActivity.routePendingInboundBrowserUrl();
 
         SessionListBottomSheetController sessionListBottomSheetController = mActivity.getSessionListBottomSheetController();
         if (sessionListBottomSheetController != null)
@@ -1713,12 +1721,30 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     private void enforceActiveSessionViewBinding(@NonNull TerminalSession session) {
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+
+        String activeSessionHandle = session.mHandle;
         TerminalSession displayedTerminalSession =
             (mActivity.getTerminalView() == null) ? null : mActivity.getTerminalView().getCurrentSession();
         String displayedTerminalSessionHandle =
             (displayedTerminalSession == null) ? null : displayedTerminalSession.mHandle;
-        if (session.mHandle != null && !session.mHandle.equals(displayedTerminalSessionHandle))
+        boolean browserVisible = browserController != null && browserController.isBrowserVisible();
+        String displayedBrowserSessionHandle =
+            (browserController == null) ? null : browserController.getDisplayedSessionHandle();
+        boolean activeSessionHasBrowserTab =
+            browserController != null && browserController.hasBrowserTabForSession(activeSessionHandle);
+
+        ActiveSessionViewBindingResolution resolution = ActiveSessionViewBindingResolution.resolve(
+            activeSessionHandle, displayedTerminalSessionHandle, browserVisible,
+            displayedBrowserSessionHandle, activeSessionHasBrowserTab);
+
+        Logger.logDebug(LOG_TAG, resolution.diagnosticLine());
+
+        if (resolution.requiresTerminalRebind())
             mActivity.getTerminalView().attachSession(session);
+
+        if (resolution.requiresBrowserRebind() && browserController != null)
+            browserController.reconcileDisplayedTabWithActiveSession(session);
     }
 
     public void updateSessionNameOverlay() {
@@ -1929,7 +1955,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 TermuxService service = mActivity.getTermuxService();
                 if (service == null) return false;
 
-                if (revealExistingSessionByName(commandSessionName)) return false;
+                if (revealExistingSessionByName(commandSessionName, true)) return false;
 
                 int liveSessionCount = cappedSessionCount(service);
                 if (liveSessionCount >= maxSessions()) {
@@ -1991,7 +2017,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         }
 
         String resetSessionName = plan.getSessionName();
-        if (revealExistingSessionByName(resetSessionName)) return;
+        if (revealExistingSessionByName(resetSessionName, true)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2012,6 +2038,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (resetTermuxSession == null) return;
 
         setCurrentSession(resetTermuxSession.getTerminalSession());
+        mActivity.getDrawer().closeDrawers();
     }
 
     private void showResetSessionUnavailableDialog(@NonNull ResetSessionPlan.Outcome outcome) {
@@ -2042,11 +2069,16 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         addNewSession(isFailSafe, sessionName, true);
     }
 
-    public void addNewSession(boolean isFailSafe, String sessionName, boolean displayNewSession) {
+    public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter) {
+        addNewSession(isFailSafe, sessionName, closeDrawerAfter, true);
+    }
+
+    public void addNewSession(boolean isFailSafe, String sessionName, boolean closeDrawerAfter,
+                              boolean displayNewSession) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
-        if (revealExistingSessionByName(sessionName)) return;
+        if (revealExistingSessionByName(sessionName, closeDrawerAfter)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2072,12 +2104,15 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
             TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
             if (!isFailSafe)
                 recordPersistedSession(newTerminalSession, new PersistedSession(newTerminalSession.mHandle, null, null, false, workingDirectory));
+            attachBrowserTabForUrlSessionName(newTerminalSession, sessionName);
             if (displayNewSession) {
                 setCurrentSession(newTerminalSession);
             } else {
                 termuxSessionListNotifyUpdated();
             }
 
+            if (closeDrawerAfter)
+                mActivity.getDrawer().closeDrawers();
         }
     }
 
@@ -2085,26 +2120,45 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         addNewSessionApplyingAutosshConfig(sessionName, true);
     }
 
-    private void addNewSessionApplyingAutosshConfig(String sessionName, boolean displayNewSession) {
+    public void addNewSessionApplyingAutosshConfig(String sessionName, boolean closeDrawerAfter) {
+        addNewSessionApplyingAutosshConfig(sessionName, closeDrawerAfter, true);
+    }
+
+    private void addNewSessionApplyingAutosshConfig(String sessionName, boolean closeDrawerAfter,
+                                                    boolean displayNewSession) {
         String commandTemplate = mActivity.getPreferences().getAutosshCommand();
         SessionDefinitionPlannedSession plannedSession =
             new SessionDefinitionPlanner().planNamedSession(sessionName, commandTemplate);
         if (plannedSession.hasCommand()) {
-            addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand(), displayNewSession);
+            addNewAutosshSession(plannedSession.getName(), plannedSession.getCommand(), closeDrawerAfter,
+                displayNewSession);
         } else {
-            addNewSession(false, plannedSession.getName(), displayNewSession);
+            addNewSession(false, plannedSession.getName(), closeDrawerAfter, displayNewSession);
         }
+    }
+
+    public void addNewSessionForBrowserUrl(String sessionName) {
+        addNewSessionForBrowserUrl(sessionName, true);
+    }
+
+    public void addNewSessionForBrowserUrl(String sessionName, boolean closeDrawerAfter) {
+        addNewSessionApplyingAutosshConfig(sessionName, closeDrawerAfter);
     }
 
     public void addNewAutosshSession(String sessionName, String command) {
         addNewAutosshSession(sessionName, command, true);
     }
 
-    private void addNewAutosshSession(String sessionName, String command, boolean displayNewSession) {
+    public void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter) {
+        addNewAutosshSession(sessionName, command, closeDrawerAfter, true);
+    }
+
+    private void addNewAutosshSession(String sessionName, String command, boolean closeDrawerAfter,
+                                      boolean displayNewSession) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
-        if (revealExistingSessionByName(sessionName)) return;
+        if (revealExistingSessionByName(sessionName, closeDrawerAfter)) return;
 
         int liveSessionCount = cappedSessionCount(service);
         if (liveSessionCount >= maxSessions()) {
@@ -2131,12 +2185,15 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
             TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
             recordPersistedSession(newTerminalSession, new PersistedSession(newTerminalSession.mHandle, shellPath, arguments, false, workingDirectory));
+            attachBrowserTabForUrlSessionName(newTerminalSession, sessionName);
             if (displayNewSession) {
                 setCurrentSession(newTerminalSession);
             } else {
                 termuxSessionListNotifyUpdated();
             }
 
+            if (closeDrawerAfter)
+                mActivity.getDrawer().closeDrawers();
         }
     }
 
@@ -2146,7 +2203,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (service == null) return;
         if (service.getTermuxSessionForSessionName(sessionName) != null) return;
 
-        addNewSessionApplyingAutosshConfig(sessionName, false);
+        addNewSessionApplyingAutosshConfig(sessionName, false, false);
         mActivity.eagerLoadAllSessions();
     }
 
@@ -2170,6 +2227,9 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         cancelReconnectTimeout(sessionName);
 
         purgeNewActivityForRemovedSession(sessionName);
+
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionRemoved(hiddenSession);
 
         if (mPersistedSessionBySession.remove(hiddenSession) != null)
             savePersistedSessions();
@@ -2202,7 +2262,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         return liveTermuxSession == null || liveTermuxSession.getTerminalSession() != null;
     }
 
-    private boolean revealExistingSessionByName(@Nullable String sessionName) {
+    private boolean revealExistingSessionByName(@Nullable String sessionName, boolean closeDrawerAfter) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return false;
 
@@ -2229,7 +2289,24 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
             mActivity.getPreferences().setSessionDisabled(existingSessionName, false);
         setCurrentSession(existingTerminalSession);
 
+        if (closeDrawerAfter)
+            mActivity.getDrawer().closeDrawers();
+
         return true;
+    }
+
+    private void restoreBrowserTabsForReconnectedSession(@NonNull TerminalSession session, @Nullable String sessionName) {
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+        if (browserController == null) return;
+        browserController.restoreTabsForReconnectedSession(session.mHandle, sessionName);
+    }
+
+    private void attachBrowserTabForUrlSessionName(@NonNull TerminalSession session, @Nullable String sessionName) {
+        String browserTabUrl = mSessionNameBrowserTabUrlResolver.resolve(sessionName);
+        if (browserTabUrl == null) return;
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+        if (browserController == null) return;
+        browserController.attachBackgroundTab(session.mHandle, browserTabUrl);
     }
 
     /**
@@ -2337,6 +2414,9 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (finishedSession != null)
             purgeNewActivityForRemovedSession(finishedSession.mSessionName);
 
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionRemoved(finishedSession);
+
         if (mPersistedSessionBySession.remove(finishedSession) != null)
             savePersistedSessions();
 
@@ -2411,6 +2491,10 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
         purgeNewActivityForReconnectedSession(finishedSession.mSessionName);
 
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionRemoved(
+                finishedSession, BrowserSessionRemovalReason.RECONNECT);
+
         if (mPersistedSessionBySession.remove(finishedSession) != null)
             savePersistedSessions();
 
@@ -2432,6 +2516,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
         recordPersistedSession(newTerminalSession,
             new PersistedSession(newTerminalSession.mHandle, shellPath, arguments, false, workingDirectory));
+        restoreBrowserTabsForReconnectedSession(newTerminalSession, sessionName);
+        attachBrowserTabForUrlSessionName(newTerminalSession, sessionName);
         setCurrentSession(newTerminalSession);
         dropToolbarTextInputForSession(finishedSession);
 
@@ -2924,6 +3010,10 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
         purgeNewActivityForReconnectedSession(deadSession.mSessionName);
 
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionRemoved(
+                deadSession, BrowserSessionRemovalReason.RECONNECT);
+
         if (mPersistedSessionBySession.remove(deadSession) != null)
             savePersistedSessions();
 
@@ -2958,6 +3048,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
         recordPersistedSession(newTerminalSession,
             new PersistedSession(newTerminalSession.mHandle, shellPath, arguments, false, workingDirectory));
+        restoreBrowserTabsForReconnectedSession(newTerminalSession, sessionName);
+        attachBrowserTabForUrlSessionName(newTerminalSession, sessionName);
 
         if (displayedSession == deadSession) {
             carryUnsubmittedToolbarInputToReconnectedSession(newTerminalSession);
@@ -3027,6 +3119,9 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (service == null) return;
 
         purgeNewActivityForRemovedSession(sessionToRemove.mSessionName);
+
+        if (mActivity.getTermuxBrowserController() != null)
+            mActivity.getTermuxBrowserController().onSessionRemoved(sessionToRemove);
 
         if (mPersistedSessionBySession.remove(sessionToRemove) != null)
             savePersistedSessions();
@@ -3158,6 +3253,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         int droppedSessionCount = 0;
         String configuredCommandTemplate = mActivity.getPreferences().getAutosshCommand();
 
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+        if (browserController != null) browserController.beginPersistenceBatch();
         service.beginSessionCreationBatch();
         try {
             for (PersistedSessionRestoreData persistedSession : persistedSessions) {
@@ -3181,11 +3278,13 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 mPersistedSessionBySession.put(newTerminalSession, new PersistedSession(newTerminalSession.mHandle,
                     persistedSession.getExecutablePath(), arguments,
                     persistedSession.isFailSafe(), persistedSession.getWorkingDirectory()));
+                attachBrowserTabForUrlSessionName(newTerminalSession, name);
                 if (firstRestoredSession == null)
                     firstRestoredSession = newTerminalSession;
             }
         } finally {
             service.endSessionCreationBatch();
+            if (browserController != null) browserController.endPersistenceBatch();
         }
 
         notifySessionLimitExceeded(configuredLimit, droppedSessionCount);
@@ -3196,6 +3295,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         service.pruneSessionNewActivityStoreToLiveSessions();
         if (shouldSwitchSessionOnReconnect(hasValidCurrentDisplayedSession()))
             setStartupDisplayedSession(firstRestoredSession);
+        mActivity.getDrawer().closeDrawers();
         return true;
     }
 
@@ -3236,6 +3336,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         int droppedSessionCount = 0;
 
         TerminalSession firstCreatedSession = null;
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+        if (browserController != null) browserController.beginPersistenceBatch();
         try {
             for (String sessionName : missingSessionNames) {
                 if (cappedSessionCount(service) >= configuredLimit) {
@@ -3253,10 +3355,12 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
                 TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
                 recordPersistedSession(newTerminalSession, new PersistedSession(newTerminalSession.mHandle,
                     startup.getExecutablePath(), startup.getArguments(), false, workingDirectory));
+                attachBrowserTabForUrlSessionName(newTerminalSession, sessionName);
                 if (firstCreatedSession == null)
                     firstCreatedSession = newTerminalSession;
             }
         } finally {
+            if (browserController != null) browserController.endPersistenceBatch();
         }
 
         notifySessionLimitExceeded(configuredLimit, droppedSessionCount);
@@ -3265,6 +3369,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
         if (shouldSwitchSessionOnReconnect(hasValidCurrentDisplayedSession()))
             setStartupDisplayedSession(firstCreatedSession);
+        mActivity.getDrawer().closeDrawers();
         return true;
     }
 
@@ -3297,11 +3402,15 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         savePersistedSessions();
         service.pruneSessionNewActivityStoreToLiveSessions();
 
+        TermuxBrowserController browserController = mActivity.getTermuxBrowserController();
+        if (browserController != null) browserController.beginPersistenceBatch();
         try {
             for (TermuxSession termuxSession : service.getTermuxSessions()) {
                 TerminalSession terminalSession = termuxSession.getTerminalSession();
+                attachBrowserTabForUrlSessionName(terminalSession, terminalSession.mSessionName);
             }
         } finally {
+            if (browserController != null) browserController.endPersistenceBatch();
         }
     }
 

@@ -39,11 +39,13 @@ public class HandednessOffStatePinTest {
         View root = inflateActivityLayout();
         LinearLayout row = root.findViewById(R.id.terminal_toolbar_icon_button_row);
 
-        assertChildren(row, R.id.terminal_toolbar_keyboard_toggle_button,
+        assertChildren(row, R.id.terminal_toolbar_browser_toggle_button,
+            R.id.terminal_toolbar_keyboard_toggle_button,
             R.id.terminal_toolbar_previous_session_button,
             R.id.terminal_toolbar_next_session_button,
             R.id.terminal_toolbar_jump_to_calling_session_button,
-            R.id.terminal_toolbar_session_sheet_button);
+            R.id.terminal_toolbar_session_sheet_button,
+            R.id.terminal_toolbar_right_drawer_toggle_button);
         Assert.assertEquals(Gravity.END | Gravity.CENTER_VERTICAL, row.getGravity());
     }
 

@@ -157,7 +157,7 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Defines the key for whether a single tap on a terminal cell that is on a URL opens that
-         * URL in the Chrome Custom Tab, taking precedence over forwarding the tap to a program with
+         * URL in the in-app browser, taking precedence over forwarding the tap to a program with
          * mouse tracking active.
          */
         public static final String KEY_TAP_TO_OPEN_URL_ENABLED = "tap_to_open_url_enabled";
@@ -174,7 +174,7 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Defines the key for whether an `http`/`https` URL inside `<open>...</open>` tags that appears
-         * in the terminal output is automatically opened in the Chrome Custom Tab.
+         * in the terminal output is automatically opened in the in-app browser.
          */
         public static final String KEY_OPEN_TAG_AUTO_OPEN_ENABLED = "open_tag_auto_open_enabled";
         public static final boolean DEFAULT_VALUE_KEY_OPEN_TAG_AUTO_OPEN_ENABLED = true;
@@ -313,6 +313,33 @@ public final class TermuxPreferenceConstants {
 
         public static final String KEY_PERSISTED_SESSION_NEW_ACTIVITY_STATES = "persisted_session_new_activity_states";
         public static final String DEFAULT_VALUE_KEY_PERSISTED_SESSION_NEW_ACTIVITY_STATES = "";
+
+        public static final String KEY_BROWSER_BOOKMARKS = "browser_bookmarks";
+        public static final String DEFAULT_VALUE_KEY_BROWSER_BOOKMARKS = "";
+
+        public static final String KEY_BROWSER_OPEN_SESSION_NAMES = "browser_open_session_names";
+        public static final String DEFAULT_VALUE_KEY_BROWSER_OPEN_SESSION_NAMES = "";
+
+        public static final String KEY_BROWSER_SESSION_TABS = "browser_session_tabs";
+        public static final String DEFAULT_VALUE_KEY_BROWSER_SESSION_TABS = "";
+
+        public static final String KEY_BROWSER_SESSION_SPLIT_RATIOS = "browser_session_split_ratios";
+        public static final String DEFAULT_VALUE_KEY_BROWSER_SESSION_SPLIT_RATIOS = "";
+
+        public static final String KEY_BROWSER_TAB_HISTORY = "browser_tab_history";
+        public static final String DEFAULT_VALUE_KEY_BROWSER_TAB_HISTORY = "";
+
+        public static final String KEY_BROWSER_MEET_LOW_POWER_VIDEO_ENABLED = "browser_meet_low_power_video_enabled";
+        public static final boolean DEFAULT_VALUE_KEY_BROWSER_MEET_LOW_POWER_VIDEO_ENABLED = false;
+
+        public static final String KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_WIDTH = "browser_meet_low_power_video_max_width";
+        public static final int DEFAULT_VALUE_KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_WIDTH = 640;
+
+        public static final String KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_HEIGHT = "browser_meet_low_power_video_max_height";
+        public static final int DEFAULT_VALUE_KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_HEIGHT = 360;
+
+        public static final String KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_FRAMERATE = "browser_meet_low_power_video_max_framerate";
+        public static final int DEFAULT_VALUE_KEY_BROWSER_MEET_LOW_POWER_VIDEO_MAX_FRAMERATE = 15;
 
         /**
          * The {@link ExecutionCommand.Runner#APP_SHELL} number after termux app process since boot.

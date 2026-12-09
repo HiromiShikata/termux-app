@@ -8,7 +8,7 @@
 #     base (origin/main) and maps each changed app source package to the
 #     androidTest classes in the same package and all its subpackages, then runs
 #     those classes plus the cross-cutting root tests (TermuxActivityLaunch,
-#     TermuxServiceBind, TerminalToolbarToggle) via the
+#     TermuxServiceBind, BrowserTabsDrawer, TerminalToolbarToggle) via the
 #     AndroidJUnitRunner `android.testInstrumentationRunnerArguments.class`
 #     filter (the connected instrumentation task does not accept gradle's
 #     `--tests` option, which only works for JVM `test` tasks) so central

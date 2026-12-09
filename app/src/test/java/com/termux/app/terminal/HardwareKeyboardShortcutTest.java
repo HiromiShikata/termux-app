@@ -31,6 +31,14 @@ public class HardwareKeyboardShortcutTest {
     }
 
     @Test
+    public void drawerOpenAndClose() {
+        Assert.assertEquals(Action.OPEN_DRAWER,
+            HardwareKeyboardShortcut.decide(KeyEvent.KEYCODE_DPAD_RIGHT, 0, 0).action);
+        Assert.assertEquals(Action.CLOSE_DRAWER,
+            HardwareKeyboardShortcut.decide(KeyEvent.KEYCODE_DPAD_LEFT, 0, 0).action);
+    }
+
+    @Test
     public void letterShortcuts() {
         Assert.assertEquals(Action.TOGGLE_SOFT_KEYBOARD, decideChar('k').action);
         Assert.assertEquals(Action.SHOW_CONTEXT_MENU, decideChar('m').action);

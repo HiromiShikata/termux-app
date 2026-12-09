@@ -24,12 +24,19 @@ public class TerminalToolbarIconButtonRowReachabilityTest {
     private static final int TOOLBAR_HEIGHT_DP = 32;
 
     @Test
+    public void drawerToggleButtonExistsInTheBottomToolbar() {
+        View bottomContainer = inflateBottomToolbar();
+
+        Assert.assertNotNull(bottomContainer.findViewById(R.id.terminal_toolbar_right_drawer_toggle_button));
+    }
+
+    @Test
     public void allIconButtonsLiveInsideAHorizontallyScrollableContainerSoNoneAreClipped() {
         View bottomContainer = inflateBottomToolbar();
 
-        View lastIconButton = bottomContainer.findViewById(R.id.terminal_toolbar_session_sheet_button);
+        View drawerToggleButton = bottomContainer.findViewById(R.id.terminal_toolbar_right_drawer_toggle_button);
 
-        Assert.assertTrue(isDescendantOfHorizontalScrollView(lastIconButton));
+        Assert.assertTrue(isDescendantOfHorizontalScrollView(drawerToggleButton));
     }
 
     @Test
@@ -55,9 +62,9 @@ public class TerminalToolbarIconButtonRowReachabilityTest {
             Assert.assertTrue(iconButtonRow.getChildAt(index).getWidth() > 0);
         }
 
-        View lastIconButton = bottomContainer.findViewById(R.id.terminal_toolbar_session_sheet_button);
+        View drawerToggleButton = bottomContainer.findViewById(R.id.terminal_toolbar_right_drawer_toggle_button);
 
-        Assert.assertTrue(buttonRightEdgeReachable(lastIconButton, scrollView, maxScrollX));
+        Assert.assertTrue(buttonRightEdgeReachable(drawerToggleButton, scrollView, maxScrollX));
     }
 
     private static boolean buttonRightEdgeReachable(View button, HorizontalScrollView scrollView, int maxScrollX) {

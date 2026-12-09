@@ -22,6 +22,7 @@ public class TermuxActivityLaunchInstrumentedTest {
             assertNotNull(activity.getTerminalView());
             assertNotNull(activity.getTermuxTerminalSessionClient());
             assertNotNull(activity.getTermuxTerminalViewClient());
+            assertNotNull(activity.getTermuxBrowserController());
             assertNotNull(activity.getPreferences());
             assertNotNull(activity.getProperties());
         });

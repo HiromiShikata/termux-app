@@ -21,7 +21,7 @@ public class PendingMainLooperMessageLinesTest {
     private static DiagnosticsReport reportWithMainLooperQueue(DiagnosticsMainLooperQueue mainLooperQueue) {
         return new DiagnosticsReport("0.119.0", 119, 0L,
             0, 0, 32, Collections.<DiagnosticsSessionLine>emptyList(),
-            false, true, Collections.<DiagnosticEvent>emptyList(),
+            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
             new DiagnosticsMemoryUsage(0, 0, 0, 0),
             new DiagnosticsWorkCostLine(0, 0, 0, 0), new DiagnosticsWorkCostLine(0, 0, 0, 0),
             new DiagnosticsWorkCostLine(0, 0, 0, 0),

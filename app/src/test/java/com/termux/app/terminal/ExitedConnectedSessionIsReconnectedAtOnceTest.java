@@ -7,7 +7,7 @@ import static org.junit.Assert.assertSame;
 
 import android.content.Context;
 
-import android.widget.FrameLayout;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -72,8 +72,9 @@ public class ExitedConnectedSessionIsReconnectedAtOnceTest {
             com.termux.shared.termux.settings.properties.TermuxAppSharedProperties.init(appContext));
         set(activity, TermuxActivity.class, "mIsVisible", true);
 
-        FrameLayout contentView = new FrameLayout(appContext);
-        activity.setContentView(contentView);
+        DrawerLayout drawerLayout = new DrawerLayout(appContext);
+        drawerLayout.setId(R.id.drawer_layout);
+        activity.setContentView(drawerLayout);
 
         terminalView = new TerminalView(appContext, null);
         set(activity, TermuxActivity.class, "mTerminalView", terminalView);

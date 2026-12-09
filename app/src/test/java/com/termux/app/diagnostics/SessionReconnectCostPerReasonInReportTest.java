@@ -26,7 +26,7 @@ public class SessionReconnectCostPerReasonInReportTest {
     private static String renderedReportWith(SessionReconnectCostCounter counter) {
         DiagnosticsReport report = new DiagnosticsReport("0.119.0", 119, REPORT_MILLIS,
             0, 0, 32, Collections.<DiagnosticsSessionLine>emptyList(),
-            false, true, Collections.<DiagnosticEvent>emptyList(),
+            0, 0, false, true, Collections.<DiagnosticEvent>emptyList(),
             new DiagnosticsMemoryUsage(0, 0, 0, 0),
             NO_WORK_COST, NO_WORK_COST, NO_WORK_COST,
             DiagnosticsSessionReconnectCost.of(counter),

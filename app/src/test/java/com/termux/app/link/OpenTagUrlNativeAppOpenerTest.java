@@ -74,10 +74,15 @@ public class OpenTagUrlNativeAppOpenerTest {
         "https://github.com/HiromiShikata/termux-app/pull/1"
     );
 
-    private final List<String> mUrlsOpenedThroughUrlOpener = new ArrayList<>();
+    private final List<String> mUrlsOpenedInTheInAppBrowser = new ArrayList<>();
+
+    private final List<String> mSessionHandlesOpenedInTheInAppBrowser = new ArrayList<>();
 
     private OpenTagUrlNativeAppOpener openerFor(Context context) {
-        return new OpenTagUrlNativeAppOpener(context, mUrlsOpenedThroughUrlOpener::add);
+        return new OpenTagUrlNativeAppOpener(context, (sessionHandle, url) -> {
+            mSessionHandlesOpenedInTheInAppBrowser.add(sessionHandle);
+            mUrlsOpenedInTheInAppBrowser.add(url);
+        });
     }
 
     private static void installApplicationFor(Context context, String url, String packageName) {
@@ -93,17 +98,18 @@ public class OpenTagUrlNativeAppOpenerTest {
             info);
     }
 
-    private void clearUrlOpenerRecords() {
-        mUrlsOpenedThroughUrlOpener.clear();
+    private void clearInAppBrowserRecords() {
+        mUrlsOpenedInTheInAppBrowser.clear();
+        mSessionHandlesOpenedInTheInAppBrowser.clear();
     }
 
     @Test
-    public void nativeAppUrlStartsNoActivityAndOpensNoUrlWhenChromeIsInstalled() {
+    public void nativeAppUrlStartsNoActivityAndOpensNoInAppTabWhenChromeIsInstalled() {
         Context context = RuntimeEnvironment.getApplication();
         ShadowApplication shadowApplication = Shadows.shadowOf((Application) context);
 
         for (NativeAppUrlCase testCase : NATIVE_APP_URL_CASES) {
-            clearUrlOpenerRecords();
+            clearInAppBrowserRecords();
             installApplicationFor(context, testCase.url, CHROME_PACKAGE);
             if (testCase.nativeAppInstalled) {
                 installApplicationFor(context, testCase.url, testCase.nativeAppPackage);
@@ -112,44 +118,46 @@ public class OpenTagUrlNativeAppOpenerTest {
             openerFor(context).openUrlInTabForSession(SESSION_HANDLE, testCase.url);
 
             String description = testCase.url + " with native app installed=" + testCase.nativeAppInstalled;
-            Assert.assertTrue("no URL must be opened through the UrlOpener for " + description,
-                mUrlsOpenedThroughUrlOpener.isEmpty());
+            Assert.assertTrue("no in-app tab must open for " + description,
+                mUrlsOpenedInTheInAppBrowser.isEmpty());
             Assert.assertNull("no activity must start for " + description,
                 shadowApplication.getNextStartedActivity());
         }
     }
 
     @Test
-    public void nativeAppUrlStartsNoActivityAndOpensNoUrlWhenNothingIsInstalled() {
+    public void nativeAppUrlStartsNoActivityAndOpensNoInAppTabWhenNothingIsInstalled() {
         Context context = RuntimeEnvironment.getApplication();
         ShadowApplication shadowApplication = Shadows.shadowOf((Application) context);
         List<String> nativeAppUrls = Arrays.asList(DRIVE_URL, SHEETS_URL, SLACK_THREAD_URL);
 
         for (String url : nativeAppUrls) {
-            clearUrlOpenerRecords();
+            clearInAppBrowserRecords();
 
             openerFor(context).openUrlInTabForSession(SESSION_HANDLE, url);
 
-            Assert.assertTrue("no URL must be opened through the UrlOpener for " + url,
-                mUrlsOpenedThroughUrlOpener.isEmpty());
+            Assert.assertTrue("no in-app tab must open for " + url,
+                mUrlsOpenedInTheInAppBrowser.isEmpty());
             Assert.assertNull("no activity must start for " + url,
                 shadowApplication.getNextStartedActivity());
         }
     }
 
     @Test
-    public void urlWithoutNativeAppTargetOpensOnceThroughTheUrlOpenerAndStartsNoActivity() {
+    public void urlWithoutNativeAppTargetOpensInTheInAppBrowserForTheSameSessionAndStartsNoActivity() {
         Context context = RuntimeEnvironment.getApplication();
         ShadowApplication shadowApplication = Shadows.shadowOf((Application) context);
 
         for (String url : URLS_WITHOUT_A_NATIVE_APP_TARGET) {
-            clearUrlOpenerRecords();
+            clearInAppBrowserRecords();
             installApplicationFor(context, url, CHROME_PACKAGE);
 
             openerFor(context).openUrlInTabForSession(SESSION_HANDLE, url);
 
-            Assert.assertEquals("UrlOpener URLs for " + url,
-                Collections.singletonList(url), mUrlsOpenedThroughUrlOpener);
+            Assert.assertEquals("in-app tab URL for " + url,
+                Collections.singletonList(url), mUrlsOpenedInTheInAppBrowser);
+            Assert.assertEquals("in-app tab session handle for " + url,
+                Collections.singletonList(SESSION_HANDLE), mSessionHandlesOpenedInTheInAppBrowser);
             Assert.assertNull("no activity must start for " + url,
                 shadowApplication.getNextStartedActivity());
         }
@@ -176,14 +184,16 @@ public class OpenTagUrlNativeAppOpenerTest {
     }
 
     @Test
-    public void nonGoogleUrlOpensThroughTheUrlOpener() {
+    public void nonGoogleUrlOpensInTheInAppBrowserForTheSameSession() {
         Context context = RuntimeEnvironment.getApplication();
         ShadowApplication shadowApplication = Shadows.shadowOf((Application) context);
         String url = "https://github.com/HiromiShikata/termux-app/pull/1";
 
         openerFor(context).openUrlInTabForSession(SESSION_HANDLE, url);
 
-        Assert.assertEquals(java.util.Collections.singletonList(url), mUrlsOpenedThroughUrlOpener);
+        Assert.assertEquals(java.util.Collections.singletonList(url), mUrlsOpenedInTheInAppBrowser);
+        Assert.assertEquals(java.util.Collections.singletonList(SESSION_HANDLE),
+            mSessionHandlesOpenedInTheInAppBrowser);
         Assert.assertNull(shadowApplication.getNextStartedActivity());
     }
 }
