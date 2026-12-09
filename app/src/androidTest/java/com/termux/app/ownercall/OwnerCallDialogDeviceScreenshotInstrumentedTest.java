@@ -576,6 +576,7 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
         String url = server.tappedPageUrl();
         ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        int openTabsBeforeThePress = openInAppBrowserTabCount(scenario);
 
         pressTheBodyText(scenario, url, longPressHoldMillis());
 
@@ -583,8 +584,8 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
             device.wait(Until.hasObject(By.text(URL_MENU_OPEN_IN_CHROME)), URL_MENU_TIMEOUT_MILLIS));
         assertTrue(device.hasObject(By.text(URL_MENU_COPY_URL)));
         assertTrue(device.hasObject(By.text(URL_MENU_SHARE_URL)));
-        assertFalse("a long-press on the URL must not open the in-app browser",
-            isInAppBrowserVisible(scenario));
+        assertEquals("a long-press on the URL must not open it in a new in-app browser tab",
+            openTabsBeforeThePress, openInAppBrowserTabCount(scenario));
         captureDeviceScreenshot("owner-call-url-long-press-menu.png");
 
         ViewIntentRecorder recorder = new ViewIntentRecorder();
@@ -632,10 +633,13 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
     public void aShortTapOnTheUrlStillOpensItInTheInAppBrowser() throws Exception {
         String url = server.tappedPageUrl();
         ActivityScenario<TermuxActivity> scenario = launchWithAUrlCall(url);
+        int openTabsBeforeTheTap = openInAppBrowserTabCount(scenario);
 
         pressTheBodyText(scenario, url, TAP_DURATION_MILLIS);
 
         awaitBrowserShowingTheTappedUrl(scenario, url);
+        assertEquals("a short tap on the URL must open it in a new in-app browser tab",
+            openTabsBeforeTheTap + 1, openInAppBrowserTabCount(scenario));
         captureDeviceScreenshot("owner-call-url-short-tap-in-app-browser.png");
     }
 
@@ -694,13 +698,14 @@ public class OwnerCallDialogDeviceScreenshotInstrumentedTest {
         instrumentation.waitForIdleSync();
     }
 
-    private static boolean isInAppBrowserVisible(ActivityScenario<TermuxActivity> scenario) {
-        AtomicBoolean visible = new AtomicBoolean(false);
+    private static int openInAppBrowserTabCount(ActivityScenario<TermuxActivity> scenario) {
+        AtomicInteger openTabs = new AtomicInteger();
         scenario.onActivity(activity -> {
             TermuxBrowserController browserController = activity.getTermuxBrowserController();
-            visible.set(browserController != null && browserController.isBrowserVisible());
+            assertNotNull(browserController);
+            openTabs.set(browserController.getTotalOpenTabCount());
         });
-        return visible.get();
+        return openTabs.get();
     }
 
     private static final class ViewIntentRecorder extends Instrumentation.ActivityMonitor {
