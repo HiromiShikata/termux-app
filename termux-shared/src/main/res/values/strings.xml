@@ -62,6 +62,10 @@
     <!-- ShareUtils -->
     <string name="title_share_with">Share With</string>
     <string name="title_open_url_with">Open URL With</string>
+    <string name="action_url_long_press_open_in_chrome">Open in Chrome</string>
+    <string name="action_url_long_press_copy_url">Copy URL</string>
+    <string name="action_url_long_press_share_url">Share URL</string>
+    <string name="msg_url_long_press_url_copied_to_clipboard">URL copied to clipboard</string>
     <string name="msg_storage_permission_not_granted">The storage permission not granted.</string>
     <string name="msg_file_saved_successfully">The %1$s file saved successfully at \"%2$s\"</string>
 

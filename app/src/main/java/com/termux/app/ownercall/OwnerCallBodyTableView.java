@@ -3,7 +3,6 @@ package com.termux.app.ownercall;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.text.method.LinkMovementMethod;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -13,6 +12,8 @@ import android.widget.TableRow;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+
+import com.termux.shared.interact.TextViewUrlLongPressMenu;
 
 import java.util.List;
 
@@ -80,7 +81,7 @@ public final class OwnerCallBodyTableView {
         view.setBackground(new OwnerCallBodyTableCellBorder(strokePixels, BORDER_COLOR,
             header ? HEADER_FILL_COLOR : Color.TRANSPARENT, firstColumn, header));
         view.setPadding(padding, padding, padding, padding);
-        view.setMovementMethod(LinkMovementMethod.getInstance());
+        TextViewUrlLongPressMenu.attachTo(view);
         return view;
     }
 

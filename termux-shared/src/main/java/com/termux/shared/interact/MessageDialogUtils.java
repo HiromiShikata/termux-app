@@ -63,8 +63,10 @@ public class MessageDialogUtils {
                 titleView.setText(titleText);
 
             TextView messageView = view.findViewById(R.id.dialog_message);
-            if (messageView != null)
+            if (messageView != null) {
                 messageView.setText(messageText);
+                TextViewUrlLongPressMenu.attachTo(messageView);
+            }
         }
 
         if (positiveText == null)

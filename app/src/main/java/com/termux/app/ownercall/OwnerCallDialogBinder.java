@@ -1,6 +1,5 @@
 package com.termux.app.ownercall;
 
-import android.text.method.LinkMovementMethod;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -12,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.shared.interact.TextViewUrlLongPressMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -126,7 +126,7 @@ public final class OwnerCallDialogBinder {
             leadingText.setVisibility(View.GONE);
         } else {
             leadingText.setVisibility(View.VISIBLE);
-            leadingText.setMovementMethod(LinkMovementMethod.getInstance());
+            TextViewUrlLongPressMenu.attachTo(leadingText);
             leadingText.setText(displayed.subSequence(
                 leadingSegment.getStartIndex(), leadingSegment.getEndIndex()));
             firstAppendedIndex = 1;
