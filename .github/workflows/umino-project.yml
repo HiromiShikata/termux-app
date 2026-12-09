@@ -71,16 +71,34 @@ jobs:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
           owner: HiromiShikata
+      - name: Read live issue state
+        id: live-issue-state
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          RESPONSE=$(curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/issues/$ISSUE_NUMBER")
+          STATE=$(echo "$RESPONSE" | jq -r '.state')
+          if [ "$STATE" != "open" ] && [ "$STATE" != "closed" ]; then
+            echo "Unexpected live issue state: $STATE" >&2
+            exit 1
+          fi
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
@@ -95,7 +113,7 @@ jobs:
           REPOSITORY_VARIABLE_PROJECT_AWAITING_WORKSPACE_OPTION_ID: ${{ vars.PROJECT_AWAITING_WORKSPACE_OPTION_ID }}
           REPOSITORY_VARIABLE_PROJECT_CLEAR_FIELD_ID: ${{ vars.PROJECT_CLEAR_FIELD_ID }}
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Fetch add-project-board-item script
@@ -104,7 +122,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Install add-project-board-item dependencies
@@ -112,7 +130,7 @@ jobs:
           cd scripts/typescript
           npm i --ignore-scripts
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - name: Move issue to ${{ env.awaiting_workspace }}
@@ -128,7 +146,7 @@ jobs:
           ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
           PULL_REQUEST_NODE_ID: ${{ github.event.pull_request.node_id }}
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
       - run: |
@@ -181,14 +199,15 @@ jobs:
           PROJECT_V2_ID: ${{ steps.board.outputs.PROJECT_V2_ID }}
           CLEAR_FIELD_ID: ${{ steps.board.outputs.CLEAR_FIELD_ID }}
         if: >-
-          github.event_name == 'issues' && github.event.issue.state == 'open' &&
+          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
 
       - name: Auto assign issue to owner
         if: >-
           github.event_name == 'issues' &&
-          github.event.action == 'opened'
+          github.event.action == 'opened' &&
+          steps.live-issue-state.outputs.state == 'open'
         uses: pozil/auto-assign-issue@d6e511896e5f1d2408e74db74416647d8ff80c8c # v4.1.0
         with:
           assignees: HiromiShikata
