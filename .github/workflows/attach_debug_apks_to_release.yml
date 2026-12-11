@@ -11,14 +11,17 @@ permissions:
 jobs:
   attach-apks:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
         package_variant: [ apt-android-7, apt-android-5 ]
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +31,7 @@ jobs:
         shell: bash {0}
         env:
           PACKAGE_VARIANT: ${{ matrix.package_variant }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           exit_on_error() {
               echo "$1"
@@ -74,6 +78,7 @@ jobs:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_SIGNING_LINEAGE_BASE64: ${{ secrets.RELEASE_SIGNING_LINEAGE_BASE64 }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           exit_on_error() {
               echo "$1"
@@ -96,6 +101,8 @@ jobs:
 
       - name: Generate sha256sums and attach APKs to release
         shell: bash {0}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           exit_on_error() {
               echo "$1"
