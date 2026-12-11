@@ -73,10 +73,15 @@ jobs:
       gradle-test-args: ${{ steps.select.outputs.gradle-test-args }}
       mode: ${{ steps.select.outputs.mode }}
     steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify subpackage test collection includes diagnostics tests for root package changes
         run: |
@@ -204,8 +209,14 @@ jobs:
       GRADLE_TEST_ARGS: ${{ needs.select-tests.outputs.gradle-test-args }}
       SELECTION_MODE: ${{ needs.select-tests.outputs.mode }}
     steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Report test selection
         run: |

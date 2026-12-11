@@ -20,6 +20,12 @@ local.properties
 # Signing files
 .signing/
 
+# Secrets and private keys
+.env
+.env.*
+*.pem
+*.key
+
 # Intellij
 .idea/
 *.iml
