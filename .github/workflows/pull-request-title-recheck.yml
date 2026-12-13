@@ -1,0 +1,32 @@
+name: Pull request title recheck
+
+on:
+  pull_request:
+    types:
+      - edited
+
+permissions:
+  actions: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  recheck-title:
+    if: >-
+      (github.event.changes.title || github.event.changes.base) &&
+      github.repository != 'HiromiShikata/test-repository' &&
+      github.actor != 'dependabot[bot]' &&
+      github.actor != 'renovate[bot]' &&
+      github.actor != 'app/dependabot'
+    runs-on: ubuntu-slim
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Re-run umino-job for the current pull request title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/pull-request-title-recheck.sh
