@@ -22,6 +22,7 @@ CODEOWNERS
 *.toml
 .npmrc
 .github/workflows/umino-project.yml
+.github/workflows/pull-request-title-recheck.yml
 .github/workflows/configs/commitlint.config.cjs
 .github/workflows/api-created_issue_pr.yml
 .github/workflows/ci-failure-issue-creator.yml
