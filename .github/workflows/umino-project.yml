@@ -56,7 +56,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 7
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Generate hs-bot-gh-ap installation token
@@ -94,13 +94,13 @@ jobs:
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: >-
           github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
-          node-version: 26.13.1
+          node-version: 26.14.0
       - name: Select project board
         id: board
         run: |
@@ -223,7 +223,7 @@ jobs:
         id: commit-lint-node
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       - name: Check for DONTMERGE
         id: dont-merge
         if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
@@ -357,12 +357,12 @@ jobs:
           sparse-checkout: |
             /scripts/check-pull-request-linked-issues-runner.sh
             /scripts/typescript/
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         id: linked-issues-node
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         with:
-          node-version: 26.13.1
+          node-version: 26.14.0
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
