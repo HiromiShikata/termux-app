@@ -357,12 +357,6 @@ jobs:
           sparse-checkout: |
             /scripts/check-pull-request-linked-issues-runner.sh
             /scripts/typescript/
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        id: linked-issues-node
-        if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
-        with:
-          node-version: 26.14.0
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
