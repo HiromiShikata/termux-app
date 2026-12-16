@@ -13,7 +13,6 @@ on:
     types:
       - opened
       - reopened
-      - labeled
   pull_request:
     types:
       - opened
@@ -69,6 +68,8 @@ jobs:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
           owner: HiromiShikata
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
       - name: Read live issue state
         id: live-issue-state
         if: github.event_name == 'issues'
@@ -210,6 +211,21 @@ jobs:
         with:
           assignees: HiromiShikata
           repo-token: ${{ steps.app-token.outputs.token }}
+      - name: Use Node.js
+        id: commit-lint-node
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Install commitlint
+        id: commitlint-install
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        env:
+          CLI_VERSION: 21.3.0
+          CONFIG_VERSION: 21.3.0
+        run: |
+          mkdir -p /tmp/commitlint-run
+          nohup setsid bash -c 'cd /tmp/commitlint-run && npm init -y && npm install --no-audit --no-fund --ignore-scripts --save-dev "@commitlint/cli@$CLI_VERSION" "@commitlint/config-conventional@$CONFIG_VERSION"; echo $? > install.status.tmp && mv install.status.tmp install.status' > /tmp/commitlint-run/install.log 2>&1 &
       - name: Checkout code
         id: commit-lint-checkout
         if: >-
@@ -218,12 +234,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - name: Use Node.js
-        id: commit-lint-node
-        if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       - name: Check for DONTMERGE
         id: dont-merge
         if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
@@ -260,43 +272,17 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
-      - name: Resolve commitlint cache key
-        id: commitlint-cache-key
+      - name: Wait for commitlint install
+        id: commitlint-install-wait
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        timeout-minutes: 3
         run: |
-          set -euo pipefail
-          CLI_VERSION=$(npm view @commitlint/cli version)
-          CONFIG_VERSION=$(npm view @commitlint/config-conventional version)
-          {
-            echo "cli-version=${CLI_VERSION}"
-            echo "config-version=${CONFIG_VERSION}"
-            echo "key=${CLI_VERSION}-${CONFIG_VERSION}"
-          } >> "$GITHUB_OUTPUT"
-      - name: Restore commitlint install
-        id: commitlint-cache-restore
-        if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: /tmp/commitlint-run
-          key: commitlint-${{ runner.os }}-${{ steps.commitlint-cache-key.outputs.key }}
-      - name: Install commitlint
-        id: commitlint-install
-        if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
-        env:
-          CLI_VERSION: ${{ steps.commitlint-cache-key.outputs.cli-version }}
-          CONFIG_VERSION: ${{ steps.commitlint-cache-key.outputs.config-version }}
-        run: |
-          if [ -x /tmp/commitlint-run/node_modules/.bin/commitlint ]; then
-            echo "commitlint restored from cache"
-            exit 0
-          fi
-          mkdir -p /tmp/commitlint-run
-          cd /tmp/commitlint-run
-          npm init -y
-          npm install --no-fund --ignore-scripts --save-dev "@commitlint/cli@$CLI_VERSION" "@commitlint/config-conventional@$CONFIG_VERSION"
+          until [ -f /tmp/commitlint-run/install.status ]; do
+            sleep 1
+          done
+          cat /tmp/commitlint-run/install.log
+          [ "$(cat /tmp/commitlint-run/install.status)" = "0" ]
       - name: Lint commits
         id: commit-lint-run
         if: >-
@@ -326,12 +312,12 @@ jobs:
       - name: Run gitleaks on PR commits
         id: gitleaks-run
         continue-on-error: true
-        run: |
-          ./gitleaks detect \
-            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" \
-            --config=.gitleaks.toml \
-            --verbose \
-            --redact
+        env:
+          GIT_AUTH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITLEAKS_LOG: ${{ runner.temp }}/gitleaks.log
+        run: bash scripts/pull-request-gitleaks.sh
         if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
       - name: Generate linked-issues app token
         id: linked-issues-app-token
@@ -357,12 +343,6 @@ jobs:
           sparse-checkout: |
             /scripts/check-pull-request-linked-issues-runner.sh
             /scripts/typescript/
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        id: linked-issues-node
-        if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
-        with:
-          node-version: 26.14.0
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
