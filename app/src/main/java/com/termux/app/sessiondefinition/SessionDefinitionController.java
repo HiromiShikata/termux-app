@@ -41,7 +41,7 @@ public final class SessionDefinitionController {
         new SessionDefinitionAlwaysPresentPriorityPlanner();
 
     public SessionDefinitionController(TermuxActivity activity) {
-        this(activity, new SessionDefinitionRepository(), new SessionDefinitionPlanner());
+        this(activity, new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(activity)), new SessionDefinitionPlanner());
     }
 
     public SessionDefinitionController(TermuxActivity activity, SessionDefinitionRepository repository, SessionDefinitionPlanner planner) {

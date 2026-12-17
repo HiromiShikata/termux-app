@@ -53,6 +53,12 @@ public final class SessionDefinitionRepository {
         this(new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(), new SessionDefinitionParser()));
     }
 
+    public SessionDefinitionRepository(@NonNull SessionDefinitionUrlStore urlStore) {
+        this(new SessionDefinitionLoader(
+            new HttpSessionDefinitionDocumentFetcher(new SessionDefinitionStoredUrlRotator(urlStore)),
+            new SessionDefinitionParser()));
+    }
+
     public SessionDefinitionRepository(@NonNull SessionDefinitionLoader loader) {
         this.loader = loader;
     }
