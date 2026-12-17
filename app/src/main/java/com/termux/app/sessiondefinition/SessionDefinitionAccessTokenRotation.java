@@ -4,13 +4,6 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.regex.Pattern;
 
-/**
- * Decides when the stored session-definition URL must move to the console's current access token.
- *
- * The console answers an HTTPS document fetch with the {@link #CURRENT_ACCESS_TOKEN_HEADER} header while the
- * previous token is still accepted during its migration period. This class replaces the {@code k} query value of
- * the stored URL with that token, and only when the response comes from the same host as the stored URL.
- */
 public final class SessionDefinitionAccessTokenRotation {
 
     public static final String CURRENT_ACCESS_TOKEN_HEADER = "X-Tdpm-Console-Current-Access-Token";
@@ -22,11 +15,7 @@ public final class SessionDefinitionAccessTokenRotation {
     private SessionDefinitionAccessTokenRotation() {
     }
 
-    /**
-     * Returns the stored URL with its {@code k} value replaced by {@code currentAccessToken}, or {@code null} when the
-     * stored URL must stay as it is. All other query parameters and the fragment are kept as they are.
-     */
-    public static String rotatedStoredUrl(String storedUrl, String responseUrl, String currentAccessToken) {
+        public static String rotatedStoredUrl(String storedUrl, String responseUrl, String currentAccessToken) {
         if (isNullOrEmpty(storedUrl) || isNullOrEmpty(responseUrl) || isNullOrEmpty(currentAccessToken)) {
             return null;
         }

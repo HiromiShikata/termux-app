@@ -27,7 +27,6 @@ public class HttpSessionDefinitionDocumentFetcherCurrentAccessTokenTest {
         }
     }
 
-    /** Serves one HTTP response on a loopback socket, optionally carrying the current access token header. */
     private static final class OneShotLoopbackServer implements AutoCloseable {
         private final ServerSocket serverSocket;
         private final Thread thread;
@@ -39,7 +38,6 @@ public class HttpSessionDefinitionDocumentFetcherCurrentAccessTokenTest {
                     BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                     String line;
                     while ((line = reader.readLine()) != null && !line.isEmpty()) {
-                        // drain request headers
                     }
                     byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
                     String head = "HTTP/1.1 200 OK\r\n"
@@ -51,7 +49,6 @@ public class HttpSessionDefinitionDocumentFetcherCurrentAccessTokenTest {
                     out.write(body);
                     out.flush();
                 } catch (IOException ignored) {
-                    // the client-side assertion reports any failure
                 }
             });
             thread.start();
