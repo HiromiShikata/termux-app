@@ -92,6 +92,7 @@ import com.termux.app.sessiondefinition.SessionDefinitionEntry;
 import com.termux.app.sessiondefinition.SessionDefinitionEntryMatcher;
 import com.termux.app.sessiondefinition.SessionDefinitionPlanner;
 import com.termux.app.sessiondefinition.SessionDefinitionRepository;
+import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
 import com.termux.app.sessiondefinition.SessionGroupingAutoRefresher;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
@@ -270,7 +271,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private TextView mJumpToCallingSessionCountBadge;
 
     private final SessionDefinitionRepository mSessionDefinitionRepository =
-        new SessionDefinitionRepository();
+        new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(this));
 
     private final OwnerCallInbox mOwnerCallInbox = new OwnerCallInbox();
 

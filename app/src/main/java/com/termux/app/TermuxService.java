@@ -24,6 +24,7 @@ import com.termux.app.ownercall.HttpOwnerCallFileTransport;
 import com.termux.app.ownercall.OwnerCallAlertBodyFetcher;
 import com.termux.app.ownercall.OwnerCallFileUrlResolver;
 import com.termux.app.sessiondefinition.SessionDefinitionRepository;
+import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.appopen.AppOpenTagController;
@@ -135,7 +136,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private CallToUserAlertLedger mCallToUserAlertLedger;
 
-    private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository = new SessionDefinitionRepository();
+    private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository = new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(this));
     private final OwnerCallFileUrlResolver mOwnerCallFileUrlResolver =
         new OwnerCallFileUrlResolver(mCallToUserAlertDefinitionRepository);
     private final ScheduledExecutorService mOwnerCallAlertExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {

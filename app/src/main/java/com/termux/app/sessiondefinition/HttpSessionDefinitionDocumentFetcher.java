@@ -16,6 +16,16 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
     private static final int CONNECT_TIMEOUT_MILLIS = 15000;
     private static final int READ_TIMEOUT_MILLIS = 15000;
 
+    private final SessionDefinitionCurrentAccessTokenListener currentAccessTokenListener;
+
+    public HttpSessionDefinitionDocumentFetcher() {
+        this(null);
+    }
+
+    public HttpSessionDefinitionDocumentFetcher(SessionDefinitionCurrentAccessTokenListener currentAccessTokenListener) {
+        this.currentAccessTokenListener = currentAccessTokenListener;
+    }
+
     @Override
     public String fetch(String url) throws IOException {
         URL parsedUrl;
@@ -41,6 +51,12 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
             int responseCode = connection.getResponseCode();
             if (responseCode != HttpURLConnection.HTTP_OK) {
                 throw new IOException(unexpectedResponseMessage(responseCode, url));
+            }
+
+            String currentAccessToken = connection.getHeaderField(
+                SessionDefinitionAccessTokenRotation.CURRENT_ACCESS_TOKEN_HEADER);
+            if (currentAccessToken != null && currentAccessTokenListener != null) {
+                currentAccessTokenListener.onCurrentAccessTokenReceived(connection.getURL().toString(), currentAccessToken);
             }
 
             try (InputStream inputStream = connection.getInputStream()) {
