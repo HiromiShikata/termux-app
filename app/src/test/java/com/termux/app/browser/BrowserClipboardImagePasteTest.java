@@ -87,6 +87,50 @@ public class BrowserClipboardImagePasteTest {
     }
 
     @Test
+    public void extractImageMimeTypeAcceptsOnlyPlainImageMimeTypes() {
+        String[][] cases = {
+            {"image/png", "image/png"},
+            {"IMAGE/PNG", "IMAGE/PNG"},
+            {"image/svg+xml", "image/svg+xml"},
+            {"image/vnd.ms-photo", "image/vnd.ms-photo"},
+            {"image/png;charset=utf-8", null},
+            {"image/png\n", null},
+            {"image/", null},
+            {"text/plain", null},
+        };
+        for (String[] c : cases) {
+            ClipData clipData = new ClipData(
+                new ClipDescription("case", new String[]{c[0]}),
+                new ClipData.Item("x"));
+            Assert.assertEquals("mime type input: " + c[0],
+                c[1], BrowserClipboardImagePaste.extractImageMimeType(clipData));
+        }
+    }
+
+    @Test
+    public void extractImageMimeTypeRejectsMimeTypeThatWouldBreakOutOfScriptLiteral() {
+        String[] injected = {
+            "image/png';alert(1);//",
+            "image/png\"",
+            "image/png\\",
+        };
+        for (String mimeType : injected) {
+            ClipData clipData = new ClipData(
+                new ClipDescription("injected", new String[]{mimeType}),
+                new ClipData.Item("x"));
+            Assert.assertNull("injected mime type must not be accepted: " + mimeType,
+                BrowserClipboardImagePaste.extractImageMimeType(clipData));
+        }
+    }
+
+    @Test
+    public void buildPasteScriptEmbedsDataUrlAsEscapedJavaScriptStringLiteral() {
+        String script = BrowserClipboardImagePaste.buildPasteScript("data:image/png;base64,A'B\"C");
+        Assert.assertTrue("the data URL must be a double-quoted JavaScript string literal with quotes escaped",
+            script.contains("var u=\"data:image/png;base64,A'B\\\"C\";"));
+    }
+
+    @Test
     public void pasteIfImageInClipboardReturnsFalseWhenClipboardIsEmpty() {
         Context context = RuntimeEnvironment.getApplication();
         ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
