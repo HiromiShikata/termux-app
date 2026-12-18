@@ -124,6 +124,24 @@ public class BrowserClipboardImagePasteTest {
     }
 
     @Test
+    public void toJavaScriptStringLiteralEscapesCharactersThatCanEndOrAlterTheLiteral() {
+        String[][] cases = {
+            {"plain", "\"plain\""},
+            {"a\"b", "\"a\\\"b\""},
+            {"a\\b", "\"a\\\\b\""},
+            {"a'b", "\"a'b\""},
+            {"line\nbreak", "\"line\\nbreak\""},
+            {"tab\there", "\"tab\\there\""},
+            {"nul\u0001", "\"nul\\u0001\""},
+            {"sep x", "\"sep\\u2028x\""},
+        };
+        for (String[] c : cases) {
+            Assert.assertEquals("input: " + c[0],
+                c[1], BrowserClipboardImagePaste.toJavaScriptStringLiteral(c[0]));
+        }
+    }
+
+    @Test
     public void buildPasteScriptEmbedsDataUrlAsEscapedJavaScriptStringLiteral() {
         String script = BrowserClipboardImagePaste.buildPasteScript("data:image/png;base64,A'B\"C");
         Assert.assertTrue("the data URL must be a double-quoted JavaScript string literal with quotes escaped",
