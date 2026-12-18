@@ -19,10 +19,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 public final class BrowserClipboardImagePaste {
 
     private static final Executor sBackgroundExecutor = Executors.newSingleThreadExecutor();
+
+    private static final Pattern IMAGE_MIME_TYPE_PATTERN = Pattern.compile("^image/[a-z0-9.+-]+$");
 
     private BrowserClipboardImagePaste() {
     }
@@ -59,7 +62,7 @@ public final class BrowserClipboardImagePaste {
         if (desc == null) return null;
         for (int i = 0; i < desc.getMimeTypeCount(); i++) {
             String mimeType = desc.getMimeType(i);
-            if (mimeType != null && mimeType.startsWith("image/")) {
+            if (mimeType != null && IMAGE_MIME_TYPE_PATTERN.matcher(mimeType).matches()) {
                 return mimeType;
             }
         }
@@ -70,7 +73,7 @@ public final class BrowserClipboardImagePaste {
     static String buildPasteScript(@NonNull String dataUrl) {
         return "(function(){"
             + "try{"
-            + "var u='" + dataUrl + "';"
+            + "var u=" + toJavaScriptStringLiteral(dataUrl) + ";"
             + "var m=u.substring(5,u.indexOf(';'));"
             + "var e=m.indexOf('/')>-1?m.split('/')[1]:'png';"
             + "var b=atob(u.split(',')[1]);"
@@ -83,6 +86,38 @@ public final class BrowserClipboardImagePaste {
             + "(document.activeElement||document.body).dispatchEvent(ev);"
             + "}catch(ex){console.error('[TermuxBrowser] clipboard image paste: '+ex);}"
             + "})();";
+    }
+
+    @NonNull
+    static String toJavaScriptStringLiteral(@NonNull String value) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"':
+                    sb.append("\\\"");
+                    break;
+                case '\\':
+                    sb.append("\\\\");
+                    break;
+                case '\n':
+                    sb.append("\\n");
+                    break;
+                case '\r':
+                    sb.append("\\r");
+                    break;
+                case '\t':
+                    sb.append("\\t");
+                    break;
+                default:
+                    if (c < 0x20 || c == 0x2028 || c == 0x2029) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+            }
+        }
+        return sb.append('"').toString();
     }
 
     @Nullable
