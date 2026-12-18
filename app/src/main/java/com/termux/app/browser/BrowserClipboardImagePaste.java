@@ -25,8 +25,7 @@ public final class BrowserClipboardImagePaste {
 
     private static final Executor sBackgroundExecutor = Executors.newSingleThreadExecutor();
 
-    private static final Pattern IMAGE_MIME_TYPE_PATTERN =
-        Pattern.compile("^image/[a-z0-9.+-]+$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMAGE_MIME_TYPE_PATTERN = Pattern.compile("^image/[a-z0-9.+-]+$");
 
     private BrowserClipboardImagePaste() {
     }

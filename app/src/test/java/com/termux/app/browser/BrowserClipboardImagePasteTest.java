@@ -90,7 +90,7 @@ public class BrowserClipboardImagePasteTest {
     public void extractImageMimeTypeAcceptsOnlyPlainImageMimeTypes() {
         String[][] cases = {
             {"image/png", "image/png"},
-            {"IMAGE/PNG", "IMAGE/PNG"},
+            {"IMAGE/PNG", null},
             {"image/svg+xml", "image/svg+xml"},
             {"image/vnd.ms-photo", "image/vnd.ms-photo"},
             {"image/png;charset=utf-8", null},
