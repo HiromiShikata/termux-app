@@ -44,6 +44,9 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
         }
         HttpURLConnection connection = (HttpURLConnection) urlConnection;
         try {
+            if (currentAccessTokenListener != null) {
+                currentAccessTokenListener.onFetchStarted(url);
+            }
             connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
             connection.setReadTimeout(READ_TIMEOUT_MILLIS);
             connection.setRequestMethod("GET");

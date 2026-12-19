@@ -32,6 +32,8 @@ public final class SessionDefinitionRepository {
 
     private final SessionDefinitionLoader loader;
 
+    private final Object stateLock = new Object();
+
     private interface InFlightWaiter {
         void onLoaded(@NonNull SessionDefinitionLoadResult fetchedResult);
         void onFailed(@NonNull Exception exception);
@@ -65,39 +67,50 @@ public final class SessionDefinitionRepository {
 
     @NonNull
     public List<SessionDefinitionEntry> getCachedEntries() {
-        return result.getEntries();
+        synchronized (stateLock) {
+            return result.getEntries();
+        }
     }
 
     public boolean isLoaded() {
-        return loaded;
+        synchronized (stateLock) {
+            return loaded;
+        }
     }
 
     public boolean isLoading() {
-        return loading;
+        synchronized (stateLock) {
+            return loading;
+        }
     }
 
     public void load(@NonNull String baseUrl, @NonNull OnEntriesLoadedListener listener) {
         if (baseUrl.isEmpty()) {
             return;
         }
-        if (loaded) {
-            listener.onEntriesLoaded();
-            return;
-        }
-        inFlightWaiters.add(new InFlightWaiter() {
-            @Override
-            public void onLoaded(@NonNull SessionDefinitionLoadResult fetchedResult) {
-                listener.onEntriesLoaded();
-            }
+        boolean notifyImmediately;
+        synchronized (stateLock) {
+            notifyImmediately = loaded;
+            if (!loaded) {
+                inFlightWaiters.add(new InFlightWaiter() {
+                    @Override
+                    public void onLoaded(@NonNull SessionDefinitionLoadResult fetchedResult) {
+                        listener.onEntriesLoaded();
+                    }
 
-            @Override
-            public void onFailed(@NonNull Exception exception) {
+                    @Override
+                    public void onFailed(@NonNull Exception exception) {
+                    }
+                });
+                if (loading && baseUrl.equals(inFlightBaseUrl)) {
+                    return;
+                }
+                startFetch(baseUrl);
             }
-        });
-        if (loading && baseUrl.equals(inFlightBaseUrl)) {
-            return;
         }
-        startFetch(baseUrl);
+        if (notifyImmediately) {
+            listener.onEntriesLoaded();
+        }
     }
 
     private void startFetch(@NonNull String baseUrl) {
@@ -125,38 +138,52 @@ public final class SessionDefinitionRepository {
     }
 
     private void finishSuccessfulLoad(@NonNull SessionDefinitionLoadResult fetchedResult) {
-        if (fetchedResult.hasFailedGroups()) {
-            List<SessionDefinitionEntry> mergedEntries = new ArrayList<>();
-            for (SessionDefinitionEntry entry : fetchedResult.getEntries()) {
-                if (!fetchedResult.getFailedGroupLabels().contains(entry.getGroupLabel())) {
-                    mergedEntries.add(entry);
+        List<InFlightWaiter> waiters;
+        SessionDefinitionLoadResult resultToNotify;
+        synchronized (stateLock) {
+            if (fetchedResult.hasFailedGroups()) {
+                List<SessionDefinitionEntry> mergedEntries = new ArrayList<>();
+                for (SessionDefinitionEntry entry : fetchedResult.getEntries()) {
+                    if (!fetchedResult.getFailedGroupLabels().contains(entry.getGroupLabel())) {
+                        mergedEntries.add(entry);
+                    }
                 }
-            }
-            for (SessionDefinitionEntry entry : result.getEntries()) {
-                if (fetchedResult.getFailedGroupLabels().contains(entry.getGroupLabel())) {
-                    mergedEntries.add(entry);
+                for (SessionDefinitionEntry entry : result.getEntries()) {
+                    if (fetchedResult.getFailedGroupLabels().contains(entry.getGroupLabel())) {
+                        mergedEntries.add(entry);
+                    }
                 }
+                result = new SessionDefinitionLoadResult(mergedEntries, fetchedResult.getTotalGroupCount(),
+                    fetchedResult.getFailedGroupLabels());
+            } else {
+                result = fetchedResult;
             }
-            result = new SessionDefinitionLoadResult(mergedEntries, fetchedResult.getTotalGroupCount(),
-                fetchedResult.getFailedGroupLabels());
-        } else {
-            result = fetchedResult;
+            loaded = true;
+            loading = false;
+            inFlightBaseUrl = null;
+            resultToNotify = result;
+            waiters = takeInFlightWaiters();
         }
-        loaded = true;
-        notifyInFlightWaiters(result, null);
-        loading = false;
-        inFlightBaseUrl = null;
+        notifyInFlightWaiters(waiters, resultToNotify, null);
     }
 
     private void finishFailedLoad(@NonNull Exception exception) {
-        loading = false;
-        inFlightBaseUrl = null;
-        notifyInFlightWaiters(null, exception);
+        List<InFlightWaiter> waiters;
+        synchronized (stateLock) {
+            loading = false;
+            inFlightBaseUrl = null;
+            waiters = takeInFlightWaiters();
+        }
+        notifyInFlightWaiters(waiters, null, exception);
     }
 
-    private void notifyInFlightWaiters(SessionDefinitionLoadResult fetchedResult, Exception exception) {
+    private List<InFlightWaiter> takeInFlightWaiters() {
         List<InFlightWaiter> waiters = new ArrayList<>(inFlightWaiters);
         inFlightWaiters.clear();
+        return waiters;
+    }
+
+    private void notifyInFlightWaiters(List<InFlightWaiter> waiters, SessionDefinitionLoadResult fetchedResult, Exception exception) {
         for (InFlightWaiter waiter : waiters) {
             if (exception == null) {
                 waiter.onLoaded(fetchedResult);
@@ -172,25 +199,28 @@ public final class SessionDefinitionRepository {
 
     public void loadForRebuild(@NonNull String baseUrl, boolean forceRefresh, @NonNull OnEntriesReadyListener onEntriesReady, @NonNull OnLoadFailedListener onLoadFailed) {
         Handler mainThreadHandler = new Handler(Looper.getMainLooper());
-        if (loaded && !forceRefresh) {
-            mainThreadHandler.post(() -> onEntriesReady.onEntriesReady(result));
-            return;
-        }
-        InFlightWaiter waiter = new InFlightWaiter() {
-            @Override
-            public void onLoaded(@NonNull SessionDefinitionLoadResult fetchedResult) {
-                onEntriesReady.onEntriesReady(fetchedResult);
+        synchronized (stateLock) {
+            if (loaded && !forceRefresh) {
+                SessionDefinitionLoadResult cachedResult = result;
+                mainThreadHandler.post(() -> onEntriesReady.onEntriesReady(cachedResult));
+                return;
             }
+            InFlightWaiter waiter = new InFlightWaiter() {
+                @Override
+                public void onLoaded(@NonNull SessionDefinitionLoadResult fetchedResult) {
+                    onEntriesReady.onEntriesReady(fetchedResult);
+                }
 
-            @Override
-            public void onFailed(@NonNull Exception exception) {
-                onLoadFailed.onLoadFailed(exception);
+                @Override
+                public void onFailed(@NonNull Exception exception) {
+                    onLoadFailed.onLoadFailed(exception);
+                }
+            };
+            inFlightWaiters.add(waiter);
+            if (loading && baseUrl.equals(inFlightBaseUrl)) {
+                return;
             }
-        };
-        inFlightWaiters.add(waiter);
-        if (loading && baseUrl.equals(inFlightBaseUrl)) {
-            return;
+            startFetch(baseUrl);
         }
-        startFetch(baseUrl);
     }
 }
