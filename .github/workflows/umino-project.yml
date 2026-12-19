@@ -43,8 +43,7 @@ jobs:
        !(github.event_name == 'issues' &&
          github.event.action == 'opened' &&
          vars.BOARD_AUTO_ADD == 'true' &&
-         github.event.issue.user.type != 'Bot' &&
-         contains(github.event.issue.assignees.*.login, 'HiromiShikata')))
+         github.event.issue.user.type != 'Bot'))
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -158,34 +157,46 @@ jobs:
           ENTITY_TYPE=$(echo "$EVENT_NAME" | grep -q "pull_request" && echo "pullRequest" || echo "issue")
           NUMBER=$(echo "$EVENT_NAME" | grep -q "pull_request" && echo "$PR_NUMBER" || echo "$ISSUE_NUMBER")
 
-          QUERY_DATA='{ "query": "query { repository(owner: \"'$OWNER'\", name: \"'$REPO'\") { '${ENTITY_TYPE}'(number: '$NUMBER') { projectItems(first: 10) { nodes { id } } } } }" }'
-          RESPONSE=$(curl -X POST -H "Authorization: Bearer $GH_PROJECT_TOKEN" -H "Content-Type: application/json" --data "$QUERY_DATA" https://api.github.com/graphql)
+          QUERY='query($owner: String!, $name: String!, $number: Int!, $cursor: String) { repository(owner: $owner, name: $name) { '"$ENTITY_TYPE"'(number: $number) { projectItems(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { id project { id } } } } } }'
+          ITEM_ID=""
+          CURSOR=""
+          while [ -z "$ITEM_ID" ]; do
+            VARIABLES=$(jq -nc --arg owner "$OWNER" --arg name "$REPO" --argjson number "$NUMBER" --arg cursor "$CURSOR" '{owner: $owner, name: $name, number: $number} + (if $cursor == "" then {} else {cursor: $cursor} end)')
+            QUERY_DATA=$(jq -nc --arg query "$QUERY" --argjson variables "$VARIABLES" '{query: $query, variables: $variables}')
+            RESPONSE=$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $GH_PROJECT_TOKEN" -H "Content-Type: application/json" --data "$QUERY_DATA" https://api.github.com/graphql) || {
+              echo "Error in GraphQL query"
+              echo "GraphQL Response: $RESPONSE"
+              exit 1
+            }
+            if ! echo "$RESPONSE" | jq -e '.data' > /dev/null || echo "$RESPONSE" | jq -e 'has("errors")' > /dev/null; then
+              echo "Error in GraphQL query"
+              echo "GraphQL Response: $RESPONSE"
+              exit 1
+            fi
+            ITEM_ID=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" --arg project "$PROJECT_V2_ID" '.data.repository[$entity].projectItems.nodes[] | select(.project.id == $project) | .id' | head -n 1)
+            HAS_NEXT_PAGE=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" '.data.repository[$entity].projectItems.pageInfo.hasNextPage')
+            CURSOR=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" '.data.repository[$entity].projectItems.pageInfo.endCursor')
+            if [ -z "$ITEM_ID" ] && [ "$HAS_NEXT_PAGE" != "true" ]; then
+              break
+            fi
+          done
 
-          if echo $RESPONSE | grep -q "errors"; then
-            echo "Error in GraphQL query"
-            echo "GraphQL Response: $RESPONSE"
-            exit 1
-          fi
-
-          if [ "$ENTITY_TYPE" = "pullRequest" ]; then
-            ITEM_ID=$(echo $RESPONSE | jq -r '.data.repository.pullRequest.projectItems.nodes[0].id')
-          else
-            ITEM_ID=$(echo $RESPONSE | jq -r '.data.repository.issue.projectItems.nodes[0].id')
-          fi
-
-          if [ "$ITEM_ID" = "null" ] || [ -z "$ITEM_ID" ]; then
-            echo "No valid item ID found, cannot proceed"
+          if [ -z "$ITEM_ID" ]; then
+            echo "No item of the selected project board, cannot proceed"
             exit 1
           fi
 
           CLEAR_FIELD_DATA="{\"query\":\"mutation { clearProjectV2ItemFieldValue(input: {projectId: \\\"$PROJECT_V2_ID\\\", fieldId: \\\"$CLEAR_FIELD_ID\\\", itemId: \\\"$ITEM_ID\\\"}) { clientMutationId }}\"}"
-          CLEAR_RESPONSE=$(curl --request POST \
+          CLEAR_RESPONSE=$(curl --fail-with-body -sS --request POST \
             --url https://api.github.com/graphql \
             --header "Authorization: Bearer $GH_PROJECT_TOKEN" \
             --header "Content-Type: application/json" \
-            --data "$CLEAR_FIELD_DATA")
-
-          if echo $CLEAR_RESPONSE | grep -q "errors"; then
+            --data "$CLEAR_FIELD_DATA") || {
+            echo "Error in clearing field"
+            echo "Clear Field Response: $CLEAR_RESPONSE"
+            exit 1
+          }
+          if echo "$CLEAR_RESPONSE" | grep -q "errors" || ! echo "$CLEAR_RESPONSE" | jq -e '.data.clearProjectV2ItemFieldValue' > /dev/null; then
             echo "Error in clearing field"
             echo "Clear Field Response: $CLEAR_RESPONSE"
             exit 1
@@ -404,7 +415,7 @@ jobs:
       - name: Generate linked-issues app token
         id: linked-issues-app-token
         if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
@@ -415,7 +426,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         id: linked-issues-checkout
         if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -428,7 +439,7 @@ jobs:
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
-          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
         working-directory: base
         env:
