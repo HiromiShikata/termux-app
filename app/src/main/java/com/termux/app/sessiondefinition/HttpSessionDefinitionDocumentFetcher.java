@@ -44,8 +44,9 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
         }
         HttpURLConnection connection = (HttpURLConnection) urlConnection;
         try {
+            String fetchStartStoredUrl = null;
             if (currentAccessTokenListener != null) {
-                currentAccessTokenListener.onFetchStarted(url);
+                fetchStartStoredUrl = currentAccessTokenListener.onFetchStarted(url);
             }
             connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
             connection.setReadTimeout(READ_TIMEOUT_MILLIS);
@@ -59,7 +60,8 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
             String currentAccessToken = connection.getHeaderField(
                 SessionDefinitionAccessTokenRotation.CURRENT_ACCESS_TOKEN_HEADER);
             if (currentAccessToken != null && currentAccessTokenListener != null) {
-                currentAccessTokenListener.onCurrentAccessTokenReceived(connection.getURL().toString(), currentAccessToken);
+                currentAccessTokenListener.onCurrentAccessTokenReceived(
+                    connection.getURL().toString(), currentAccessToken, fetchStartStoredUrl);
             }
 
             try (InputStream inputStream = connection.getInputStream()) {
