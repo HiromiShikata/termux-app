@@ -28,12 +28,46 @@ public class SessionDefinitionStoredUrlRotatorTest {
     @Test
     public void currentAccessTokenFromSameHostIsPersistedIntoTheStoredUrl() {
         InMemoryUrlStore store = new InMemoryUrlStore("https://console.example.test:9443/a.json?k=OLD");
+        SessionDefinitionStoredUrlRotator rotator = new SessionDefinitionStoredUrlRotator(store);
 
-        new SessionDefinitionStoredUrlRotator(store)
-            .onCurrentAccessTokenReceived("https://console.example.test:9443/b.json", "NEW");
+        String fetchStartStoredUrl = rotator.onFetchStarted(store.storedUrl);
+
+        rotator.onCurrentAccessTokenReceived("https://console.example.test:9443/b.json", "NEW",
+            fetchStartStoredUrl);
 
         Assert.assertEquals("https://console.example.test:9443/a.json?k=NEW", store.storedUrl);
         Assert.assertEquals(1, store.writeCount);
+    }
+
+    @Test
+    public void staleResponseDoesNotReplaceNewerStoredUrlOnTheSameHost() {
+        String[][] fetchStartStoredUrlAndResponse = {
+            {"https://console.example.test:9443/a.json?k=OLD",
+                "https://console.example.test:9443/a.json?k=NEW",
+                "https://console.example.test:9443/a.json?k=OLD", "OLD"},
+            {"https://console.example.test:9443/a.json?k=OLD",
+                "https://console.example.test:9443/a.json?k=NEW",
+                "https://console.example.test:9443/b.json", "NEW"},
+            {"https://console.example.test:9443/old.json",
+                "https://console.example.test:9443/new.json?k=NEW",
+                "https://console.example.test:9443/old.json", "OLD"},
+            {"https://console.example.test:9443/a.json?view=old",
+                "https://console.example.test:9443/a.json?k=NEW&view=new",
+                "https://console.example.test:9443/a.json?view=old", "OLD"},
+        };
+        for (String[] testCase : fetchStartStoredUrlAndResponse) {
+            InMemoryUrlStore store = new InMemoryUrlStore(testCase[0]);
+            SessionDefinitionStoredUrlRotator rotator = new SessionDefinitionStoredUrlRotator(store);
+
+            String fetchStartStoredUrl = rotator.onFetchStarted(testCase[0]);
+            store.setStoredUrl(testCase[1]);
+            int writesBeforeResponse = store.writeCount;
+
+            rotator.onCurrentAccessTokenReceived(testCase[2], testCase[3], fetchStartStoredUrl);
+
+            Assert.assertEquals(testCase[1], store.storedUrl);
+            Assert.assertEquals(writesBeforeResponse, store.writeCount);
+        }
     }
 
     @Test

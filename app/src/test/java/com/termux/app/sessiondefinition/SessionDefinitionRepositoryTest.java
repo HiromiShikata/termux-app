@@ -325,6 +325,25 @@ public class SessionDefinitionRepositoryTest {
     }
 
     @Test
+    public void forcedLoadRegisteredDuringCompletionStartsFreshFetchAndNotifiesItsListener() throws Exception {
+        SequencedBlockingFetcher fetcher = new SequencedBlockingFetcher(1);
+        SessionDefinitionRepository repository = repositoryWith(fetcher);
+        AtomicInteger secondListenerCalls = new AtomicInteger();
+
+        repository.loadForRebuild(INDEX_URL, true, result -> {
+            repository.loadForRebuild(INDEX_URL, true,
+                secondResult -> secondListenerCalls.incrementAndGet(), exception -> {});
+        }, exception -> {});
+        assertTrue(fetcher.blockedIndexFetchStarted.await(5, TimeUnit.SECONDS));
+
+        fetcher.releaseBlockedIndexFetch.countDown();
+        flushMainLooper();
+
+        assertEquals(2, fetcher.fetchCount(INDEX_URL));
+        assertEquals(1, secondListenerCalls.get());
+    }
+
+    @Test
     public void requestForDifferentUrlReplacesTheInFlightRequestForAllWaiters() throws Exception {
         String secondIndexUrl = "https://example.test/other/index.json";
         UrlSwitchBlockingFetcher fetcher = new UrlSwitchBlockingFetcher(secondIndexUrl);

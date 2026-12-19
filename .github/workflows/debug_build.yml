@@ -228,7 +228,13 @@ jobs:
               exit_on_error "Failed to stage stable-named APK for '$abi'."
             fi
           done
-          cp "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_sha256sums" "$STABLE_DIR/termux-app_sha256sums"
+          (cd "$STABLE_DIR"; sha256sum \
+            termux-app_universal.apk \
+            termux-app_arm64-v8a.apk \
+            termux-app_armeabi-v7a.apk \
+            termux-app_x86_64.apk \
+            termux-app_x86.apk \
+            > termux-app_sha256sums)
 
           RECENT_TAGS_FILE="$RUNNER_TEMP/recent-release-tags-$RELEASE_TAG.txt"
           if ! gh release list --exclude-drafts --limit 10 --json tagName --jq '.[].tagName' > "$RECENT_TAGS_FILE"; then

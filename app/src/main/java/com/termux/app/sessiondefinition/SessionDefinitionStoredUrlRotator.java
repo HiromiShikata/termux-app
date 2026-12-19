@@ -9,12 +9,28 @@ public final class SessionDefinitionStoredUrlRotator implements SessionDefinitio
     }
 
     @Override
+    public String onFetchStarted(String requestUrl) {
+        return urlStore.getStoredUrl();
+    }
+
+    @Override
     public void onCurrentAccessTokenReceived(String responseUrl, String currentAccessToken) {
+        rotateStoredUrl(responseUrl, currentAccessToken, urlStore.getStoredUrl());
+    }
+
+    @Override
+    public void onCurrentAccessTokenReceived(String responseUrl, String currentAccessToken,
+                                             String fetchStartStoredUrl) {
+        rotateStoredUrl(responseUrl, currentAccessToken,
+            fetchStartStoredUrl == null ? urlStore.getStoredUrl() : fetchStartStoredUrl);
+    }
+
+    private void rotateStoredUrl(String responseUrl, String currentAccessToken, String storedUrl) {
         String rotatedUrl = SessionDefinitionAccessTokenRotation.rotatedStoredUrl(
-            urlStore.getStoredUrl(), responseUrl, currentAccessToken);
+            storedUrl, responseUrl, currentAccessToken);
         if (rotatedUrl == null) {
             return;
         }
-        urlStore.setStoredUrl(rotatedUrl);
+        urlStore.compareAndSetStoredUrl(storedUrl, rotatedUrl);
     }
 }
