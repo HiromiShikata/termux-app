@@ -37,6 +37,25 @@ public class SessionDefinitionStoredUrlRotatorTest {
     }
 
     @Test
+    public void staleResponseDoesNotReplaceNewerStoredUrlOnTheSameHost() {
+        String[][] storedAndResponseUrls = {
+            {"https://console.example.test:9443/new.json?k=NEW",
+                "https://console.example.test:9443/old.json"},
+            {"https://console.example.test:9443/a.json?k=NEW&view=new",
+                "https://console.example.test:9443/a.json?view=old"},
+        };
+        for (String[] testCase : storedAndResponseUrls) {
+            InMemoryUrlStore store = new InMemoryUrlStore(testCase[0]);
+
+            new SessionDefinitionStoredUrlRotator(store)
+                .onCurrentAccessTokenReceived(testCase[1], "OLD");
+
+            Assert.assertEquals(testCase[0], store.storedUrl);
+            Assert.assertEquals(0, store.writeCount);
+        }
+    }
+
+    @Test
     public void unchangedOrForeignResponsesDoNotWriteTheStore() {
         String[][] storedResponseAndToken = {
             {"https://console.example.test:9443/a.json?k=SAME", "https://console.example.test:9443/a.json", "SAME"},
