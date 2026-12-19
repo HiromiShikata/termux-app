@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PR_NUMBER="${PR_NUMBER:-$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")}"
-run_json=$(gh run list --workflow umino-project.yml --commit "$HEAD_SHA" --event pull_request --limit 1 --json databaseId,status)
+run_json=$(gh run list --workflow umino-project.yml -R "$REPOSITORY" --commit "$HEAD_SHA" --event pull_request --limit 1 --json databaseId,status)
 run_id=$(jq -r '.[0].databaseId // empty' <<< "$run_json")
 if [[ -z "$run_id" ]]; then
   echo "No umino-project.yml run found for $HEAD_SHA; title recheck is not required"
