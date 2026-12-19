@@ -41,13 +41,21 @@ public class SessionDefinitionStoredUrlRotatorTest {
 
     @Test
     public void staleResponseDoesNotReplaceNewerStoredUrlOnTheSameHost() {
-        String[][] fetchStartAndStoredUrls = {
+        String[][] fetchStartStoredUrlAndResponse = {
+            {"https://console.example.test:9443/a.json?k=OLD",
+                "https://console.example.test:9443/a.json?k=NEW",
+                "https://console.example.test:9443/a.json?k=OLD", "OLD"},
+            {"https://console.example.test:9443/a.json?k=OLD",
+                "https://console.example.test:9443/a.json?k=NEW",
+                "https://console.example.test:9443/b.json", "NEW"},
             {"https://console.example.test:9443/old.json",
-                "https://console.example.test:9443/new.json?k=NEW"},
+                "https://console.example.test:9443/new.json?k=NEW",
+                "https://console.example.test:9443/old.json", "OLD"},
             {"https://console.example.test:9443/a.json?view=old",
-                "https://console.example.test:9443/a.json?k=NEW&view=new"},
+                "https://console.example.test:9443/a.json?k=NEW&view=new",
+                "https://console.example.test:9443/a.json?view=old", "OLD"},
         };
-        for (String[] testCase : fetchStartAndStoredUrls) {
+        for (String[] testCase : fetchStartStoredUrlAndResponse) {
             InMemoryUrlStore store = new InMemoryUrlStore(testCase[0]);
             SessionDefinitionStoredUrlRotator rotator = new SessionDefinitionStoredUrlRotator(store);
 
@@ -55,7 +63,7 @@ public class SessionDefinitionStoredUrlRotatorTest {
             store.setStoredUrl(testCase[1]);
             int writesBeforeResponse = store.writeCount;
 
-            rotator.onCurrentAccessTokenReceived(testCase[0], "OLD", fetchStartStoredUrl);
+            rotator.onCurrentAccessTokenReceived(testCase[2], testCase[3], fetchStartStoredUrl);
 
             Assert.assertEquals(testCase[1], store.storedUrl);
             Assert.assertEquals(writesBeforeResponse, store.writeCount);
