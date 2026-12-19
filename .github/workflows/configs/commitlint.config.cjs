@@ -3,6 +3,7 @@
 // Direct edits in downstream repositories will be overwritten by the next sync.
 // Update the source file in HiromiShikata/repositories-management instead.
 
+/* eslint no-undef: "off" -- CommonJS module object supplied by Node at load time */
 module.exports = {
   extends: ['@commitlint/config-conventional'],
   rules: {
