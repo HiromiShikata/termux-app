@@ -236,6 +236,22 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Checkout base revision checks
+        id: base-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base-checkout
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /.github/workflows/configs/
+            /.gitleaks.toml
+            /.gitleaksignore
       - name: Export base revision checks
         id: base-revision-export
         if: >-
@@ -243,25 +259,27 @@ jobs:
         continue-on-error: true
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_CHECKOUT_OUTCOME: ${{ steps.base-checkout.outcome }}
         run: |
           set -euo pipefail
-          git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA^{commit}" || {
-            echo "base commit $BASE_SHA is not available" >&2
+          if [ "$BASE_CHECKOUT_OUTCOME" != "success" ]; then
+            echo "base checkout did not succeed; failing closed" >&2
             exit 1
-          }
+          fi
+          base="$GITHUB_WORKSPACE/base-checkout"
+          if [ ! -d "$base" ]; then
+            echo "base checkout directory is missing" >&2
+            exit 1
+          fi
           root="$RUNNER_TEMP/base-revision"
           rm -rf "$root"
           mkdir -p "$root"
-          present=()
           for path in scripts .github/workflows/configs .gitleaks.toml .gitleaksignore; do
-            listing=$(git -C "$GITHUB_WORKSPACE" ls-tree -r --name-only "$BASE_SHA" -- "$path")
-            if [ -n "$listing" ]; then
-              present+=("$path")
+            if [ -e "$base/$path" ]; then
+              (cd "$base" && cp -a --parents "$path" "$root/")
             fi
           done
-          if [ "${#present[@]}" -gt 0 ]; then
-            git -C "$GITHUB_WORKSPACE" archive "$BASE_SHA" "${present[@]}" | tar -x -C "$root"
-          fi
+          rm -rf "$base"
           cat > "$RUNNER_TEMP/run-base-check.sh" <<'EOF'
           #!/usr/bin/env bash
           set -euo pipefail
