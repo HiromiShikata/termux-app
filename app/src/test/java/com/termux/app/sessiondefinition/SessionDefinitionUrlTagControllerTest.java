@@ -48,7 +48,7 @@ public class SessionDefinitionUrlTagControllerTest {
         executor.runAll();
         Assert.assertEquals(1, outcomes.size());
         Assert.assertEquals(SessionDefinitionUrlTagOutcome.ADOPTED, outcomes.get(0));
-        Assert.assertEquals("03419284", prefixes.get(0));
+        Assert.assertEquals("dda18a0e", prefixes.get(0));
         Assert.assertEquals(1, reloads[0]);
     }
 

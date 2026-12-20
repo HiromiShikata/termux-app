@@ -12,10 +12,11 @@ final class SessionDefinitionUrlTagTestSupport {
 
     static final String STORED_URL = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=stored&mode=prod";
     static final String CANDIDATE_URL = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=candidate&mode=prod";
-    static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.json";
+    static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.v4.json?k=candidate";
 
     static SessionDefinitionLoader loaderWithSuccessfulCandidate(RecordingFetcher fetcher) {
-        fetcher.documents.put(CANDIDATE_URL, "{\"projects\":[\"group\"]}");
+        fetcher.documents.put(CANDIDATE_URL,
+            "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"/in-tmux-by-human/group.v4.json?k=candidate\"}]}");
         fetcher.documents.put(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
         return new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());
     }

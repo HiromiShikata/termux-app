@@ -67,7 +67,7 @@ public class SessionDefinitionUrlTagAdoptionTest {
                 fetcher.documents.put(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL, "not json");
             } else {
                 fetcher.documents.put(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL,
-                    "{\"projects\":[\"group\"]}");
+                    "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"/in-tmux-by-human/group.v4.json?k=candidate\"}]}");
                 fetcher.failureUrls.add(SessionDefinitionUrlTagTestSupport.GROUP_URL);
             }
             SessionDefinitionLoader loader = new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());

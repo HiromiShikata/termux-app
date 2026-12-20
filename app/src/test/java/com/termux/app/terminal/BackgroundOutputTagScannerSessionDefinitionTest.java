@@ -26,7 +26,7 @@ public class BackgroundOutputTagScannerSessionDefinitionTest {
 
     private static final String STORED_URL = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=stored&mode=prod";
     private static final String CANDIDATE_URL = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=candidate&mode=prod";
-    private static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.json";
+    private static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.v4.json?k=candidate";
 
     private static final class Store implements SessionDefinitionUrlStore {
         private String url = STORED_URL;
@@ -46,7 +46,8 @@ public class BackgroundOutputTagScannerSessionDefinitionTest {
         private final Map<String, String> documents = new HashMap<>();
 
         Fetcher() {
-            documents.put(CANDIDATE_URL, "{\"projects\":[\"group\"]}");
+            documents.put(CANDIDATE_URL,
+                "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"/in-tmux-by-human/group.v4.json?k=candidate\"}]}");
             documents.put(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
         }
 
