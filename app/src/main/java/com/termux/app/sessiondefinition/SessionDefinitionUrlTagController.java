@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 public final class SessionDefinitionUrlTagController {
     public interface OutcomeRecorder {
@@ -31,11 +32,14 @@ public final class SessionDefinitionUrlTagController {
             urls = scanners.computeIfAbsent(sessionKey, ignored -> new SessionDefinitionUrlTagScanner()).newUrls(screenText);
         }
         for (String url : urls) {
-            executor.execute(() -> {
-                SessionDefinitionUrlTagOutcome outcome = adoption.adopt(url);
-                outcomeRecorder.record(outcome, SessionDefinitionUrlTagToken.sha256Prefix(url));
-                if (outcome == SessionDefinitionUrlTagOutcome.ADOPTED) reloadRequester.run();
-            });
+            try {
+                executor.execute(() -> {
+                    SessionDefinitionUrlTagOutcome outcome = adoption.adopt(url);
+                    outcomeRecorder.record(outcome, SessionDefinitionUrlTagToken.sha256Prefix(url));
+                    if (outcome == SessionDefinitionUrlTagOutcome.ADOPTED) reloadRequester.run();
+                });
+            } catch (RejectedExecutionException ignored) {
+            }
         }
     }
 
