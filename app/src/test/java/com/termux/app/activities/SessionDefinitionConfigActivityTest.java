@@ -237,12 +237,18 @@ public class SessionDefinitionConfigActivityTest {
     }
 
     @Test
-    public void saveButtonWithEmptyUrlClearsStoredUrl() {
+    public void changedEmptyUrlIsRejectedAndKeepsStoredUrl() {
         SessionDefinitionConfigActivity setupActivity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
             .create().start().resume().get();
         TermuxAppSharedPreferences setupPrefs = TermuxAppSharedPreferences.build(setupActivity, true);
         Assert.assertNotNull(setupPrefs);
         setupPrefs.setSessionDefinitionUrl("https://example.test/stored/index.json");
+        AtomicInteger validatorCalls = new AtomicInteger();
+        SessionDefinitionConfigActivity.urlValidator = url -> {
+            validatorCalls.incrementAndGet();
+            Assert.assertEquals("", url);
+            return SessionDefinitionUrlProbeResult.rejected("Empty URL");
+        };
 
         SessionDefinitionConfigActivity activity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
             .create().start().resume().get();
@@ -251,7 +257,39 @@ public class SessionDefinitionConfigActivityTest {
 
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity, true);
         Assert.assertNotNull(prefs);
+        Assert.assertEquals(1, validatorCalls.get());
+        Assert.assertEquals("https://example.test/stored/index.json", prefs.getSessionDefinitionUrl());
+        Assert.assertFalse(activity.isFinishing());
+        TextView status = activity.findViewById(R.id.session_definition_config_status);
+        Assert.assertTrue(status.getText().toString().startsWith("Not saved."));
+        Assert.assertTrue(status.getText().toString().contains("Empty URL"));
+    }
+
+    @Test
+    public void unchangedEmptyUrlPersistsIntervalWithoutCallingValidator() {
+        AtomicInteger validatorCalls = new AtomicInteger();
+        SessionDefinitionConfigActivity.urlValidator = url -> {
+            validatorCalls.incrementAndGet();
+            return SessionDefinitionUrlProbeResult.rejected("unexpected");
+        };
+        SessionDefinitionConfigActivity setupActivity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        TermuxAppSharedPreferences setupPrefs = TermuxAppSharedPreferences.build(setupActivity, true);
+        Assert.assertNotNull(setupPrefs);
+        setupPrefs.setSessionDefinitionUrl("");
+
+        SessionDefinitionConfigActivity activity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        ((EditText) activity.findViewById(R.id.session_definition_url_input)).setText("");
+        ((EditText) activity.findViewById(R.id.session_definition_reload_interval_input)).setText("17");
+        activity.findViewById(R.id.session_definition_config_save_button).performClick();
+
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity, true);
+        Assert.assertNotNull(prefs);
+        Assert.assertEquals(0, validatorCalls.get());
         Assert.assertEquals("", prefs.getSessionDefinitionUrl());
+        Assert.assertEquals(17, prefs.getSessionDefinitionReloadIntervalMinutes());
+        Assert.assertTrue(activity.isFinishing());
     }
 
     @Test

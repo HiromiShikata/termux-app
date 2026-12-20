@@ -91,12 +91,38 @@ public class SessionDefinitionUrlProbeTest {
         Assert.assertTrue(result.getFailureDescription().startsWith("Invalid session definition:"));
     }
 
+    @Test
+    public void probeRejectsEmptyUrlWithoutCallingFetcher() {
+        SessionDefinitionUrlProbeResult result = probe("", () -> {
+            Assert.fail("fetcher called");
+            return null;
+        });
+
+        Assert.assertFalse(result.isAccepted());
+        Assert.assertEquals("Empty URL", result.getFailureDescription());
+    }
+
+    @Test
+    public void probeRejectsWhitespaceOnlyUrlWithoutCallingFetcher() {
+        SessionDefinitionUrlProbeResult result = probe("  \t\n  ", () -> {
+            Assert.fail("fetcher called");
+            return null;
+        });
+
+        Assert.assertFalse(result.isAccepted());
+        Assert.assertEquals("Empty URL", result.getFailureDescription());
+    }
+
     private SessionDefinitionUrlProbeResult probe(FetchAction action) {
+        return probe(INDEX_URL, action);
+    }
+
+    private SessionDefinitionUrlProbeResult probe(String url, FetchAction action) {
         SessionDefinitionUrlValidator validator = new SessionDefinitionUrlProbe(
             new FakeFetcher(action),
             new SessionDefinitionParser());
         try {
-            return validator.probe(INDEX_URL);
+            return validator.probe(url);
         } catch (RuntimeException exception) {
             Assert.fail("probe threw " + exception.getClass().getSimpleName());
             return null;
