@@ -2,6 +2,7 @@ package com.termux.app.terminal;
 
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.diagnostics.DiagnosticsRequestTagController;
+import com.termux.app.sessiondefinition.SessionDefinitionUrlTagController;
 
 /**
  * Feeds a session's terminal transcript to the output tags that MUST be detected for every session,
@@ -23,13 +24,22 @@ public final class BackgroundOutputTagScanner {
     private final CallToUserTagController callToUserTagController;
     private final UpdateTagUpdateController updateTagUpdateController;
     private final DiagnosticsRequestTagController diagnosticsRequestTagController;
+    private final SessionDefinitionUrlTagController sessionDefinitionUrlTagController;
 
     public BackgroundOutputTagScanner(CallToUserTagController callToUserTagController,
                                       UpdateTagUpdateController updateTagUpdateController,
                                       DiagnosticsRequestTagController diagnosticsRequestTagController) {
+        this(callToUserTagController, updateTagUpdateController, diagnosticsRequestTagController, null);
+    }
+
+    public BackgroundOutputTagScanner(CallToUserTagController callToUserTagController,
+                                      UpdateTagUpdateController updateTagUpdateController,
+                                      DiagnosticsRequestTagController diagnosticsRequestTagController,
+                                      SessionDefinitionUrlTagController sessionDefinitionUrlTagController) {
         this.callToUserTagController = callToUserTagController;
         this.updateTagUpdateController = updateTagUpdateController;
         this.diagnosticsRequestTagController = diagnosticsRequestTagController;
+        this.sessionDefinitionUrlTagController = sessionDefinitionUrlTagController;
     }
 
     /**
@@ -59,5 +69,8 @@ public final class BackgroundOutputTagScanner {
 
         if (diagnosticsRequestTagController != null)
             diagnosticsRequestTagController.onSessionTextChanged(sessionKey, transcript);
+
+        if (sessionDefinitionUrlTagController != null)
+            sessionDefinitionUrlTagController.onSessionTextChanged(sessionKey, transcript);
     }
 }

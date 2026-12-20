@@ -639,7 +639,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         BackgroundOutputTagScanner scanner = new BackgroundOutputTagScanner(
             mActivity.getCallToUserTagController(),
             mActivity.getUpdateTagUpdateController(),
-            mDiagnosticsRequestTagController);
+            mDiagnosticsRequestTagController,
+            mActivity.getTermuxService() == null ? null : mActivity.getTermuxService().getSessionDefinitionUrlTagController());
         TimeZone timeZone = TimeZone.getDefault();
         statuslineParseHandler().post(() -> {
             List<ParsedStatuslineUpdate> updates =
@@ -998,6 +999,9 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
         if (mActivity.getCallToUserTagController() != null)
             mActivity.getCallToUserTagController().forgetSession(finishedSession.mHandle);
+
+        if (service.getSessionDefinitionUrlTagController() != null)
+            service.getSessionDefinitionUrlTagController().forgetSession(finishedSession.mHandle);
 
         if (finishedSession.mHandle != null) {
             mBackgroundOutputScanGate.forget(finishedSession.mHandle);
