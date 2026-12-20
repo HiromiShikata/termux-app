@@ -39,6 +39,8 @@ public final class SessionDefinitionUrlTagController {
                     if (outcome == SessionDefinitionUrlTagOutcome.ADOPTED) reloadRequester.run();
                 });
             } catch (RejectedExecutionException ignored) {
+                outcomeRecorder.record(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN,
+                    SessionDefinitionUrlTagToken.sha256Prefix(url));
             }
         }
     }
