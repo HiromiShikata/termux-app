@@ -33,6 +33,20 @@ public class DisplayedSessionCallScanTickTest {
     }
 
     @Test
+    public void theScanKeepsRunningEveryIntervalWithNoActivityInvolved() {
+        AtomicInteger refreshCount = new AtomicInteger();
+        Runnable refreshAction = refreshCount::incrementAndGet;
+        DisplayedSessionCallScanTick tick = new DisplayedSessionCallScanTick(
+            new Handler(Looper.getMainLooper()), () -> 100L, refreshAction,
+            "DisplayedSessionCallScanTickTest");
+
+        tick.start();
+        shadowOf(Looper.getMainLooper()).idleFor(300L, TimeUnit.MILLISECONDS);
+
+        Assert.assertEquals(4, refreshCount.get());
+    }
+
+    @Test
     public void immediateRefreshRuntimeExceptionLeavesNextTickScheduled() {
         AtomicInteger refreshCount = new AtomicInteger();
         DisplayedSessionCallScanTick tick = tick(100L, () -> {

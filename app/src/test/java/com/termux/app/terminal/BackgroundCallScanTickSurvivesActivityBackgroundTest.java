@@ -35,15 +35,6 @@ public class BackgroundCallScanTickSurvivesActivityBackgroundTest {
     }
 
     @Test
-    public void theCallScanTickIsNotGatedOnTheActivityBeingVisible() throws IOException {
-        String source = readSource(CLIENT_RELATIVE_PATH);
-
-        Assert.assertTrue("starting the call-scan cycle must not depend on the activity being visible, "
-                + "otherwise a call raised while the app is backgrounded is never detected",
-            !methodBody(source, "public void startDisplayedSessionCallScanTick() {").contains("isVisible()"));
-    }
-
-    @Test
     public void theCallScanTickIsTornDownOnDestroyRatherThanOnStop() throws IOException {
         String source = readSource(CLIENT_RELATIVE_PATH);
 
