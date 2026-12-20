@@ -3,11 +3,14 @@ package com.termux.app.sessiondefinition;
 import org.json.JSONException;
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 
+@RunWith(RobolectricTestRunner.class)
 public class SessionDefinitionUrlProbeTest {
 
     private static final String INDEX_URL = "https://example.test/base/index.json";
@@ -79,6 +82,9 @@ public class SessionDefinitionUrlProbeTest {
 
     @Test
     public void probeRejectsParseErrorsWithoutThrowing() {
+        SessionDefinitionParser parser = new SessionDefinitionParser();
+        Assert.assertThrows(JSONException.class, () -> parser.parseIndex("not json", INDEX_URL));
+
         SessionDefinitionUrlProbeResult result = probe(() -> "not json");
 
         Assert.assertFalse(result.isAccepted());
