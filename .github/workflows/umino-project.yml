@@ -118,7 +118,7 @@ jobs:
         run: |
           bash scripts/ensure-repositories-management-scripts-typescript.sh
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         if: >-
           github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
