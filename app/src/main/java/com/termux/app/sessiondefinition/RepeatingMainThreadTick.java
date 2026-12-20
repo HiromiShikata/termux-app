@@ -53,8 +53,11 @@ public final class RepeatingMainThreadTick {
 
     private void onTick() {
         mScheduled = false;
-        runAction();
-        if (!mStopped) schedule();
+        try {
+            runAction();
+        } finally {
+            if (!mStopped) schedule();
+        }
     }
 
     private void runAction() {
@@ -68,6 +71,7 @@ public final class RepeatingMainThreadTick {
     private void schedule() {
         long intervalMillis = mIntervalMillisSupplier.getAsLong();
         if (mStopped || intervalMillis <= 0L) return;
+        mMainThreadHandler.removeCallbacks(mTickRunnable);
         mScheduled = true;
         mMainThreadHandler.postDelayed(mTickRunnable, intervalMillis);
     }

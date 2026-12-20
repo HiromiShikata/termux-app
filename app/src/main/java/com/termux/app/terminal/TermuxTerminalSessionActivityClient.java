@@ -75,7 +75,6 @@ import com.termux.app.sessiondefinition.SessionInputDeliverabilityDwell;
 import com.termux.app.sessiondefinition.SessionResourceReleasePlanner;
 import com.termux.app.sessiondefinition.VisibleSessionSelector;
 import com.termux.app.sessiondefinition.SessionDefinitionPlanner;
-import com.termux.app.sessiondefinition.RepeatingMainThreadTick;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.session.AlwaysPresentSessionPlanner;
 import com.termux.app.terminal.session.AlwaysPresentSessionStartup;
@@ -345,11 +344,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     private final Handler mMainThreadHandler = new Handler(Looper.getMainLooper());
 
-    private final RepeatingMainThreadTick mDisplayedSessionCallScanTick =
-        new RepeatingMainThreadTick(
+    private final DisplayedSessionCallScanTick mDisplayedSessionCallScanTick =
+        new DisplayedSessionCallScanTick(
             mMainThreadHandler,
             this::displayedSessionCallScanIntervalMillis,
-            this::onDisplayedSessionCallScanTick,
+            this::refreshDisplayedSessionsForCallToUser,
             LOG_TAG);
 
     private final DeadSessionReconnectPlanner mDeadSessionReconnectPlanner = new DeadSessionReconnectPlanner();
@@ -1462,10 +1461,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
      * reconnecting at once.
      */
     public void startDisplayedSessionCallScanTick() {
-        mDisplayedSessionCallScanTick.startAndRunNow();
-    }
-
-    private void scheduleDisplayedSessionCallScanTick() {
         mDisplayedSessionCallScanTick.start();
     }
 
@@ -1479,10 +1474,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     public void stopDisplayedSessionCallScanTick() {
         mDisplayedSessionCallScanTick.stop();
-    }
-
-    private void onDisplayedSessionCallScanTick() {
-        refreshDisplayedSessionsForCallToUser();
     }
 
     private void recordProcessConditionOfThisProcess(@NonNull DiagnosticsMainLooperQueue mainLooperQueue,
