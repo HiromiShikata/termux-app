@@ -24,4 +24,16 @@ public class SessionDefinitionUrlTagDiagnosticsRecorderTest {
         Assert.assertFalse(event.getDetail().contains("new-token"));
         Assert.assertFalse(event.getDetail().contains("https://"));
     }
+
+    @Test
+    public void recordsExecutorShutdownOutcomeAndPrefix() {
+        DiagnosticEventLog log = new DiagnosticEventLog();
+        SessionDefinitionUrlTagDiagnosticsRecorder recorder =
+            new SessionDefinitionUrlTagDiagnosticsRecorder(log, () -> 123456789L);
+
+        recorder.record(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN, "348e9df2");
+
+        DiagnosticEvent event = log.tail(1).get(0);
+        Assert.assertEquals("outcome=EXECUTOR_SHUT_DOWN token_sha256_prefix=348e9df2", event.getDetail());
+    }
 }

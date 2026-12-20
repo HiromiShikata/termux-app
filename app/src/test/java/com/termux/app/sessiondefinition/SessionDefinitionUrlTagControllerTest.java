@@ -113,10 +113,11 @@ public class SessionDefinitionUrlTagControllerTest {
         SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher = new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
         SessionDefinitionLoader loader = SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher);
         List<SessionDefinitionUrlTagOutcome> outcomes = new ArrayList<>();
+        List<String> prefixes = new ArrayList<>();
         int[] reloads = {0};
         SessionDefinitionUrlTagController controller = new SessionDefinitionUrlTagController(
             new SessionDefinitionUrlTagAdoption(store, loader), new RejectingExecutor(), () -> reloads[0]++,
-            (outcome, prefix) -> outcomes.add(outcome));
+            (outcome, prefix) -> { outcomes.add(outcome); prefixes.add(prefix); });
         String transcript = "<session-definition-url>" + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL
             + "</session-definition-url>";
         String otherTranscript = "<session-definition-url>"
@@ -129,7 +130,11 @@ public class SessionDefinitionUrlTagControllerTest {
         Assert.assertEquals(SessionDefinitionUrlTagTestSupport.STORED_URL, store.getStoredUrl());
         Assert.assertEquals(0, fetcher.fetchedUrls.size());
         Assert.assertEquals(0, reloads[0]);
-        Assert.assertTrue(outcomes.isEmpty());
+        Assert.assertEquals(2, outcomes.size());
+        Assert.assertEquals(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN, outcomes.get(0));
+        Assert.assertEquals(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN, outcomes.get(1));
+        Assert.assertEquals(SessionDefinitionUrlTagToken.sha256Prefix(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL), prefixes.get(0));
+        Assert.assertEquals(SessionDefinitionUrlTagToken.sha256Prefix(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL.replace("candidate", "candidate-2")), prefixes.get(1));
     }
 
     @Test
@@ -142,10 +147,11 @@ public class SessionDefinitionUrlTagControllerTest {
             SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher = new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
             SessionDefinitionLoader loader = SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher);
             List<SessionDefinitionUrlTagOutcome> outcomes = new ArrayList<>();
+            List<String> prefixes = new ArrayList<>();
             int[] reloads = {0};
             SessionDefinitionUrlTagController controller = new SessionDefinitionUrlTagController(
                 new SessionDefinitionUrlTagAdoption(store, loader), executor, () -> reloads[0]++,
-                (outcome, prefix) -> outcomes.add(outcome));
+                (outcome, prefix) -> { outcomes.add(outcome); prefixes.add(prefix); });
             String transcript = "<session-definition-url>" + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL
                 + "</session-definition-url>";
             String otherTranscript = "<session-definition-url>"
@@ -158,7 +164,11 @@ public class SessionDefinitionUrlTagControllerTest {
             Assert.assertEquals(SessionDefinitionUrlTagTestSupport.STORED_URL, store.getStoredUrl());
             Assert.assertEquals(0, fetcher.fetchedUrls.size());
             Assert.assertEquals(0, reloads[0]);
-            Assert.assertTrue(outcomes.isEmpty());
+            Assert.assertEquals(2, outcomes.size());
+            Assert.assertEquals(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN, outcomes.get(0));
+            Assert.assertEquals(SessionDefinitionUrlTagOutcome.EXECUTOR_SHUT_DOWN, outcomes.get(1));
+            Assert.assertEquals(SessionDefinitionUrlTagToken.sha256Prefix(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL), prefixes.get(0));
+            Assert.assertEquals(SessionDefinitionUrlTagToken.sha256Prefix(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL.replace("candidate", "candidate-2")), prefixes.get(1));
         } finally {
             executor.shutdownNow();
         }
