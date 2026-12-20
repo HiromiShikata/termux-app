@@ -177,6 +177,7 @@
     <string name="action_session_definition_config_save">Save</string>
     <string name="action_load_session_definition">Load Sessions</string>
     <string name="msg_session_definition_url_not_set">Set the session definition URL first.</string>
+    <string name="msg_session_definition_save_rejected">Not saved. Could not load a session definition from that URL (%1$s). The current setting was kept.</string>
     <string name="msg_session_definition_load_failed">Failed to load session definition.</string>
     <string name="msg_session_definition_load_partial">Some session groups failed to load (%1$d of %2$d). Showing the rest.</string>
     <string name="msg_session_definition_no_entries">No sessions found in the session definition.</string>
