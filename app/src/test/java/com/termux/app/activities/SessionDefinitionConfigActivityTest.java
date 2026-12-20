@@ -58,6 +58,49 @@ public class SessionDefinitionConfigActivityTest {
     }
 
     @Test
+    public void saveButtonWithUnchangedUrlPersistsOtherSettingsAndFinishes() {
+        SessionDefinitionConfigActivity setupActivity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        TermuxAppSharedPreferences setupPrefs = TermuxAppSharedPreferences.build(setupActivity, true);
+        Assert.assertNotNull(setupPrefs);
+        setupPrefs.setSessionDefinitionUrl("https://example.test/stored/index.json");
+
+        SessionDefinitionConfigActivity activity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        ((EditText) activity.findViewById(R.id.session_definition_reload_interval_input)).setText("17");
+        ((EditText) activity.findViewById(R.id.session_definition_max_sessions_input)).setText("48");
+        ((CheckBox) activity.findViewById(
+            R.id.session_definition_remove_github_sessions_not_in_list_checkbox)).setChecked(false);
+        activity.findViewById(R.id.session_definition_config_save_button).performClick();
+
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity, true);
+        Assert.assertNotNull(prefs);
+        Assert.assertEquals("https://example.test/stored/index.json", prefs.getSessionDefinitionUrl());
+        Assert.assertEquals(17, prefs.getSessionDefinitionReloadIntervalMinutes());
+        Assert.assertEquals(48, prefs.getSessionDefinitionMaxSessions());
+        Assert.assertFalse(prefs.shouldRemoveGithubSessionsNotInList());
+        Assert.assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void saveButtonWithEmptyUrlClearsStoredUrl() {
+        SessionDefinitionConfigActivity setupActivity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        TermuxAppSharedPreferences setupPrefs = TermuxAppSharedPreferences.build(setupActivity, true);
+        Assert.assertNotNull(setupPrefs);
+        setupPrefs.setSessionDefinitionUrl("https://example.test/stored/index.json");
+
+        SessionDefinitionConfigActivity activity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
+            .create().start().resume().get();
+        ((EditText) activity.findViewById(R.id.session_definition_url_input)).setText("");
+        activity.findViewById(R.id.session_definition_config_save_button).performClick();
+
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity, true);
+        Assert.assertNotNull(prefs);
+        Assert.assertEquals("", prefs.getSessionDefinitionUrl());
+    }
+
+    @Test
     public void onCreateLoadsStoredUrlIntoEditText() {
         SessionDefinitionConfigActivity setupActivity = Robolectric.buildActivity(SessionDefinitionConfigActivity.class)
             .create().start().resume().get();
