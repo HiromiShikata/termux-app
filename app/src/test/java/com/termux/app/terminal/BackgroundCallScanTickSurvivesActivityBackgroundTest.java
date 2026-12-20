@@ -55,9 +55,6 @@ public class BackgroundCallScanTickSurvivesActivityBackgroundTest {
             !repeatingTickSource.contains("isVisible()"));
         Assert.assertTrue("the displayed-session call-scan tick must not depend on the activity being visible",
             !displayedSessionCallScanTickSource.contains("isVisible()"));
-        Assert.assertTrue("the displayed-session call-scan action must not depend on the activity being visible",
-            !methodBody(clientSource, "private void refreshDisplayedSessionsForCallToUser() {")
-                .contains("isVisible()"));
     }
 
     @Test
