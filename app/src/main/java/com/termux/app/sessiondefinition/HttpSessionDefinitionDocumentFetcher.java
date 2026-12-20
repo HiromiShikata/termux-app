@@ -54,7 +54,8 @@ public final class HttpSessionDefinitionDocumentFetcher implements SessionDefini
 
             int responseCode = connection.getResponseCode();
             if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new IOException(unexpectedResponseMessage(responseCode, url));
+                throw new SessionDefinitionHttpStatusException(
+                    responseCode, unexpectedResponseMessage(responseCode, url));
             }
 
             String currentAccessToken = connection.getHeaderField(

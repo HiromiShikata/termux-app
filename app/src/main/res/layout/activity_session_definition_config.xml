@@ -60,6 +60,20 @@
         android:text="@string/summary_session_definition_remove_github_sessions_not_in_list"
         android:textSize="12sp" />
 
+    <ProgressBar
+        android:id="@+id/session_definition_config_progress"
+        style="?android:attr/progressBarStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/session_definition_config_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/session_definition_config_save_button"
         android:layout_width="match_parent"
