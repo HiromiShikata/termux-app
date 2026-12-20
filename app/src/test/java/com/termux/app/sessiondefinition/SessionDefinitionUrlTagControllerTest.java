@@ -2,11 +2,14 @@ package com.termux.app.sessiondefinition;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
+@RunWith(RobolectricTestRunner.class)
 public class SessionDefinitionUrlTagControllerTest {
 
     private static final class QueuedExecutor implements Executor {

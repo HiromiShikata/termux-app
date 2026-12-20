@@ -2,9 +2,12 @@ package com.termux.app.sessiondefinition;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.io.IOException;
 
+@RunWith(RobolectricTestRunner.class)
 public class SessionDefinitionUrlTagAdoptionTest {
 
     @Test
@@ -64,7 +67,7 @@ public class SessionDefinitionUrlTagAdoptionTest {
                 fetcher.documents.put(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL, "not json");
             } else {
                 fetcher.documents.put(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL,
-                    "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"group.json\"}]}");
+                    "{\"projects\":[\"group\"]}");
                 fetcher.failureUrls.add(SessionDefinitionUrlTagTestSupport.GROUP_URL);
             }
             SessionDefinitionLoader loader = new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());

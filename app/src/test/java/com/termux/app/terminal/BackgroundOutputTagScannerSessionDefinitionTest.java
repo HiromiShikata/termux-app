@@ -11,6 +11,8 @@ import com.termux.app.sessiondefinition.SessionDefinitionUrlTagOutcome;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
+@RunWith(RobolectricTestRunner.class)
 public class BackgroundOutputTagScannerSessionDefinitionTest {
 
     private static final String STORED_URL = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=stored&mode=prod";
@@ -43,7 +46,7 @@ public class BackgroundOutputTagScannerSessionDefinitionTest {
         private final Map<String, String> documents = new HashMap<>();
 
         Fetcher() {
-            documents.put(CANDIDATE_URL, "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"group.json\"}]}");
+            documents.put(CANDIDATE_URL, "{\"projects\":[\"group\"]}");
             documents.put(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
         }
 

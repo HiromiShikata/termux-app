@@ -15,7 +15,7 @@ final class SessionDefinitionUrlTagTestSupport {
     static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.json";
 
     static SessionDefinitionLoader loaderWithSuccessfulCandidate(RecordingFetcher fetcher) {
-        fetcher.documents.put(CANDIDATE_URL, "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"group.json\"}]}");
+        fetcher.documents.put(CANDIDATE_URL, "{\"projects\":[\"group\"]}");
         fetcher.documents.put(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
         return new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());
     }
