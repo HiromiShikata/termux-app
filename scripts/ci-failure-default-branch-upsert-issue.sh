@@ -19,6 +19,7 @@ BODY="CI failed on the default branch. [View failed checks](${CHECK_RESULTS_URL}
 EXISTING_ISSUE_NUMBER=$(gh issue list \
   --repo "$REPOSITORY" \
   --state open \
+  --limit 1000 \
   --search "$ISSUE_TITLE in:title" \
   --json number,title \
   | jq -r --arg title "$ISSUE_TITLE" '.[] | select(.title == $title) | .number' \
