@@ -14,6 +14,12 @@ public class BackgroundCallScanTickSurvivesActivityBackgroundTest {
     private static final String CLIENT_RELATIVE_PATH =
         "src/main/java/com/termux/app/terminal/TermuxTerminalSessionActivityClient.java";
 
+    private static final String REPEATING_TICK_RELATIVE_PATH =
+        "src/main/java/com/termux/app/sessiondefinition/RepeatingMainThreadTick.java";
+
+    private static final String DISPLAYED_SESSION_CALL_SCAN_TICK_RELATIVE_PATH =
+        "src/main/java/com/termux/app/terminal/DisplayedSessionCallScanTick.java";
+
     private static final String ACTIVITY_RELATIVE_PATH =
         "src/main/java/com/termux/app/TermuxActivity.java";
 
@@ -36,15 +42,22 @@ public class BackgroundCallScanTickSurvivesActivityBackgroundTest {
 
     @Test
     public void theCallScanTickIsNotGatedOnTheActivityBeingVisible() throws IOException {
-        String source = readSource(CLIENT_RELATIVE_PATH);
+        String clientSource = readSource(CLIENT_RELATIVE_PATH);
+        String repeatingTickSource = readSource(REPEATING_TICK_RELATIVE_PATH);
+        String displayedSessionCallScanTickSource =
+            readSource(DISPLAYED_SESSION_CALL_SCAN_TICK_RELATIVE_PATH);
 
         Assert.assertTrue("starting the call-scan cycle must not depend on the activity being visible, "
                 + "otherwise a call raised while the app is backgrounded is never detected",
-            !methodBody(source, "public void startDisplayedSessionCallScanTick() {").contains("isVisible()"));
-        Assert.assertTrue("the next call-scan tick must be scheduled even while the activity is not visible",
-            !methodBody(source, "private void scheduleDisplayedSessionCallScanTick() {").contains("isVisible()"));
-        Assert.assertTrue("the call-scan tick must scan even while the activity is not visible",
-            !methodBody(source, "private void onDisplayedSessionCallScanTick() {").contains("isVisible()"));
+            !methodBody(clientSource, "public void startDisplayedSessionCallScanTick() {")
+                .contains("isVisible()"));
+        Assert.assertTrue("the repeating call-scan tick must not depend on the activity being visible",
+            !repeatingTickSource.contains("isVisible()"));
+        Assert.assertTrue("the displayed-session call-scan tick must not depend on the activity being visible",
+            !displayedSessionCallScanTickSource.contains("isVisible()"));
+        Assert.assertTrue("the displayed-session call-scan action must not depend on the activity being visible",
+            !methodBody(clientSource, "private void refreshDisplayedSessionsForCallToUser() {")
+                .contains("isVisible()"));
     }
 
     @Test
