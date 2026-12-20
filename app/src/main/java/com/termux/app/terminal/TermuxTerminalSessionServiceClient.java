@@ -80,7 +80,8 @@ public class TermuxTerminalSessionServiceClient extends ShellExitCountingTermina
         new BackgroundOutputTagScanner(
             mService.getCallToUserTagController(),
             mService.getUpdateTagUpdateController(),
-            null)
+            null,
+            mService.getSessionDefinitionUrlTagController())
             .scan(session.mHandle, screen.getTranscriptText(), true);
     }
 

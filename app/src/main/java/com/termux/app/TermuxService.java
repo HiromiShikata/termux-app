@@ -24,12 +24,20 @@ import com.termux.app.ownercall.HttpOwnerCallFileTransport;
 import com.termux.app.ownercall.OwnerCallAlertBodyFetcher;
 import com.termux.app.ownercall.OwnerCallFileUrlResolver;
 import com.termux.app.sessiondefinition.SessionDefinitionRepository;
+import com.termux.app.sessiondefinition.SessionDefinitionLoader;
+import com.termux.app.sessiondefinition.HttpSessionDefinitionDocumentFetcher;
+import com.termux.app.sessiondefinition.SessionDefinitionParser;
+import com.termux.app.sessiondefinition.SessionDefinitionUrlTagAdoption;
+import com.termux.app.sessiondefinition.SessionDefinitionUrlTagController;
+import com.termux.app.sessiondefinition.SessionDefinitionUrlTagDiagnosticsRecorder;
+import com.termux.app.sessiondefinition.PendingSessionDefinitionReload;
 import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.appopen.AppOpenTagController;
 import com.termux.app.browser.OpenTagBrowserController;
 import com.termux.app.diagnostics.DiagnosticEventLogHolder;
+import com.termux.app.diagnostics.TermuxActivityHolder;
 import com.termux.app.diagnostics.SessionCreationPath;
 import com.termux.app.diagnostics.SessionCreationPathCounterHolder;
 import com.termux.app.diagnostics.DiagnosticEventType;
@@ -87,6 +95,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -144,6 +153,23 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         thread.setDaemon(true);
         return thread;
     });
+    private final ExecutorService mSessionDefinitionUrlTagExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "session-definition-url-tag-loader");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final SessionDefinitionUrlTagController mSessionDefinitionUrlTagController =
+        new SessionDefinitionUrlTagController(
+            new SessionDefinitionUrlTagAdoption(new TermuxSessionDefinitionUrlStore(this),
+                new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(), new SessionDefinitionParser())),
+            mSessionDefinitionUrlTagExecutor,
+            () -> mHandler.post(() -> {
+                com.termux.app.TermuxActivity activity = TermuxActivityHolder.get();
+                if (activity != null) activity.reloadSessionsAndRefreshAllState();
+                else PendingSessionDefinitionReload.request();
+            }),
+            new SessionDefinitionUrlTagDiagnosticsRecorder(DiagnosticEventLogHolder.getInstance(),
+                System::currentTimeMillis));
     private final OwnerCallAlertBodyFetcher mOwnerCallAlertBodyFetcher = new OwnerCallAlertBodyFetcher(
         new HttpOwnerCallFileTransport(),
         (attempt, delayMillis) -> mOwnerCallAlertExecutor.schedule(attempt, delayMillis, TimeUnit.MILLISECONDS));
@@ -337,6 +363,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mSessionNewActivityStore.setOnChangeListener(null);
         mSessionNewActivityStore.shutdown();
         mOwnerCallAlertExecutor.shutdownNow();
+        mSessionDefinitionUrlTagExecutor.shutdownNow();
         NotificationManager notificationManager =
             (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (notificationManager != null)
@@ -1283,6 +1310,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * viewed or whether the app is foregrounded. */
     public UpdateTagUpdateController getUpdateTagUpdateController() {
         return mUpdateTagUpdateController;
+    }
+
+    public SessionDefinitionUrlTagController getSessionDefinitionUrlTagController() {
+        return mSessionDefinitionUrlTagController;
     }
 
     /** Registers the foreground update-flow trigger supplied by the bound activity. Passing null
