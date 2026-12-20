@@ -1,0 +1,99 @@
+package com.termux.app.sessiondefinition;
+
+import org.json.JSONException;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+
+public class SessionDefinitionUrlProbeTest {
+
+    private static final String INDEX_URL = "https://example.test/base/index.json";
+    private static final String VALID_INDEX_JSON = "{\"projects\":[\"alpha\"]}";
+
+    private interface FetchAction {
+        String fetch() throws IOException;
+    }
+
+    private static final class FakeFetcher implements SessionDefinitionDocumentFetcher {
+        private final FetchAction action;
+
+        FakeFetcher(FetchAction action) {
+            this.action = action;
+        }
+
+        @Override
+        public String fetch(String url) throws IOException {
+            return action.fetch();
+        }
+    }
+
+    @Test
+    public void probeAcceptsParseableIndexJson() {
+        SessionDefinitionUrlProbeResult result = probe(() -> VALID_INDEX_JSON);
+
+        Assert.assertTrue(result.isAccepted());
+        Assert.assertNull(result.getFailureDescription());
+    }
+
+    @Test
+    public void probeRejectsHttp401WithoutThrowing() {
+        SessionDefinitionUrlProbeResult result = probe(() -> {
+            throw new SessionDefinitionHttpStatusException(401, "Unauthorized");
+        });
+
+        Assert.assertFalse(result.isAccepted());
+        Assert.assertEquals("HTTP 401", result.getFailureDescription());
+    }
+
+    @Test
+    public void probeRejectsOtherHttpErrorWithoutThrowing() {
+        SessionDefinitionUrlProbeResult result = probe(() -> {
+            throw new SessionDefinitionHttpStatusException(500, "Server error");
+        });
+
+        Assert.assertFalse(result.isAccepted());
+        Assert.assertEquals("HTTP 500", result.getFailureDescription());
+    }
+
+    @Test
+    public void probeRejectsNetworkErrorsWithoutThrowing() {
+        FetchAction[] actions = new FetchAction[] {
+            () -> {
+                throw new UnknownHostException("example.test");
+            },
+            () -> {
+                throw new SocketTimeoutException("timed out");
+            }
+        };
+
+        for (FetchAction action : actions) {
+            SessionDefinitionUrlProbeResult result = probe(action);
+
+            Assert.assertFalse(result.isAccepted());
+            Assert.assertTrue(result.getFailureDescription().startsWith("Network error:"));
+        }
+    }
+
+    @Test
+    public void probeRejectsParseErrorsWithoutThrowing() {
+        SessionDefinitionUrlProbeResult result = probe(() -> "not json");
+
+        Assert.assertFalse(result.isAccepted());
+        Assert.assertTrue(result.getFailureDescription().startsWith("Invalid session definition:"));
+    }
+
+    private SessionDefinitionUrlProbeResult probe(FetchAction action) {
+        SessionDefinitionUrlValidator validator = new SessionDefinitionUrlProbe(
+            new FakeFetcher(action),
+            new SessionDefinitionParser());
+        try {
+            return validator.probe(INDEX_URL);
+        } catch (RuntimeException exception) {
+            Assert.fail("probe threw " + exception.getClass().getSimpleName());
+            return null;
+        }
+    }
+}
