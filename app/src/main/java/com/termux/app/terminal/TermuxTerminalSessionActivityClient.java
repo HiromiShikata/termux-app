@@ -75,6 +75,7 @@ import com.termux.app.sessiondefinition.SessionInputDeliverabilityDwell;
 import com.termux.app.sessiondefinition.SessionResourceReleasePlanner;
 import com.termux.app.sessiondefinition.VisibleSessionSelector;
 import com.termux.app.sessiondefinition.SessionDefinitionPlanner;
+import com.termux.app.sessiondefinition.RepeatingMainThreadTick;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.session.AlwaysPresentSessionPlanner;
 import com.termux.app.terminal.session.AlwaysPresentSessionStartup;
@@ -344,6 +345,13 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     private final Handler mMainThreadHandler = new Handler(Looper.getMainLooper());
 
+    private final RepeatingMainThreadTick mDisplayedSessionCallScanTick =
+        new RepeatingMainThreadTick(
+            mMainThreadHandler,
+            this::displayedSessionCallScanIntervalMillis,
+            this::onDisplayedSessionCallScanTick,
+            LOG_TAG);
+
     private final DeadSessionReconnectPlanner mDeadSessionReconnectPlanner = new DeadSessionReconnectPlanner();
     private final UserRemovedSessionReconnectSuppressionPlanner mUserRemovedSessionReconnectSuppressionPlanner =
         new UserRemovedSessionReconnectSuppressionPlanner();
@@ -392,10 +400,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     private final Runnable mAllSessionsCallScanTickRunnable = this::onAllSessionsCallScanTick;
 
     private boolean mAllSessionsCallScanTickScheduled;
-
-    private final Runnable mDisplayedSessionCallScanTickRunnable = this::onDisplayedSessionCallScanTick;
-
-    private boolean mDisplayedSessionCallScanTickScheduled;
 
     public TermuxTerminalSessionActivityClient(TermuxActivity activity) {
         this.mActivity = activity;
@@ -1458,15 +1462,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
      * reconnecting at once.
      */
     public void startDisplayedSessionCallScanTick() {
-        refreshDisplayedSessionsForCallToUser();
-        scheduleDisplayedSessionCallScanTick();
+        mDisplayedSessionCallScanTick.startAndRunNow();
     }
 
     private void scheduleDisplayedSessionCallScanTick() {
-        if (mDisplayedSessionCallScanTickScheduled) return;
-        mDisplayedSessionCallScanTickScheduled = true;
-        mMainThreadHandler.postDelayed(mDisplayedSessionCallScanTickRunnable,
-            displayedSessionCallScanIntervalMillis());
+        mDisplayedSessionCallScanTick.start();
     }
 
     private long displayedSessionCallScanIntervalMillis() {
@@ -1478,14 +1478,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     public void stopDisplayedSessionCallScanTick() {
-        mDisplayedSessionCallScanTickScheduled = false;
-        mMainThreadHandler.removeCallbacks(mDisplayedSessionCallScanTickRunnable);
+        mDisplayedSessionCallScanTick.stop();
     }
 
     private void onDisplayedSessionCallScanTick() {
-        mDisplayedSessionCallScanTickScheduled = false;
         refreshDisplayedSessionsForCallToUser();
-        scheduleDisplayedSessionCallScanTick();
     }
 
     private void recordProcessConditionOfThisProcess(@NonNull DiagnosticsMainLooperQueue mainLooperQueue,

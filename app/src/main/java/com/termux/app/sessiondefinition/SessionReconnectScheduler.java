@@ -9,61 +9,36 @@ public final class SessionReconnectScheduler {
 
     static final long MILLISECONDS_PER_MINUTE = 60_000L;
 
-    private final Handler mMainThreadHandler;
-    private final Runnable mReconnectAction;
-    private final Runnable mTickRunnable = this::onTick;
+    private final RepeatingMainThreadTick mRepeatingMainThreadTick;
 
     private int mIntervalMinutes;
     private boolean mRunning;
-    private boolean mScheduled;
 
     public SessionReconnectScheduler(@NonNull Runnable reconnectAction) {
         this(new Handler(Looper.getMainLooper()), reconnectAction);
     }
 
     public SessionReconnectScheduler(@NonNull Handler mainThreadHandler, @NonNull Runnable reconnectAction) {
-        this.mMainThreadHandler = mainThreadHandler;
-        this.mReconnectAction = reconnectAction;
+        this.mRepeatingMainThreadTick = new RepeatingMainThreadTick(
+            mainThreadHandler,
+            () -> shouldSchedule(mRunning, mIntervalMinutes) ? intervalMillis(mIntervalMinutes) : 0L,
+            reconnectAction,
+            "SessionReconnectScheduler");
     }
 
     public void start(int intervalMinutes) {
         mRunning = true;
         mIntervalMinutes = intervalMinutes;
-        schedule();
+        mRepeatingMainThreadTick.start();
     }
 
     public void stop() {
         mRunning = false;
-        cancelPendingTick();
+        mRepeatingMainThreadTick.stop();
     }
 
     boolean isScheduled() {
-        return mScheduled;
-    }
-
-    private void onTick() {
-        mScheduled = false;
-        if (!shouldSchedule(mRunning, mIntervalMinutes)) {
-            return;
-        }
-        mReconnectAction.run();
-        schedule();
-    }
-
-    private void schedule() {
-        if (mScheduled) {
-            return;
-        }
-        if (!shouldSchedule(mRunning, mIntervalMinutes)) {
-            return;
-        }
-        mScheduled = true;
-        mMainThreadHandler.postDelayed(mTickRunnable, intervalMillis(mIntervalMinutes));
-    }
-
-    private void cancelPendingTick() {
-        mScheduled = false;
-        mMainThreadHandler.removeCallbacks(mTickRunnable);
+        return mRepeatingMainThreadTick.isScheduled();
     }
 
     static boolean shouldSchedule(boolean running, int intervalMinutes) {
