@@ -71,7 +71,7 @@ public class SessionDefinitionConfigActivity extends AppCompatActivity {
         findViewById(R.id.session_definition_config_save_button).setOnClickListener(v -> {
             String url = urlInput.getText().toString().trim();
             String storedUrl = preferences.getSessionDefinitionUrl();
-            if (url.isEmpty() || url.equals(storedUrl)) {
+            if (url.equals(storedUrl)) {
                 savePreferencesAndReload(preferences, url, reloadIntervalInput, maxSessionsInput,
                     removeGithubSessionsNotInListCheckbox);
                 return;

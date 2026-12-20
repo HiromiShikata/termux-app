@@ -16,6 +16,9 @@ public final class SessionDefinitionUrlProbe implements SessionDefinitionUrlVali
 
     @Override
     public SessionDefinitionUrlProbeResult probe(String url) {
+        if (url.trim().isEmpty()) {
+            return SessionDefinitionUrlProbeResult.rejected("Empty URL");
+        }
         try {
             parser.parseIndex(fetcher.fetch(url), url);
             return SessionDefinitionUrlProbeResult.accepted();
