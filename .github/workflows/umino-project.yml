@@ -463,5 +463,5 @@ jobs:
           DONT_MERGE_OUTCOME: ${{ steps.dont-merge.outcome }}
           ROOT: ${{ steps.base-revision-export.outputs.root }}
         run: |
-          if [ ! -f "$ROOT/scripts/pull-request-check-gate.sh" ] && [ -d "$ROOT/scripts" ]; then echo "base has check scripts but no pull-request-check-gate.sh" >&2; exit 1; fi
+          if [ ! -f "$ROOT/scripts/pull-request-check-gate.sh" ] && { [ -f "$ROOT/scripts/check-dont-merge-marker.sh" ] || [ -f "$ROOT/scripts/check-pull-request-linked-issues-runner.sh" ] || [ -f "$ROOT/scripts/pull-request-commit-lint.sh" ] || [ -f "$ROOT/scripts/pull-request-gitleaks.sh" ] || [ -f "$ROOT/scripts/pull-request-title-check.sh" ] || [ -f "$ROOT/scripts/reject-bare-issue-number-references.sh" ]; }; then echo "base has check scripts but no pull-request-check-gate.sh" >&2; exit 1; fi
           "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-check-gate.sh
