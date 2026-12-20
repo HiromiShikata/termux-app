@@ -61,6 +61,43 @@ public class RepeatingMainThreadTickTest {
     }
 
     @Test
+    public void errorFromActionStillSchedulesAndNextTickRuns() {
+        AtomicInteger actionCount = new AtomicInteger();
+        RepeatingMainThreadTick tick = tick(100L, () -> {
+            if (actionCount.incrementAndGet() == 1) throw new AssertionError("tick failed");
+        });
+
+        tick.start();
+        try {
+            runFor(100L);
+        } catch (AssertionError ignored) {
+        }
+
+        Assert.assertTrue(tick.isScheduled());
+        runFor(100L);
+        Assert.assertEquals(2, actionCount.get());
+        Assert.assertTrue(tick.isScheduled());
+    }
+
+    @Test
+    public void startFromActionLeavesOnePendingTick() {
+        AtomicInteger actionCount = new AtomicInteger();
+        RepeatingMainThreadTick[] tickHolder = new RepeatingMainThreadTick[1];
+        tickHolder[0] = tick(100L, () -> {
+            actionCount.incrementAndGet();
+            if (actionCount.get() == 1) tickHolder[0].start();
+        });
+
+        tickHolder[0].start();
+        runFor(100L);
+        Assert.assertEquals(1, actionCount.get());
+        Assert.assertTrue(tickHolder[0].isScheduled());
+        runFor(100L);
+        Assert.assertEquals(2, actionCount.get());
+        Assert.assertTrue(tickHolder[0].isScheduled());
+    }
+
+    @Test
     public void nonPositiveIntervalDoesNotScheduleAndIntervalSupplierIsReread() {
         AtomicLong intervalMillis = new AtomicLong();
         AtomicInteger actionCount = new AtomicInteger();

@@ -77,10 +77,7 @@ public class SessionReconnectSchedulerSelfHealingTest {
     }
 
     private static void runFor(long durationMillis) {
-        try {
-            shadowOf(Looper.getMainLooper()).idleFor(durationMillis, TimeUnit.MILLISECONDS);
-        } catch (RuntimeException ignored) {
-        }
+        shadowOf(Looper.getMainLooper()).idleFor(durationMillis, TimeUnit.MILLISECONDS);
     }
 
     private static Handler handler() {
