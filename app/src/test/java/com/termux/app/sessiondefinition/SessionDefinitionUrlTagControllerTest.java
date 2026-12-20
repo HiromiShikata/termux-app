@@ -8,6 +8,9 @@ import org.robolectric.RobolectricTestRunner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 @RunWith(RobolectricTestRunner.class)
 public class SessionDefinitionUrlTagControllerTest {
@@ -23,6 +26,13 @@ public class SessionDefinitionUrlTagControllerTest {
         void runAll() {
             for (Runnable task : new ArrayList<>(tasks)) task.run();
             tasks.clear();
+        }
+    }
+
+    private static final class RejectingExecutor implements Executor {
+        @Override
+        public void execute(Runnable command) {
+            throw new RejectedExecutionException("session definition URL tag executor is shut down");
         }
     }
 
@@ -94,5 +104,63 @@ public class SessionDefinitionUrlTagControllerTest {
         Assert.assertEquals(1, outcomes.size());
         Assert.assertEquals(SessionDefinitionUrlTagOutcome.REJECTED_DIFFERENT_ENDPOINT, outcomes.get(0));
         Assert.assertEquals(0, reloads[0]);
+    }
+
+    @Test
+    public void ignoresRejectedExecutionAndDoesNotAdoptOrReload() {
+        SessionDefinitionUrlTagTestSupport.InMemoryStore store =
+            new SessionDefinitionUrlTagTestSupport.InMemoryStore(SessionDefinitionUrlTagTestSupport.STORED_URL);
+        SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher = new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
+        SessionDefinitionLoader loader = SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher);
+        List<SessionDefinitionUrlTagOutcome> outcomes = new ArrayList<>();
+        int[] reloads = {0};
+        SessionDefinitionUrlTagController controller = new SessionDefinitionUrlTagController(
+            new SessionDefinitionUrlTagAdoption(store, loader), new RejectingExecutor(), () -> reloads[0]++,
+            (outcome, prefix) -> outcomes.add(outcome));
+        String transcript = "<session-definition-url>" + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL
+            + "</session-definition-url>";
+        String otherTranscript = "<session-definition-url>"
+            + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL.replace("candidate", "candidate-2")
+            + "</session-definition-url>";
+
+        controller.onSessionTextChanged("session-a", transcript);
+        controller.onSessionTextChanged("session-a", otherTranscript);
+
+        Assert.assertEquals(SessionDefinitionUrlTagTestSupport.STORED_URL, store.getStoredUrl());
+        Assert.assertEquals(0, fetcher.fetchedUrls.size());
+        Assert.assertEquals(0, reloads[0]);
+        Assert.assertTrue(outcomes.isEmpty());
+    }
+
+    @Test
+    public void ignoresExecutionAfterExecutorServiceShutdown() {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            executor.shutdownNow();
+            SessionDefinitionUrlTagTestSupport.InMemoryStore store =
+                new SessionDefinitionUrlTagTestSupport.InMemoryStore(SessionDefinitionUrlTagTestSupport.STORED_URL);
+            SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher = new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
+            SessionDefinitionLoader loader = SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher);
+            List<SessionDefinitionUrlTagOutcome> outcomes = new ArrayList<>();
+            int[] reloads = {0};
+            SessionDefinitionUrlTagController controller = new SessionDefinitionUrlTagController(
+                new SessionDefinitionUrlTagAdoption(store, loader), executor, () -> reloads[0]++,
+                (outcome, prefix) -> outcomes.add(outcome));
+            String transcript = "<session-definition-url>" + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL
+                + "</session-definition-url>";
+            String otherTranscript = "<session-definition-url>"
+                + SessionDefinitionUrlTagTestSupport.CANDIDATE_URL.replace("candidate", "candidate-2")
+                + "</session-definition-url>";
+
+            controller.onSessionTextChanged("session-a", transcript);
+            controller.onSessionTextChanged("session-a", otherTranscript);
+
+            Assert.assertEquals(SessionDefinitionUrlTagTestSupport.STORED_URL, store.getStoredUrl());
+            Assert.assertEquals(0, fetcher.fetchedUrls.size());
+            Assert.assertEquals(0, reloads[0]);
+            Assert.assertTrue(outcomes.isEmpty());
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }
