@@ -15,9 +15,9 @@ final class SessionDefinitionUrlTagTestSupport {
     static final String GROUP_URL = "https://console.test:9443/in-tmux-by-human/group.v4.json?k=candidate";
 
     static SessionDefinitionLoader loaderWithSuccessfulCandidate(RecordingFetcher fetcher) {
-        fetcher.documents.put(CANDIDATE_URL,
+        fetcher.documents.putIfAbsent(CANDIDATE_URL,
             "{\"version\":4,\"projects\":[{\"name\":\"group\",\"path\":\"/in-tmux-by-human/group.v4.json?k=candidate\"}]}");
-        fetcher.documents.put(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
+        fetcher.documents.putIfAbsent(GROUP_URL, "[{\"story\":\"story\",\"urls\":[\"session\"]}]");
         return new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());
     }
 
@@ -45,6 +45,8 @@ final class SessionDefinitionUrlTagTestSupport {
         IOException failure;
         final Set<String> failureUrls = new HashSet<>();
         Runnable onFetch;
+        SessionDefinitionCurrentAccessTokenCapture tokenCapture;
+        String tokenToDeliver;
 
         @Override
         public String fetch(String url) throws IOException {
@@ -55,6 +57,9 @@ final class SessionDefinitionUrlTagTestSupport {
             }
             String document = documents.get(url);
             if (document == null) throw new IOException("No document registered for " + url);
+            if (tokenCapture != null && tokenToDeliver != null) {
+                tokenCapture.onCurrentAccessTokenReceived(url, tokenToDeliver);
+            }
             return document;
         }
     }

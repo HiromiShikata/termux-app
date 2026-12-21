@@ -31,9 +31,8 @@ public class SessionDefinitionUrlTagAdoptionTest {
         RecordingSwitchRecorder switchRecorder) {
         SessionDefinitionCurrentAccessTokenCapture tokenCapture =
             new SessionDefinitionCurrentAccessTokenCapture();
-        if (currentAccessToken != null) {
-            tokenCapture.onCurrentAccessTokenReceived(candidateUrl, currentAccessToken);
-        }
+        fetcher.tokenCapture = tokenCapture;
+        fetcher.tokenToDeliver = currentAccessToken;
         SessionDefinitionLoader loader = SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher);
         return new SessionDefinitionUrlTagAdoption(store, loader, tokenCapture, switchRecorder).adopt(candidateUrl);
     }
@@ -137,8 +136,6 @@ public class SessionDefinitionUrlTagAdoptionTest {
             new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
         RecordingSwitchRecorder recorder = new RecordingSwitchRecorder();
         SessionDefinitionCurrentAccessTokenCapture capture = new SessionDefinitionCurrentAccessTokenCapture();
-        capture.onCurrentAccessTokenReceived(SessionDefinitionUrlTagTestSupport.CANDIDATE_URL, "new");
-
         Assert.assertEquals(SessionDefinitionUrlTagOutcome.ALREADY_CURRENT,
             new SessionDefinitionUrlTagAdoption(store,
                 SessionDefinitionUrlTagTestSupport.loaderWithSuccessfulCandidate(fetcher), capture, recorder)
@@ -192,8 +189,8 @@ public class SessionDefinitionUrlTagAdoptionTest {
 
     @Test
     public void differentTokenReplacesOnlyCandidateKeyAndRecordsSwitch() {
-        String candidate = "https://console.test:9443/in-tmux-by-human/index.v4.json?mode=prod&k=OLD#fragment";
-        String rotated = "https://console.test:9443/in-tmux-by-human/index.v4.json?mode=prod&k=NEW#fragment";
+        String candidate = "https://console.test:9443/in-tmux-by-human/index.v4.json?mode=prod&k=OLD";
+        String rotated = "https://console.test:9443/in-tmux-by-human/index.v4.json?mode=prod&k=NEW";
         SessionDefinitionUrlTagTestSupport.InMemoryStore store =
             new SessionDefinitionUrlTagTestSupport.InMemoryStore(SessionDefinitionUrlTagTestSupport.STORED_URL);
         SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher =
@@ -202,7 +199,8 @@ public class SessionDefinitionUrlTagAdoptionTest {
             "{\"version\":4,\"projects\":[]}");
         RecordingSwitchRecorder recorder = new RecordingSwitchRecorder();
         SessionDefinitionCurrentAccessTokenCapture capture = new SessionDefinitionCurrentAccessTokenCapture();
-        capture.onCurrentAccessTokenReceived("https://other.test/response", "NEW");
+        fetcher.tokenCapture = capture;
+        fetcher.tokenToDeliver = "NEW";
 
         Assert.assertEquals(SessionDefinitionUrlTagOutcome.ADOPTED,
             new SessionDefinitionUrlTagAdoption(store,
@@ -234,7 +232,7 @@ public class SessionDefinitionUrlTagAdoptionTest {
 
         SessionDefinitionUrlTagTestSupport.InMemoryStore older =
             new SessionDefinitionUrlTagTestSupport.InMemoryStore(
-                "https://console.test:9443/in-tmux-by-human/index.v4.json?k=OLDER");
+                "https://console.test:9443/in-tmux-by-human/index.v4.json?k=OLDER&mode=prod");
         RecordingSwitchRecorder olderRecorder = new RecordingSwitchRecorder();
         Assert.assertEquals(SessionDefinitionUrlTagOutcome.ADOPTED,
             adoptWithToken(older, fetcher, old, "NEW", olderRecorder));
@@ -246,12 +244,15 @@ public class SessionDefinitionUrlTagAdoptionTest {
     public void invalidTokenKeepsCandidateAndNeverChangesEndpoint() {
         String[] invalidTokens = {"new/token", "new token", "new%token"};
         for (String token : invalidTokens) {
-            String candidate = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=OLD";
+            String candidate = "https://console.test:9443/in-tmux-by-human/index.v4.json?k=OLD&mode=prod";
             SessionDefinitionUrlTagTestSupport.InMemoryStore store =
                 new SessionDefinitionUrlTagTestSupport.InMemoryStore(SessionDefinitionUrlTagTestSupport.STORED_URL);
+            SessionDefinitionUrlTagTestSupport.RecordingFetcher fetcher =
+                new SessionDefinitionUrlTagTestSupport.RecordingFetcher();
+            fetcher.documents.put(candidate, "{\"version\":4,\"projects\":[]}");
             RecordingSwitchRecorder recorder = new RecordingSwitchRecorder();
             Assert.assertEquals(SessionDefinitionUrlTagOutcome.ADOPTED,
-                adoptWithToken(store, new SessionDefinitionUrlTagTestSupport.RecordingFetcher(), candidate,
+                adoptWithToken(store, fetcher, candidate,
                     token, recorder));
             Assert.assertEquals(candidate, store.getStoredUrl());
             Assert.assertEquals(0, recorder.recordCount);
