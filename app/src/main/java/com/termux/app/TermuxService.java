@@ -30,6 +30,8 @@ import com.termux.app.sessiondefinition.SessionDefinitionParser;
 import com.termux.app.sessiondefinition.SessionDefinitionUrlTagAdoption;
 import com.termux.app.sessiondefinition.SessionDefinitionUrlTagController;
 import com.termux.app.sessiondefinition.SessionDefinitionUrlTagDiagnosticsRecorder;
+import com.termux.app.sessiondefinition.SessionDefinitionCurrentAccessTokenCapture;
+import com.termux.app.sessiondefinition.SessionDefinitionAccessTokenSwitchDiagnosticsRecorder;
 import com.termux.app.sessiondefinition.PendingSessionDefinitionReload;
 import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
 import com.termux.app.event.SystemEventReceiver;
@@ -145,7 +147,14 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private CallToUserAlertLedger mCallToUserAlertLedger;
 
-    private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository = new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(this));
+    private final SessionDefinitionCurrentAccessTokenCapture mSessionDefinitionCurrentAccessTokenCapture =
+        new SessionDefinitionCurrentAccessTokenCapture();
+    private final SessionDefinitionAccessTokenSwitchDiagnosticsRecorder mSessionDefinitionAccessTokenSwitchRecorder =
+        new SessionDefinitionAccessTokenSwitchDiagnosticsRecorder(DiagnosticEventLogHolder.getInstance(),
+            System::currentTimeMillis);
+    private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository =
+        new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(this),
+            mSessionDefinitionAccessTokenSwitchRecorder);
     private final OwnerCallFileUrlResolver mOwnerCallFileUrlResolver =
         new OwnerCallFileUrlResolver(mCallToUserAlertDefinitionRepository);
     private final ScheduledExecutorService mOwnerCallAlertExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -161,7 +170,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private final SessionDefinitionUrlTagController mSessionDefinitionUrlTagController =
         new SessionDefinitionUrlTagController(
             new SessionDefinitionUrlTagAdoption(new TermuxSessionDefinitionUrlStore(this),
-                new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(), new SessionDefinitionParser())),
+                new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(
+                    mSessionDefinitionCurrentAccessTokenCapture), new SessionDefinitionParser()),
+                mSessionDefinitionCurrentAccessTokenCapture, mSessionDefinitionAccessTokenSwitchRecorder),
             mSessionDefinitionUrlTagExecutor,
             () -> mHandler.post(() -> {
                 com.termux.app.TermuxActivity activity = TermuxActivityHolder.get();

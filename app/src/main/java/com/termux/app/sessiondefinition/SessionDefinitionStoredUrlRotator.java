@@ -3,9 +3,16 @@ package com.termux.app.sessiondefinition;
 public final class SessionDefinitionStoredUrlRotator implements SessionDefinitionCurrentAccessTokenListener {
 
     private final SessionDefinitionUrlStore urlStore;
+    private final SessionDefinitionAccessTokenSwitchRecorder switchRecorder;
 
     public SessionDefinitionStoredUrlRotator(SessionDefinitionUrlStore urlStore) {
+        this(urlStore, (oldUrl, newUrl) -> { });
+    }
+
+    public SessionDefinitionStoredUrlRotator(SessionDefinitionUrlStore urlStore,
+                                             SessionDefinitionAccessTokenSwitchRecorder switchRecorder) {
         this.urlStore = urlStore;
+        this.switchRecorder = switchRecorder;
     }
 
     @Override
@@ -31,6 +38,8 @@ public final class SessionDefinitionStoredUrlRotator implements SessionDefinitio
         if (rotatedUrl == null) {
             return;
         }
-        urlStore.compareAndSetStoredUrl(storedUrl, rotatedUrl);
+        if (urlStore.compareAndSetStoredUrl(storedUrl, rotatedUrl)) {
+            switchRecorder.record(storedUrl, rotatedUrl);
+        }
     }
 }

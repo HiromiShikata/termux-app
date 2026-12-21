@@ -56,8 +56,13 @@ public final class SessionDefinitionRepository {
     }
 
     public SessionDefinitionRepository(@NonNull SessionDefinitionUrlStore urlStore) {
+        this(urlStore, (oldUrl, newUrl) -> { });
+    }
+
+    public SessionDefinitionRepository(@NonNull SessionDefinitionUrlStore urlStore,
+                                       SessionDefinitionAccessTokenSwitchRecorder switchRecorder) {
         this(new SessionDefinitionLoader(
-            new HttpSessionDefinitionDocumentFetcher(new SessionDefinitionStoredUrlRotator(urlStore)),
+            new HttpSessionDefinitionDocumentFetcher(new SessionDefinitionStoredUrlRotator(urlStore, switchRecorder)),
             new SessionDefinitionParser()));
     }
 
