@@ -21,7 +21,7 @@ final class SessionDefinitionUrlTagTestSupport {
         return new SessionDefinitionLoader(fetcher, new SessionDefinitionParser());
     }
 
-    static final class InMemoryStore implements SessionDefinitionUrlStore {
+    static class InMemoryStore implements SessionDefinitionUrlStore {
         private String url;
 
         InMemoryStore(String url) {
