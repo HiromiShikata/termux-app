@@ -100,7 +100,7 @@ jobs:
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
           !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - name: Select project board
         id: board
         run: |
