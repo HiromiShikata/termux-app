@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
@@ -126,7 +127,13 @@ public class BrowserWebOriginContentUriBlockedInstrumentedTest {
     private static byte[] readViaContentResolver(Context context, Uri uri) throws Exception {
         try (InputStream stream = context.getContentResolver().openInputStream(uri)) {
             Assert.assertNotNull(stream);
-            return stream.readAllBytes();
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[1024];
+            int read;
+            while ((read = stream.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+            }
+            return buffer.toByteArray();
         }
     }
 
