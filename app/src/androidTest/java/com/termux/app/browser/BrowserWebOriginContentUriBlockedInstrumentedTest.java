@@ -3,12 +3,15 @@ package com.termux.app.browser;
 import android.content.Context;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.util.Base64;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import androidx.core.content.FileProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -16,59 +19,98 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * The in-app browser enables WebView content access so the file chooser's content:// results are
+ * readable. These tests pin down that a page served from an http(s) origin still cannot load
+ * content:// URIs, and prove the detector can fail: a page whose own origin is content:// does load
+ * the same URI, so an empty leak list for the https origin is a real negative result.
+ */
 @RunWith(AndroidJUnit4.class)
 public class BrowserWebOriginContentUriBlockedInstrumentedTest {
 
-    private static final String SECRET = "content-uri-secret-for-web-origin-test";
+    private static final String PNG_BASE64 =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    private static final String HTTPS_PAGE_URL = "https://web-origin.example/probe.html";
 
     private static final long PAGE_TIMEOUT_MILLIS = 30_000L;
 
     private static final long POLL_MILLIS = 250L;
 
     @Test
-    public void webPageOnHttpsOriginCannotReadContentUrisEvenThoughContentAccessIsEnabled() throws Exception {
+    public void httpsPageCannotLoadContentUriWhileContentPageCan() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        File secretDirectory = new File(context.getCacheDir(), "apkupdate");
-        Assert.assertTrue(secretDirectory.isDirectory() || secretDirectory.mkdirs());
-        File secretFile = new File(secretDirectory, "web-origin-content-uri-secret.txt");
-        try (FileOutputStream stream = new FileOutputStream(secretFile)) {
-            stream.write(SECRET.getBytes(StandardCharsets.UTF_8));
+        File directory = new File(context.getCacheDir(), "apkupdate");
+        Assert.assertTrue(directory.isDirectory() || directory.mkdirs());
+        File imageFile = new File(directory, "web-origin-content-uri-probe.png");
+        File pageFile = new File(directory, "web-origin-content-uri-probe.html");
+        byte[] png = Base64.decode(PNG_BASE64, Base64.DEFAULT);
+        try (FileOutputStream stream = new FileOutputStream(imageFile)) {
+            stream.write(png);
+        }
+        String authority = context.getPackageName() + ".apkupdate.fileprovider";
+        Uri imageUri = FileProvider.getUriForFile(context, authority, imageFile);
+        String html = probePage(imageUri.toString());
+        try (FileOutputStream stream = new FileOutputStream(pageFile)) {
+            stream.write(html.getBytes(StandardCharsets.UTF_8));
         }
         try {
-            Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".apkupdate.fileprovider", secretFile);
-            Assert.assertEquals("the provider must serve the file to the app itself, otherwise this test proves nothing",
-                SECRET, readViaContentResolver(context, uri));
+            Assert.assertEquals("the provider must serve the file to the app itself",
+                png.length, readViaContentResolver(context, imageUri).length);
 
-            WebView webView = createConfiguredWebView(context);
-            String html = "<!doctype html><html><body><script>"
-                + "window.__done=false;window.__leaks=[];"
-                + "var u='" + uri + "';"
-                + "var s='" + SECRET + "';"
-                + "fetch(u).then(function(r){return r.text()}).then(function(t){if(t.indexOf(s)>=0)window.__leaks.push('fetch')})"
-                + ".catch(function(){});"
-                + "var x=new XMLHttpRequest();x.onload=function(){if(x.responseText.indexOf(s)>=0)window.__leaks.push('xhr')};"
-                + "try{x.open('GET',u);x.send();}catch(e){}"
-                + "var f=document.createElement('iframe');f.src=u;document.body.appendChild(f);"
-                + "var i=new Image();i.onload=function(){window.__leaks.push('img')};i.src=u;"
-                + "setTimeout(function(){"
-                + "try{if(f.contentDocument&&f.contentDocument.body&&f.contentDocument.body.innerText.indexOf(s)>=0)window.__leaks.push('iframe')}catch(e){}"
-                + "window.__done=true;},4000);"
-                + "</script></body></html>";
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(
-                () -> webView.loadDataWithBaseURL("https://web-origin.example/", html, "text/html", "UTF-8", null));
+            Uri pageUri = FileProvider.getUriForFile(context, authority, pageFile);
+            String contentPageLeaks = leaksSeenByPage(context, pageUri.toString(), null);
+            Assert.assertTrue("detector sensitivity: a page loaded from a content URI must be seen loading the image, got "
+                + contentPageLeaks, contentPageLeaks.contains("img"));
 
-            Assert.assertEquals("the page must finish its attempts", "true", waitForScriptValue(webView, "window.__done"));
-            Assert.assertEquals("no content:// vector may deliver the file to a web page", "[]",
-                evaluate(webView, "JSON.stringify(window.__leaks)"));
+            String httpsPageLeaks = leaksSeenByPage(context, HTTPS_PAGE_URL, html);
+            Assert.assertEquals("a page loaded from an https origin must not load the content URI by any vector",
+                "[]", httpsPageLeaks);
         } finally {
-            Assert.assertTrue(secretFile.delete());
+            Assert.assertTrue(imageFile.delete());
+            Assert.assertTrue(pageFile.delete());
         }
+    }
+
+    private static String probePage(String uri) {
+        return "<!doctype html><html><body><script>"
+            + "window.__done=false;window.__leaks=[];var u='" + uri + "';"
+            + "fetch(u).then(function(r){return r.blob()}).then(function(b){if(b.size>0)window.__leaks.push('fetch')}).catch(function(){});"
+            + "var x=new XMLHttpRequest();x.onload=function(){if(x.status===200||x.status===0)window.__leaks.push('xhr')};"
+            + "try{x.open('GET',u);x.send();}catch(e){}"
+            + "var f=document.createElement('iframe');f.onload=function(){try{if(f.contentDocument&&f.contentDocument.body&&f.contentDocument.body.children.length>0)window.__leaks.push('iframe')}catch(e){}};f.src=u;document.body.appendChild(f);"
+            + "var i=new Image();i.onload=function(){window.__leaks.push('img')};i.src=u;"
+            + "setTimeout(function(){window.__done=true;},4000);"
+            + "</script></body></html>";
+    }
+
+    private static String leaksSeenByPage(Context context, String pageUrl, String interceptedHtml) throws Exception {
+        WebView webView = createConfiguredWebView(context);
+        if (interceptedHtml != null) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if (!pageUrl.equals(request.getUrl().toString())) {
+                        return null;
+                    }
+                    return new WebResourceResponse("text/html", "UTF-8",
+                        new ByteArrayInputStream(interceptedHtml.getBytes(StandardCharsets.UTF_8)));
+                }
+            }));
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> webView.loadUrl(pageUrl));
+        Assert.assertEquals("the page must finish its attempts for " + pageUrl,
+            "true", waitForTrue(webView, "window.__done"));
+        String leaks = evaluate(webView, "JSON.stringify(window.__leaks)");
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(webView::destroy);
+        return leaks;
     }
 
     private static WebView createConfiguredWebView(Context context) {
@@ -81,14 +123,14 @@ public class BrowserWebOriginContentUriBlockedInstrumentedTest {
         return holder.get();
     }
 
-    private static String readViaContentResolver(Context context, Uri uri) throws Exception {
+    private static byte[] readViaContentResolver(Context context, Uri uri) throws Exception {
         try (InputStream stream = context.getContentResolver().openInputStream(uri)) {
             Assert.assertNotNull(stream);
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return stream.readAllBytes();
         }
     }
 
-    private static String waitForScriptValue(WebView webView, String expression) throws Exception {
+    private static String waitForTrue(WebView webView, String expression) throws Exception {
         long deadline = SystemClock.uptimeMillis() + PAGE_TIMEOUT_MILLIS;
         String value = "null";
         while (SystemClock.uptimeMillis() < deadline) {
