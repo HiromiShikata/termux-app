@@ -159,6 +159,8 @@ public class BrowserWebViewConfiguratorTest {
         Assert.assertFalse(settings.getDisplayZoomControls());
         Assert.assertTrue(settings.getUseWideViewPort());
         Assert.assertFalse(settings.getAllowFileAccess());
-        Assert.assertFalse(settings.getAllowContentAccess());
+        Assert.assertTrue(
+            "content:// uris returned by the file chooser (for example the Android photo picker) are unreadable by the page when content access is off",
+            settings.getAllowContentAccess());
     }
 }
