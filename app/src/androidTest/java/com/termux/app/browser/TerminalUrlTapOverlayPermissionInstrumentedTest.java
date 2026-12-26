@@ -1,6 +1,7 @@
 package com.termux.app.browser;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -15,6 +16,7 @@ import android.view.MotionEvent;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.browser.customtabs.CustomTabsIntent;
 import android.app.UiAutomation;
 
 import com.termux.app.TermuxActivity;
@@ -111,23 +113,24 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             setOverlayAppOp(automation, packageName, "allow");
             scenario = ActivityScenario.launch(TermuxActivity.class);
             awaitTerminalReady(scenario, instrumentation);
-            android.content.IntentFilter intentFilter = new android.content.IntentFilter(
-                Intent.ACTION_VIEW);
-            intentFilter.addDataScheme("https");
-            monitor = new Instrumentation.ActivityMonitor(intentFilter,
-                new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+            monitor = new CustomTabIntentMonitor();
             instrumentation.addMonitor(monitor);
 
-            final Instrumentation.ActivityMonitor activityMonitor = monitor;
+            final CustomTabIntentMonitor activityMonitor = (CustomTabIntentMonitor) monitor;
             scenario.onActivity(activity -> {
                 assertTrue(Settings.canDrawOverlays(activity));
                 appendAndTapUrl(activity, "https://example.com/granted-overlay");
             });
             long deadline = SystemClock.uptimeMillis() + 5000;
-            while (activityMonitor.getHits() == 0 && SystemClock.uptimeMillis() < deadline)
+            while (activityMonitor.getStartedIntent() == null && SystemClock.uptimeMillis() < deadline)
                 SystemClock.sleep(100);
-            assertTrue("the granted URL tap must launch a Custom Tab or its configured fallback",
-                activityMonitor.getHits() > 0);
+            Intent startedIntent = activityMonitor.getStartedIntent();
+            assertNotNull("the granted URL tap must launch a Custom Tab", startedIntent);
+            assertEquals(Intent.ACTION_VIEW, startedIntent.getAction());
+            assertEquals("https", startedIntent.getScheme());
+            assertEquals("com.android.chrome", startedIntent.getPackage());
+            assertTrue("the Custom Tab intent must carry its session",
+                startedIntent.hasExtra(CustomTabsIntent.EXTRA_SESSION));
 
             ChromeCustomTabLauncher.TabVisibilityListener listener = launcherListener(scenario);
             scenario.onActivity(activity -> {
@@ -204,6 +207,25 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
         Field listenerField = ChromeCustomTabLauncher.class.getDeclaredField("listener");
         listenerField.setAccessible(true);
         return (ChromeCustomTabLauncher.TabVisibilityListener) listenerField.get(launcherHolder[0]);
+    }
+
+    private static final class CustomTabIntentMonitor extends Instrumentation.ActivityMonitor {
+
+        private volatile Intent startedIntent;
+
+        @Override
+        public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+            if (Intent.ACTION_VIEW.equals(intent.getAction())
+                    && "https".equals(intent.getScheme())) {
+                startedIntent = intent;
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+            return null;
+        }
+
+        Intent getStartedIntent() {
+            return startedIntent;
+        }
     }
 
     private static boolean overlayIsShowing(TermuxActivity activity) {
