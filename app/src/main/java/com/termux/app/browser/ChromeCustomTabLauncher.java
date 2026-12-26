@@ -13,6 +13,7 @@ import com.termux.shared.logger.Logger;
 public final class ChromeCustomTabLauncher {
     private static final String LOG_TAG = "ChromeCustomTabLauncher";
     private static final String CHROME_PACKAGE_NAME = "com.android.chrome";
+    private static boolean customTabWasAttempted;
 
     private ChromeCustomTabLauncher() {
     }
@@ -27,6 +28,12 @@ public final class ChromeCustomTabLauncher {
 
     public static void launch(Activity activity, String url) {
         try {
+            Intent intent = buildFullScreenIntent(url);
+            if (customTabWasAttempted
+                && activity.getPackageManager().queryIntentActivities(intent, 0).isEmpty()) {
+                throw new ActivityNotFoundException();
+            }
+            customTabWasAttempted = true;
             CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder().build();
             customTabsIntent.intent.setPackage(CHROME_PACKAGE_NAME);
             customTabsIntent.launchUrl(activity, Uri.parse(url));
