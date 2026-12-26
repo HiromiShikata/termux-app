@@ -15,6 +15,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
 public class TerminalSessionOverlayTest {
@@ -56,6 +57,23 @@ public class TerminalSessionOverlayTest {
         Assert.assertSame(extraKeysParams, extraKeysView.getLayoutParams());
         Assert.assertSame(windowPort.addedView, windowPort.removedView);
         Assert.assertEquals(1, windowPort.removeCount);
+    }
+
+    @Test
+    @Config(sdk = 25)
+    public void usesPhoneWindowTypeBelowApplicationOverlayApiLevel() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+
+        Assert.assertEquals(WindowManager.LayoutParams.TYPE_PHONE, windowPort.addedParams.type);
     }
 
     @Test

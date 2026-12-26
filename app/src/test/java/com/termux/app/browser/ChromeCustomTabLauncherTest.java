@@ -10,6 +10,8 @@ import android.content.pm.ResolveInfo;
 import android.os.IBinder;
 
 import androidx.browser.customtabs.CustomTabsCallback;
+import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.browser.customtabs.CustomTabsSession;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.lang.reflect.Field;
@@ -33,6 +35,18 @@ public class ChromeCustomTabLauncherTest {
         Assert.assertEquals(Intent.ACTION_VIEW, intent.getAction());
         Assert.assertEquals("https://example.com/path", intent.getDataString());
         Assert.assertEquals("com.android.chrome", intent.getPackage());
+    }
+
+    @Test
+    public void buildsChromeIntentWithTheCustomTabsSessionExtra() {
+        CustomTabsSession session = CustomTabsSession.createMockSessionForTesting(
+            new ComponentName("com.android.chrome", "CustomTabs"));
+
+        Intent intent = ChromeCustomTabLauncher.buildFullScreenIntent(
+            "https://example.com/session", session);
+
+        Assert.assertEquals("com.android.chrome", intent.getPackage());
+        Assert.assertTrue(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION));
     }
 
     @Test
