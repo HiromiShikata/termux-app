@@ -1,6 +1,6 @@
 package com.termux.app.tdpmconsole;
 
-public interface TdpmTxtEndpointDiagnosticsRecorder {
+public interface TdpmDashboardDiagnosticsRecorder {
 
     void recordFailure(String reason);
 }
