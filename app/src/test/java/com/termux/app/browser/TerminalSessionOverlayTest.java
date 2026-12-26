@@ -1,0 +1,93 @@
+package com.termux.app.browser;
+
+import android.app.Activity;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+
+import org.junit.Assert;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+
+@RunWith(RobolectricTestRunner.class)
+public class TerminalSessionOverlayTest {
+
+    @Test
+    public void movesViewsIntoBottomOverlayAndRestoresOriginalPlacement() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout originalParent = new FrameLayout(activity);
+        View precedingView = new View(activity);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout.LayoutParams sessionParams = new FrameLayout.LayoutParams(120, 80);
+        FrameLayout.LayoutParams extraKeysParams = new FrameLayout.LayoutParams(120, 40);
+        originalParent.addView(precedingView, new FrameLayout.LayoutParams(120, 20));
+        originalParent.addView(sessionView, 1, sessionParams);
+        originalParent.addView(extraKeysView, 2, extraKeysParams);
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+        overlay.show(sessionView, extraKeysView);
+        Assert.assertTrue(overlay.isShowing());
+        Assert.assertSame(sessionView, windowPort.addedView instanceof ViewGroup
+            ? ((ViewGroup) windowPort.addedView).getChildAt(0) : null);
+        Assert.assertSame(extraKeysView, ((ViewGroup) windowPort.addedView).getChildAt(1));
+        Assert.assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, windowPort.addedParams.type);
+        Assert.assertEquals(Gravity.BOTTOM, windowPort.addedParams.gravity);
+        Assert.assertEquals(1000 / 2, windowPort.addedParams.height);
+
+        overlay.show(sessionView, extraKeysView);
+        Assert.assertEquals(1, windowPort.addCount);
+
+        overlay.hide();
+        Assert.assertFalse(overlay.isShowing());
+        Assert.assertSame(originalParent, sessionView.getParent());
+        Assert.assertSame(originalParent, extraKeysView.getParent());
+        Assert.assertEquals(1, originalParent.indexOfChild(sessionView));
+        Assert.assertEquals(2, originalParent.indexOfChild(extraKeysView));
+        Assert.assertSame(sessionParams, sessionView.getLayoutParams());
+        Assert.assertSame(extraKeysParams, extraKeysView.getLayoutParams());
+        Assert.assertSame(windowPort.addedView, windowPort.removedView);
+        Assert.assertEquals(1, windowPort.removeCount);
+    }
+
+    @Test
+    public void updatesBottomOffsetAndHeightOnlyWhileShown() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+
+        overlay.onImeHeightChanged(300);
+        Assert.assertNull(windowPort.updatedView);
+
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+        overlay.show(sessionView, extraKeysView);
+        overlay.onImeHeightChanged(300);
+
+        Assert.assertSame(windowPort.addedView, windowPort.updatedView);
+        Assert.assertEquals(1, windowPort.updateCount);
+        Assert.assertEquals(300, windowPort.updatedParams.y);
+        Assert.assertEquals(450, windowPort.updatedParams.height);
+    }
+
+    @Test
+    public void hidingWhenNotShownDoesNothing() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+        overlay.hide();
+
+        Assert.assertFalse(overlay.isShowing());
+        Assert.assertNull(windowPort.removedView);
+        Assert.assertEquals(0, windowPort.removeCount);
+    }
+}
