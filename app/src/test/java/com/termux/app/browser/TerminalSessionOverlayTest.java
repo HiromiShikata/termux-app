@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -58,7 +59,7 @@ public class TerminalSessionOverlayTest {
     }
 
     @Test
-    public void updatesBottomOffsetAndHeightOnlyWhileShown() {
+    public void keepsWindowAnchoredAndAddsKeyboardInsetBelowTheSession() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
@@ -76,8 +77,9 @@ public class TerminalSessionOverlayTest {
 
         Assert.assertSame(windowPort.addedView, windowPort.updatedView);
         Assert.assertEquals(1, windowPort.updateCount);
-        Assert.assertEquals(300, windowPort.updatedParams.y);
-        Assert.assertEquals(450, windowPort.updatedParams.height);
+        Assert.assertEquals(0, windowPort.updatedParams.y);
+        Assert.assertEquals(750, windowPort.updatedParams.height);
+        Assert.assertEquals(300, windowPort.updatedView.getPaddingBottom());
     }
 
     @Test
@@ -149,8 +151,9 @@ public class TerminalSessionOverlayTest {
         OverlaySessionBounds expected = OverlaySessionBounds.of(1600, 300, 100);
         Assert.assertSame(windowPort.addedView, windowPort.updatedView);
         Assert.assertEquals(2, windowPort.updateCount);
-        Assert.assertEquals(expected.getBottomOffsetPx(), windowPort.updatedParams.y);
-        Assert.assertEquals(expected.getHeightPx(), windowPort.updatedParams.height);
+        Assert.assertEquals(0, windowPort.updatedParams.y);
+        Assert.assertEquals(300 + expected.getHeightPx(), windowPort.updatedParams.height);
+        Assert.assertEquals(300, windowPort.updatedView.getPaddingBottom());
 
         overlay.hide();
         overlay.onScreenHeightChanged(1800);
@@ -195,5 +198,87 @@ public class TerminalSessionOverlayTest {
         ColorDrawable background = (ColorDrawable) windowPort.addedView.getBackground();
         Assert.assertEquals(0xFF345678, background.getColor());
         Assert.assertEquals(255, background.getAlpha());
+    }
+
+    @Test
+    public void keepsOverlayWindowAtScreenBottomWhenKeyboardIsHidden() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+
+        Assert.assertEquals(0, windowPort.addedParams.y);
+        Assert.assertEquals(500, windowPort.addedParams.height);
+        Assert.assertEquals(0, windowPort.addedView.getPaddingBottom());
+    }
+
+    @Test
+    public void overlayWindowAllowsTouchesOutsideAndWatchesOutsideTouch() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+
+        int requiredFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        Assert.assertEquals(requiredFlags,
+            windowPort.addedParams.flags & requiredFlags);
+    }
+
+    @Test
+    public void outsideTouchRestoresNonFocusableWindowWithoutActivatingInput() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+        windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
+            MotionEvent.ACTION_DOWN, 10, 10, 0));
+        int updatesBeforeOutsideTouch = windowPort.updateCount;
+        windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 10,
+            MotionEvent.ACTION_OUTSIDE, -1, -1, 0));
+
+        Assert.assertTrue((windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+        Assert.assertTrue(windowPort.updateCount > updatesBeforeOutsideTouch);
+    }
+
+    @Test
+    public void keyboardHiddenAfterShownRestoresNonFocusableWindow() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+        windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
+            MotionEvent.ACTION_DOWN, 10, 10, 0));
+        overlay.onImeHeightChanged(300);
+        overlay.onImeHeightChanged(0);
+
+        Assert.assertTrue((windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
     }
 }
