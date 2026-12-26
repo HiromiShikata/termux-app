@@ -13,9 +13,11 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
@@ -46,6 +48,11 @@ import com.termux.app.terminal.tts.TtsManager;
 import com.termux.app.appopen.AppOpenTagController;
 import com.termux.app.appopen.InstalledAppLauncher;
 import com.termux.app.browser.BrowserInboundViewUrl;
+import com.termux.app.browser.ChromeCustomTabLauncher;
+import com.termux.app.browser.OverlayWindowPort;
+import com.termux.app.browser.TerminalSessionOverlay;
+import com.termux.app.browser.TerminalUrlOverlayEffect;
+import com.termux.app.browser.TerminalUrlOverlayState;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.link.OpenTagUrlNativeAppOpener;
 import com.termux.app.browser.OpenTagBrowserController;
@@ -334,6 +341,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The in-app browser controller managing the {@link android.webkit.WebView} and per-session tabs.
      */
     TermuxBrowserController mTermuxBrowserController;
+
+    private TerminalUrlOverlayState mTerminalUrlOverlayState;
+
+    private TerminalSessionOverlay mTerminalSessionOverlay;
+
+    private Runnable mTerminalSessionOverlayShowRunnable;
 
     /**
      * The foreground URL opener for `<open>...</open>` tags. Opening a tab is a foreground action, so
@@ -714,6 +727,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onResume();
 
+        applyTerminalUrlOverlayEffect(
+            mTerminalUrlOverlayState.onActivityResumed(canDrawOverlays()));
+
         // Check if a crash happened on last run of the app or if a plugin crashed and show a
         // notification with the crash details if it did
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
@@ -722,6 +738,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             component.onActivityResume();
 
         mIsOnResumeAfterOnCreate = false;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mTerminalUrlOverlayState != null)
+            applyTerminalUrlOverlayEffect(mTerminalUrlOverlayState.onActivityPaused());
     }
 
     @Override
@@ -1383,6 +1406,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void setBrowserView() {
         mTermuxBrowserController = new TermuxBrowserController(this);
+        mTerminalUrlOverlayState = new TerminalUrlOverlayState();
+        mTerminalSessionOverlay = new TerminalSessionOverlay(this, new OverlayWindowPort() {
+            @Override
+            public void addOverlayView(View view, WindowManager.LayoutParams params) {
+                getWindowManager().addView(view, params);
+            }
+
+            @Override
+            public void updateOverlayView(View view, WindowManager.LayoutParams params) {
+                getWindowManager().updateViewLayout(view, params);
+            }
+
+            @Override
+            public void removeOverlayView(View view) {
+                getWindowManager().removeView(view);
+            }
+        }, getResources().getDisplayMetrics().heightPixels,
+            getResources().getDimensionPixelSize(R.dimen.terminal_session_overlay_minimum_height));
         mOpenTagUrlOpener = new OpenTagUrlNativeAppOpener(this,
             mTermuxBrowserController::openUrlInTabForSession);
         mAppLauncher = new InstalledAppLauncher(
@@ -1390,6 +1431,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The update-flow trigger only needs the activity for its UI; it is registered with the
         // service-owned controller in onServiceConnected once the service is bound.
         mUpdateTagUpdateRunner = new UpdateTagUpdateRunner(this, new ApkUpdateFloatingIndicatorView());
+    }
+
+    public void openTappedUrlWithSessionOverlay(String url) {
+        applyTerminalUrlOverlayEffect(
+            mTerminalUrlOverlayState.onUrlTapped(url, canDrawOverlays()));
+    }
+
+    private boolean canDrawOverlays() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+    }
+
+    private void applyTerminalUrlOverlayEffect(TerminalUrlOverlayEffect effect) {
+        if (effect == null) return;
+        switch (effect.getKind()) {
+            case SHOW_OVERLAY_AND_OPEN_CUSTOM_TAB:
+                ChromeCustomTabLauncher.launch(this, effect.getUrl());
+                mTerminalSessionOverlayShowRunnable = () -> {
+                    if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing()) {
+                        mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
+                    }
+                };
+                new Handler(getMainLooper()).postDelayed(mTerminalSessionOverlayShowRunnable, 700);
+                break;
+            case REQUEST_OVERLAY_PERMISSION:
+                PermissionUtils.requestDisplayOverOtherAppsPermission(this, -1);
+                break;
+            case HIDE_OVERLAY:
+                if (mTerminalSessionOverlayShowRunnable != null) {
+                    new Handler(getMainLooper()).removeCallbacks(mTerminalSessionOverlayShowRunnable);
+                    mTerminalSessionOverlayShowRunnable = null;
+                }
+                if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.hide();
+                break;
+            case NONE:
+                break;
+        }
     }
 
     private void setBrowserToggleBarView() {
