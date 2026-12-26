@@ -12,9 +12,10 @@ public class TerminalUrlOverlayDispatchTest {
     public void dispatchesEachEffectKindToOnlyItsDefinedActions() {
         String url = "https://example.com/dispatch";
         Object[][] cases = {
-            {TerminalUrlOverlayEffect.showOverlayAndOpenCustomTab(url), "show:" + url},
+            {TerminalUrlOverlayEffect.openCustomTab(url), "open:" + url},
+            {TerminalUrlOverlayEffect.showOverlay(), "show"},
             {TerminalUrlOverlayEffect.requestOverlayPermission(), "request"},
-            {TerminalUrlOverlayEffect.hideOverlay(), "cancel,hide"},
+            {TerminalUrlOverlayEffect.hideOverlay(), "hide"},
             {TerminalUrlOverlayEffect.none(), ""}
         };
 
@@ -31,8 +32,13 @@ public class TerminalUrlOverlayDispatchTest {
         final List<String> calls = new ArrayList<>();
 
         @Override
-        public void showOverlayAndOpenCustomTab(String url) {
-            calls.add("show:" + url);
+        public void openCustomTab(String url) {
+            calls.add("open:" + url);
+        }
+
+        @Override
+        public void showOverlay() {
+            calls.add("show");
         }
 
         @Override
@@ -45,9 +51,5 @@ public class TerminalUrlOverlayDispatchTest {
             calls.add("hide");
         }
 
-        @Override
-        public void cancelPendingOverlayShow() {
-            calls.add("cancel");
-        }
     }
 }
