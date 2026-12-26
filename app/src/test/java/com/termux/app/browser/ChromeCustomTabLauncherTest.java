@@ -171,6 +171,97 @@ public class ChromeCustomTabLauncherTest {
         Assert.assertNull(fallbackIntent.getPackage());
     }
 
+    @Test
+    public void bindServiceThrowingFallsBackToShareUrlWithoutLaunchingCustomTab() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        context.bindFailure = new SecurityException("bind denied by policy");
+        AtomicInteger callbacks = new AtomicInteger();
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override
+                public void onTabShown() {
+                    callbacks.incrementAndGet();
+                }
+
+                @Override
+                public void onTabHidden() {
+                    callbacks.incrementAndGet();
+                }
+            });
+
+        launcher.open(activity, "https://example.com/bind-denied");
+
+        Assert.assertEquals(1, context.bindCount);
+        Intent fallbackIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        Assert.assertNotNull(fallbackIntent);
+        Assert.assertEquals(Intent.ACTION_VIEW, fallbackIntent.getAction());
+        Assert.assertEquals("https://example.com/bind-denied", fallbackIntent.getDataString());
+        Assert.assertNull(fallbackIntent.getPackage());
+        Assert.assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+        Assert.assertEquals(0, callbacks.get());
+    }
+
+    @Test
+    public void secondOpenAfterBindingThatNeverConnectsIsNotSwallowed() {
+        launchSecondOpenAfterDeadBinding(new DeadBindingSignal() {
+            @Override
+            public void deliver(ServiceConnection connection, ComponentName name) {
+                // The binding is reported as neither connected nor dead: no signal at all.
+            }
+        });
+    }
+
+    @Test
+    public void secondOpenAfterNullBindingIsNotSwallowed() {
+        launchSecondOpenAfterDeadBinding(new DeadBindingSignal() {
+            @Override
+            public void deliver(ServiceConnection connection, ComponentName name) {
+                connection.onNullBinding(name);
+            }
+        });
+    }
+
+    @Test
+    public void secondOpenAfterBindingDiedIsNotSwallowed() {
+        launchSecondOpenAfterDeadBinding(new DeadBindingSignal() {
+            @Override
+            public void deliver(ServiceConnection connection, ComponentName name) {
+                connection.onBindingDied(name);
+            }
+        });
+    }
+
+    private void launchSecondOpenAfterDeadBinding(DeadBindingSignal signal) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new NoOpVisibilityListener());
+        ComponentName chromeName = new ComponentName("com.android.chrome", "CustomTabs");
+
+        launcher.open(activity, "https://example.com/never-connected");
+        signal.deliver(context.connection, chromeName);
+        launcher.open(activity, "https://example.com/second-tap");
+
+        boolean rebound = context.bindCount == 2;
+        Intent fallbackIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        Assert.assertTrue("second open must bind again or fall back, but bindCount="
+            + context.bindCount + " and no fallback was started",
+            rebound || fallbackIntent != null);
+    }
+
+    private interface DeadBindingSignal {
+        void deliver(ServiceConnection connection, ComponentName name);
+    }
+
     private static final class NoOpVisibilityListener implements ChromeCustomTabLauncher.TabVisibilityListener {
         @Override
         public void onTabShown() { }
@@ -183,6 +274,7 @@ public class ChromeCustomTabLauncherTest {
         int bindCount;
         ServiceConnection connection;
         boolean bindResult = true;
+        RuntimeException bindFailure;
 
         RecordingContext(Context base) {
             super(base);
@@ -192,6 +284,7 @@ public class ChromeCustomTabLauncherTest {
         public boolean bindService(Intent intent, ServiceConnection serviceConnection, int flags) {
             bindCount++;
             connection = serviceConnection;
+            if (bindFailure != null) throw bindFailure;
             return bindResult;
         }
 
