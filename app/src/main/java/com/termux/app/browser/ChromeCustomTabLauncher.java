@@ -15,8 +15,10 @@ import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
 
 import com.termux.shared.interact.ShareUtils;
+import com.termux.shared.logger.Logger;
 
 public final class ChromeCustomTabLauncher {
+    private static final String LOG_TAG = "ChromeCustomTabLauncher";
     private static final String CHROME_PACKAGE_NAME = "com.android.chrome";
 
     public interface TabVisibilityListener {
@@ -50,6 +52,7 @@ public final class ChromeCustomTabLauncher {
             launchPendingUrl();
             return;
         }
+        if (serviceConnection != null) return;
         serviceConnection = new CustomTabsServiceConnection() {
             @Override
             public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient connectedClient) {
@@ -60,6 +63,7 @@ public final class ChromeCustomTabLauncher {
             @Override
             public void onServiceDisconnected(ComponentName name) {
                 client = null;
+                listener.onTabHidden();
             }
         };
         boolean bound;
@@ -67,6 +71,8 @@ public final class ChromeCustomTabLauncher {
             bound = CustomTabsClient.bindCustomTabsService(
                 context, CHROME_PACKAGE_NAME, serviceConnection);
         } catch (RuntimeException exception) {
+            Logger.logStackTraceWithMessage(LOG_TAG,
+                "Failed to bind Chrome custom tabs service", exception);
             bound = false;
         }
         if (!bound) {

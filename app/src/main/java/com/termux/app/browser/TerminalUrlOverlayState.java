@@ -26,6 +26,7 @@ public final class TerminalUrlOverlayState {
             pendingUrl = null;
             return TerminalUrlOverlayEffect.openCustomTab(url);
         }
+        if (canDrawOverlays) return TerminalUrlOverlayEffect.hideOverlay();
         return TerminalUrlOverlayEffect.none();
     }
 }
