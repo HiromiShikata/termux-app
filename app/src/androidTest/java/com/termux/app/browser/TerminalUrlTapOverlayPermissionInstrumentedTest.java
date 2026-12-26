@@ -22,6 +22,7 @@ import com.termux.terminal.TerminalSession;
 import com.termux.app.browser.TerminalSessionOverlay;
 
 import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 
@@ -40,6 +41,7 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
         ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
         try {
+            awaitTerminalReady(scenario, instrumentation);
             scenario.onActivity(activity -> {
                 Assume.assumeFalse(Settings.canDrawOverlays(activity));
                 TerminalSession session = activity.getCurrentSession();
@@ -93,6 +95,7 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             });
         } finally {
             instrumentation.removeMonitor(monitor);
+            scenario.close();
         }
     }
 
@@ -102,10 +105,12 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
         UiAutomation automation = instrumentation.getUiAutomation();
         String packageName = instrumentation.getTargetContext().getPackageName();
         String previousMode = readOverlayAppOp(automation, packageName);
-        setOverlayAppOp(automation, packageName, "allow");
-        ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
+        ActivityScenario<TermuxActivity> scenario = null;
         Instrumentation.ActivityMonitor monitor = null;
         try {
+            setOverlayAppOp(automation, packageName, "allow");
+            scenario = ActivityScenario.launch(TermuxActivity.class);
+            awaitTerminalReady(scenario, instrumentation);
             android.content.IntentFilter intentFilter = new android.content.IntentFilter(
                 Intent.ACTION_VIEW);
             intentFilter.addDataScheme("https");
@@ -133,8 +138,25 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             });
         } finally {
             if (monitor != null) instrumentation.removeMonitor(monitor);
+            if (scenario != null) scenario.close();
             setOverlayAppOp(automation, packageName, previousMode);
         }
+    }
+
+    private static void awaitTerminalReady(ActivityScenario<TermuxActivity> scenario,
+                                           Instrumentation instrumentation) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        boolean[] ready = {false};
+        while (!ready[0] && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> ready[0] = activity.getTerminalView().getHeight() > 0
+                && activity.getCurrentSession() != null
+                && activity.getCurrentSession().getEmulator() != null);
+            if (!ready[0]) {
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(100);
+            }
+        }
+        assertTrue("the terminal view and current session must be ready before the tap", ready[0]);
     }
 
     private static void appendAndTapUrl(TermuxActivity activity, String url) {
@@ -199,7 +221,12 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
         ParcelFileDescriptor descriptor = automation.executeShellCommand(
             "appops get " + packageName + " SYSTEM_ALERT_WINDOW");
         try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
-            String output = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            ByteArrayOutputStream outputBytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[256];
+            int read;
+            while ((read = input.read(buffer)) != -1)
+                outputBytes.write(buffer, 0, read);
+            String output = new String(outputBytes.toByteArray(), StandardCharsets.UTF_8);
             int colon = output.indexOf(':');
             if (colon < 0) return "default";
             String mode = output.substring(colon + 1).trim().split("[;\\s]", 2)[0];
