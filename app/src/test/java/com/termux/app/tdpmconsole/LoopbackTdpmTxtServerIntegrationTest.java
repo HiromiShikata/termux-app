@@ -27,9 +27,69 @@ public class LoopbackTdpmTxtServerIntegrationTest {
         LoopbackTdpmTxtServer server = newServer("endpoint body\n", diagnostics);
         server.start();
         try {
-            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
             assertTrue(response.startsWith("HTTP/1.1 200 OK\r\n"));
             assertTrue(response.endsWith("endpoint body\n"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    public void hostHeaderNamingLoopbackAddressIsServed() throws Exception {
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        RecordingFetcher fetcher = new RecordingFetcher("endpoint body\n");
+        LoopbackTdpmTxtServer server = newServer(fetcher, diagnostics);
+        server.start();
+        try {
+            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: 127.0.0.1:"
+                + server.boundPort() + "\r\n\r\n");
+            assertTrue(response.startsWith("HTTP/1.1 200 OK\r\n"));
+            assertTrue(response.endsWith("endpoint body\n"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    public void hostHeaderNamingLoopbackAddressWithoutPortIsServed() throws Exception {
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        RecordingFetcher fetcher = new RecordingFetcher("endpoint body\n");
+        LoopbackTdpmTxtServer server = newServer(fetcher, diagnostics);
+        server.start();
+        try {
+            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            assertTrue(response.startsWith("HTTP/1.1 200 OK\r\n"));
+            assertTrue(response.endsWith("endpoint body\n"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    public void unexpectedHostHeaderIsRejected() throws Exception {
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        RecordingFetcher fetcher = new RecordingFetcher("endpoint body\n");
+        LoopbackTdpmTxtServer server = newServer(fetcher, diagnostics);
+        server.start();
+        try {
+            String[][] cases = {
+                {"attacker.example", "421"},
+                {"localhost:" + server.boundPort(), "421"},
+                {"127.0.0.1:1", "421"},
+                {"[::1]:" + server.boundPort(), "421"},
+                {null, "421"}
+            };
+            for (String[] testCase : cases) {
+                fetcher.requestedUrls.clear();
+                String hostHeader = testCase[0] == null ? "" : "Host: " + testCase[0] + "\r\n";
+                String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\n"
+                    + hostHeader + "\r\n");
+                assertTrue(response.startsWith("HTTP/1.1 " + testCase[1]
+                    + " Misdirected Request\r\n"));
+                assertTrue(response.endsWith("Host not allowed.\n"));
+                assertEquals(0, fetcher.requestedUrls.size());
+            }
         } finally {
             server.stop();
         }
@@ -41,8 +101,8 @@ public class LoopbackTdpmTxtServerIntegrationTest {
         LoopbackTdpmTxtServer server = newServer("unused", diagnostics);
         server.start();
         try {
-            String postResponse = request(server.boundPort(), "POST /tdpm.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
-            String unknownResponse = request(server.boundPort(), "GET /unknown HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            String postResponse = request(server.boundPort(), "POST /tdpm.txt HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            String unknownResponse = request(server.boundPort(), "GET /unknown HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
             assertTrue(postResponse.startsWith("HTTP/1.1 405 Method Not Allowed\r\n"));
             assertTrue(postResponse.endsWith("Only GET is served.\n"));
             assertTrue(unknownResponse.startsWith("HTTP/1.1 404 Not Found\r\n"));
@@ -58,7 +118,7 @@ public class LoopbackTdpmTxtServerIntegrationTest {
         LoopbackTdpmTxtServer server = newServer("unused", diagnostics);
         server.start();
         try {
-            String response = request(server.boundPort(), "malformed\r\nHost: localhost\r\n\r\n");
+            String response = request(server.boundPort(), "malformed\r\nHost: 127.0.0.1\r\n\r\n");
             assertTrue(response.startsWith("HTTP/1.1 400 Bad Request\r\n"));
             assertTrue(response.endsWith("Bad Request.\n"));
         } finally {
@@ -117,7 +177,7 @@ public class LoopbackTdpmTxtServerIntegrationTest {
                 assertTrue(elapsedNanos <= 8_000_000_000L);
             }
 
-            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
             assertTrue(response.startsWith("HTTP/1.1 200 OK\r\n"));
         } finally {
             server.stop();
@@ -135,6 +195,12 @@ public class LoopbackTdpmTxtServerIntegrationTest {
 
     private static LoopbackTdpmTxtServer newServer(String body, RecordingDiagnostics diagnostics) {
         return newServer(0, body, diagnostics);
+    }
+
+    private static LoopbackTdpmTxtServer newServer(RecordingFetcher fetcher,
+                                                    RecordingDiagnostics diagnostics) {
+        return new LoopbackTdpmTxtServer(0, new TdpmTxtEndpointResponder(
+            new FakeUrlStore("https://host/console.json?k=TOKEN"), fetcher, diagnostics), diagnostics);
     }
 
     private static LoopbackTdpmTxtServer newServer(int port, RecordingDiagnostics diagnostics) {
@@ -198,6 +264,21 @@ public class LoopbackTdpmTxtServerIntegrationTest {
 
         @Override
         public String fetch(String url) {
+            return body;
+        }
+    }
+
+    private static final class RecordingFetcher implements SessionDefinitionDocumentFetcher {
+        private final String body;
+        private final List<String> requestedUrls = new ArrayList<>();
+
+        private RecordingFetcher(String body) {
+            this.body = body;
+        }
+
+        @Override
+        public String fetch(String url) {
+            requestedUrls.add(url);
             return body;
         }
     }
