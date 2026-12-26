@@ -543,6 +543,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     @Override
+    public boolean onOpenTappedUrlRequested(String url) {
+        if (DataUtils.isNullOrEmpty(url)) return false;
+        NativeAppLink.openInNativeAppOrElse(mActivity, url,
+            () -> mActivity.openTappedUrlWithSessionOverlay(url));
+        return true;
+    }
+
+    @Override
     public boolean isTapToOpenUrlEnabled() {
         return mActivity.getPreferences().isTapToOpenUrlEnabled();
     }

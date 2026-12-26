@@ -534,7 +534,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
             parseStatuslineAndScanOutputTagsOffThread(scanText, System.currentTimeMillis());
         }
 
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         if (mActivity.getCurrentSession() == changedSession) {
             mActivity.getTerminalView().onScreenUpdated();

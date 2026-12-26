@@ -3,7 +3,8 @@ package com.termux.app.browser;
 public final class TerminalUrlOverlayEffect {
     public enum Kind {
         NONE,
-        SHOW_OVERLAY_AND_OPEN_CUSTOM_TAB,
+        OPEN_CUSTOM_TAB,
+        SHOW_OVERLAY,
         REQUEST_OVERLAY_PERMISSION,
         HIDE_OVERLAY
     }
@@ -20,8 +21,12 @@ public final class TerminalUrlOverlayEffect {
         return new TerminalUrlOverlayEffect(Kind.NONE, null);
     }
 
-    public static TerminalUrlOverlayEffect showOverlayAndOpenCustomTab(String url) {
-        return new TerminalUrlOverlayEffect(Kind.SHOW_OVERLAY_AND_OPEN_CUSTOM_TAB, url);
+    public static TerminalUrlOverlayEffect openCustomTab(String url) {
+        return new TerminalUrlOverlayEffect(Kind.OPEN_CUSTOM_TAB, url);
+    }
+
+    public static TerminalUrlOverlayEffect showOverlay() {
+        return new TerminalUrlOverlayEffect(Kind.SHOW_OVERLAY, null);
     }
 
     public static TerminalUrlOverlayEffect requestOverlayPermission() {
