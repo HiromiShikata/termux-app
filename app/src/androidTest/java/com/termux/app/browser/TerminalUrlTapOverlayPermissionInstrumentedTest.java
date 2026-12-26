@@ -97,7 +97,6 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             });
         } finally {
             instrumentation.removeMonitor(monitor);
-            scenario.close();
         }
     }
 
@@ -141,7 +140,6 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             });
         } finally {
             if (monitor != null) instrumentation.removeMonitor(monitor);
-            if (scenario != null) scenario.close();
             setOverlayAppOp(automation, packageName, previousMode);
         }
     }
