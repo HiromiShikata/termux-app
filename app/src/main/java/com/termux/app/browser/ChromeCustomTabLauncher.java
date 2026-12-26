@@ -138,9 +138,13 @@ public final class ChromeCustomTabLauncher {
 
     private void discardBinding(CustomTabsServiceConnection connection) {
         if (serviceConnection != connection) return;
+        Activity activity = pendingActivity;
+        String url = pendingUrl;
         client = null;
         serviceConnection = null;
         context.unbindService(connection);
+        if (activity != null && url != null) ShareUtils.openUrl(activity, url);
+        clearPendingUrl();
     }
 
     private void clearPendingUrl() {
