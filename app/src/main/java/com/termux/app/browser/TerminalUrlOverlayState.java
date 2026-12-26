@@ -21,12 +21,15 @@ public final class TerminalUrlOverlayState {
     }
 
     public TerminalUrlOverlayEffect onActivityResumed(boolean canDrawOverlays) {
-        if (pendingUrl != null && canDrawOverlays) {
+        if (!canDrawOverlays) {
+            pendingUrl = null;
+            return TerminalUrlOverlayEffect.none();
+        }
+        if (pendingUrl != null) {
             String url = pendingUrl;
             pendingUrl = null;
             return TerminalUrlOverlayEffect.openCustomTab(url);
         }
-        if (canDrawOverlays) return TerminalUrlOverlayEffect.hideOverlay();
-        return TerminalUrlOverlayEffect.none();
+        return TerminalUrlOverlayEffect.hideOverlay();
     }
 }

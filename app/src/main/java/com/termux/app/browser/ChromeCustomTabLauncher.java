@@ -69,6 +69,16 @@ public final class ChromeCustomTabLauncher {
                     context.unbindService(disconnectedConnection);
                 listener.onTabHidden();
             }
+
+            @Override
+            public void onNullBinding(ComponentName name) {
+                discardBinding(this);
+            }
+
+            @Override
+            public void onBindingDied(ComponentName name) {
+                discardBinding(this);
+            }
         };
         boolean bound;
         try {
@@ -124,6 +134,13 @@ public final class ChromeCustomTabLauncher {
         pendingUrl = null;
         CustomTabsSession session = client.newSession(visibilityCallback(listener));
         activity.startActivity(buildFullScreenIntent(url, session));
+    }
+
+    private void discardBinding(CustomTabsServiceConnection connection) {
+        if (serviceConnection != connection) return;
+        client = null;
+        serviceConnection = null;
+        context.unbindService(connection);
     }
 
     private void clearPendingUrl() {
