@@ -17,7 +17,6 @@ import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
 public final class TdpmDashboardProvider extends ContentProvider {
 
     public static final String AUTHORITY = "com.termux.tdpmdashboard";
-    public static final String BODY_COLUMN = "body";
 
     private TdpmDashboardQuery dashboardQuery;
 
@@ -42,8 +41,8 @@ public final class TdpmDashboardProvider extends ContentProvider {
                 urlStore, fetcher, new TdpmDashboardFailureDiagnosticsRecorder());
         }
         String body = dashboardQuery.readBody(getCallingPackage());
-        MatrixCursor cursor = new MatrixCursor(new String[] {BODY_COLUMN});
-        cursor.addRow(new Object[] {body});
+        MatrixCursor cursor = new MatrixCursor(TdpmDashboardRow.columns());
+        cursor.addRow(TdpmDashboardRow.values(body));
         return cursor;
     }
 
