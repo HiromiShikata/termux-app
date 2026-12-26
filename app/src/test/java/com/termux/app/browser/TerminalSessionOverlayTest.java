@@ -1,6 +1,8 @@
 package com.termux.app.browser;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -155,5 +157,43 @@ public class TerminalSessionOverlayTest {
         overlay.show(sessionView, extraKeysView);
 
         Assert.assertEquals(900, windowPort.addedParams.height);
+    }
+
+    @Test
+    public void addsAnOpaqueBlackBackgroundToTheOverlayRoot() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.show(sessionView, extraKeysView);
+
+        Assert.assertTrue(windowPort.addedView.getBackground() instanceof ColorDrawable);
+        ColorDrawable background = (ColorDrawable) windowPort.addedView.getBackground();
+        Assert.assertEquals(Color.BLACK, background.getColor());
+        Assert.assertEquals(255, background.getAlpha());
+    }
+
+    @Test
+    public void appliesTheRequestedOverlayBackgroundColorAsOpaque() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.setBackgroundColor(0x12345678);
+        overlay.show(sessionView, extraKeysView);
+
+        ColorDrawable background = (ColorDrawable) windowPort.addedView.getBackground();
+        Assert.assertEquals(0xFF345678, background.getColor());
+        Assert.assertEquals(255, background.getAlpha());
     }
 }
