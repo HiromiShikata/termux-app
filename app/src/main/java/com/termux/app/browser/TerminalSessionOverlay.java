@@ -74,23 +74,27 @@ public final class TerminalSessionOverlay {
         this.sessionView = sessionView;
         this.extraKeysView = extraKeysView;
         sessionParent = requireParent(sessionView);
-        extraKeysParent = requireParent(extraKeysView);
+        extraKeysParent = extraKeysView == null ? null : requireParent(extraKeysView);
         sessionIndex = sessionParent.indexOfChild(sessionView);
-        extraKeysIndex = extraKeysParent.indexOfChild(extraKeysView);
         sessionLayoutParams = sessionView.getLayoutParams();
-        extraKeysLayoutParams = extraKeysView.getLayoutParams();
+        if (extraKeysView != null) {
+            extraKeysIndex = extraKeysParent.indexOfChild(extraKeysView);
+            extraKeysLayoutParams = extraKeysView.getLayoutParams();
+        }
         sessionParent.removeView(sessionView);
-        extraKeysParent.removeView(extraKeysView);
         overlayRoot.addView(sessionView,
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        int extraKeysHeight = extraKeysView.getHeight();
-        if (extraKeysHeight <= 0 && extraKeysLayoutParams.height > 0)
-            extraKeysHeight = extraKeysLayoutParams.height;
-        if (extraKeysHeight <= 0)
-            extraKeysHeight = 1;
-        overlayRoot.addView(extraKeysView,
-            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                extraKeysHeight));
+        if (extraKeysView != null) {
+            extraKeysParent.removeView(extraKeysView);
+            int extraKeysHeight = extraKeysView.getHeight();
+            if (extraKeysHeight <= 0 && extraKeysLayoutParams.height > 0)
+                extraKeysHeight = extraKeysLayoutParams.height;
+            if (extraKeysHeight <= 0)
+                extraKeysHeight = 1;
+            overlayRoot.addView(extraKeysView,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    extraKeysHeight));
+        }
         imeHeightPx = 0;
         overlayRoot.setPadding(0, 0, 0, 0);
         windowParams.flags = baseWindowFlags() | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -130,9 +134,11 @@ public final class TerminalSessionOverlay {
     public void hide() {
         if (!showing) return;
         overlayRoot.removeView(sessionView);
-        overlayRoot.removeView(extraKeysView);
         sessionParent.addView(sessionView, sessionIndex, sessionLayoutParams);
-        extraKeysParent.addView(extraKeysView, extraKeysIndex, extraKeysLayoutParams);
+        if (extraKeysView != null) {
+            overlayRoot.removeView(extraKeysView);
+            extraKeysParent.addView(extraKeysView, extraKeysIndex, extraKeysLayoutParams);
+        }
         windowPort.removeOverlayView(overlayRoot);
         sessionView = null;
         extraKeysView = null;
