@@ -242,7 +242,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
             String hyperlinkUri = term.getScreen().getHyperlinkUri(columnAndRow[1], columnAndRow[0]);
             if (hyperlinkUri != null) {
-                openUrlInMatchingAppOrBrowser(hyperlinkUri);
+                NativeAppLink.openInNativeAppOrElse(mActivity, hyperlinkUri,
+                    () -> mActivity.openTappedUrlWithSessionOverlay(hyperlinkUri));
                 return;
             }
 
@@ -251,7 +252,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
             if (!urlSet.isEmpty()) {
                 String url = (String) urlSet.iterator().next();
-                openUrlInMatchingAppOrBrowser(url);
+                NativeAppLink.openInNativeAppOrElse(mActivity, url,
+                    () -> mActivity.openTappedUrlWithSessionOverlay(url));
                 return;
             }
         }
@@ -537,6 +539,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (DataUtils.isNullOrEmpty(url)) return false;
         if (mActivity.getTermuxBrowserController() == null) return false;
         openUrlInMatchingAppOrBrowser(url);
+        return true;
+    }
+
+    @Override
+    public boolean onOpenTappedUrlRequested(String url) {
+        if (DataUtils.isNullOrEmpty(url)) return false;
+        NativeAppLink.openInNativeAppOrElse(mActivity, url,
+            () -> mActivity.openTappedUrlWithSessionOverlay(url));
         return true;
     }
 
