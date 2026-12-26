@@ -226,6 +226,54 @@ public class ChromeCustomTabLauncherTest {
         });
     }
 
+    @Test
+    public void nullBindingFallsBackToOpeningTheTappedUrl() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new NoOpVisibilityListener());
+        ComponentName chromeName = new ComponentName("com.android.chrome", "CustomTabs");
+
+        launcher.open(activity, "https://example.com/null-binding");
+        context.connection.onNullBinding(chromeName);
+
+        Assert.assertEquals(1, context.bindCount);
+        Intent fallbackIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        Assert.assertNotNull("tapped URL was dropped after onNullBinding", fallbackIntent);
+        Assert.assertEquals(Intent.ACTION_VIEW, fallbackIntent.getAction());
+        Assert.assertEquals("https://example.com/null-binding", fallbackIntent.getDataString());
+        Assert.assertNull(fallbackIntent.getPackage());
+        Assert.assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void bindingDiedFallsBackToOpeningTheTappedUrl() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new NoOpVisibilityListener());
+        ComponentName chromeName = new ComponentName("com.android.chrome", "CustomTabs");
+
+        launcher.open(activity, "https://example.com/binding-died");
+        context.connection.onBindingDied(chromeName);
+
+        Assert.assertEquals(1, context.bindCount);
+        Intent fallbackIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        Assert.assertNotNull("tapped URL was dropped after onBindingDied", fallbackIntent);
+        Assert.assertEquals(Intent.ACTION_VIEW, fallbackIntent.getAction());
+        Assert.assertEquals("https://example.com/binding-died", fallbackIntent.getDataString());
+        Assert.assertNull(fallbackIntent.getPackage());
+        Assert.assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
     private void launchSecondOpenAfterDeadBinding(DeadBindingSignal signal) {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
