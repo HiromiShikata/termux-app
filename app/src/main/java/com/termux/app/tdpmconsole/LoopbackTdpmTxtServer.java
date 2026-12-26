@@ -1,7 +1,5 @@
 package com.termux.app.tdpmconsole;
 
-import com.termux.shared.logger.Logger;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,7 +18,6 @@ public final class LoopbackTdpmTxtServer {
 
     public static final int PORT = 47631;
     public static final String BIND_ADDRESS = "127.0.0.1";
-    private static final String LOG_TAG = "LoopbackTdpmTxtServer";
     private static final int MAX_REQUEST_HEAD_BYTES = 8192;
 
     private final int port;
@@ -50,7 +47,6 @@ public final class LoopbackTdpmTxtServer {
             acceptThread.start();
         } catch (IOException exception) {
             diagnostics.recordFailure("bind-failed");
-            Logger.logError(LOG_TAG, "Loopback bind failed: " + exception.getClass().getSimpleName());
         }
     }
 
@@ -62,7 +58,7 @@ public final class LoopbackTdpmTxtServer {
         boundPort = -1;
         if (socket != null) {
             try { socket.close(); }
-            catch (IOException exception) { Logger.logError(LOG_TAG, "Loopback close failed: " + exception.getClass().getSimpleName()); }
+            catch (IOException exception) { diagnostics.recordFailure("close-failed"); }
         }
         connectionExecutor.shutdownNow();
     }
@@ -79,7 +75,7 @@ public final class LoopbackTdpmTxtServer {
                     writeAndClose(socket, response503());
                 }
             } catch (IOException exception) {
-                if (serverSocket != null) Logger.logError(LOG_TAG, "Accept failed: " + exception.getClass().getSimpleName());
+                if (serverSocket != null) diagnostics.recordFailure("accept-failed");
             }
         }
     }
@@ -91,6 +87,7 @@ public final class LoopbackTdpmTxtServer {
                 requestLine = readRequestLine(connection, connection.getInputStream(),
                     acceptedNanos + TimeUnit.SECONDS.toNanos(5));
             } catch (RequestDeadlineExceededException exception) {
+                diagnostics.recordFailure("connection-failed");
                 return;
             } catch (RequestHeadTooLargeException exception) {
                 writeResponse(connection.getOutputStream(),
@@ -101,9 +98,9 @@ public final class LoopbackTdpmTxtServer {
                 ? response(400, "Bad Request", "Bad Request.\n") : responder.respond(requestLine.method, requestLine.target);
             writeResponse(connection.getOutputStream(), response);
         } catch (SocketTimeoutException exception) {
-            Logger.logError(LOG_TAG, "Connection timed out");
+            diagnostics.recordFailure("connection-failed");
         } catch (IOException exception) {
-            Logger.logError(LOG_TAG, "Connection failed: " + exception.getClass().getSimpleName());
+            diagnostics.recordFailure("connection-failed");
         }
     }
 
@@ -124,7 +121,6 @@ public final class LoopbackTdpmTxtServer {
         while (true) {
             long remainingNanos = deadlineNanos - System.nanoTime();
             if (remainingNanos <= 0) {
-                Logger.logError(LOG_TAG, "Connection timed out");
                 throw new RequestDeadlineExceededException();
             }
             long remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos);
@@ -158,9 +154,9 @@ public final class LoopbackTdpmTxtServer {
         output.flush();
     }
 
-    private static void writeAndClose(Socket socket, TdpmTxtHttpResponse response) {
+    private void writeAndClose(Socket socket, TdpmTxtHttpResponse response) {
         try (Socket connection = socket) { writeResponse(connection.getOutputStream(), response); }
-        catch (IOException exception) { Logger.logError(LOG_TAG, "Rejected connection failed: " + exception.getClass().getSimpleName()); }
+        catch (IOException exception) { diagnostics.recordFailure("connection-failed"); }
     }
 
     private static TdpmTxtHttpResponse response(int statusCode, String reasonPhrase, String body) {
