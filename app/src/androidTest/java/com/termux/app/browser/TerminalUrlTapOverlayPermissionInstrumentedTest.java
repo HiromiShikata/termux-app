@@ -2,6 +2,7 @@ package com.termux.app.browser;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -28,10 +29,11 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
 
     @Test
     public void terminalUrlTapRequestsOverlayPermissionInsteadOfOpeningInAppBrowser() {
-        ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(
-            new IntentFilterMatcher(Settings.ACTION_MANAGE_OVERLAY_PERMISSION), null, false);
+            new IntentFilterMatcher(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+            new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+        ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
         try {
             scenario.onActivity(activity -> {
                 Assume.assumeFalse(Settings.canDrawOverlays(activity));
@@ -75,9 +77,11 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
                 assertFalse("terminal URL tap must not open the in-app browser",
                     activity.getTermuxBrowserController().isBrowserVisible());
             });
-            Activity settingsActivity = instrumentation.waitForMonitorWithTimeout(monitor, 5000);
-            assertNotNull(settingsActivity);
-            settingsActivity.finish();
+            long monitorDeadline = SystemClock.uptimeMillis() + 5000;
+            while (monitor.getHits() == 0 && SystemClock.uptimeMillis() < monitorDeadline) {
+                SystemClock.sleep(100);
+            }
+            assertTrue("overlay permission settings must be started", monitor.getHits() > 0);
             instrumentation.waitForIdleSync();
             scenario.onActivity(activity -> {
                 assertFalse(activity.getTermuxBrowserController().isBrowserVisible());
@@ -90,6 +94,7 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
     private static final class IntentFilterMatcher extends android.content.IntentFilter {
         IntentFilterMatcher(String action) {
             addAction(action);
+            addDataScheme("package");
         }
     }
 }
