@@ -42,6 +42,8 @@ public final class TerminalSessionOverlay {
             @Override
             public boolean dispatchTouchEvent(MotionEvent event) {
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) activateInput();
+                else if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE)
+                    restoreNonFocusableWindow();
                 return super.dispatchTouchEvent(event);
             }
         };
@@ -58,8 +60,7 @@ public final class TerminalSessionOverlay {
             ViewGroup.LayoutParams.MATCH_PARENT,
             OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx).getHeightPx(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            baseWindowFlags() | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT);
         windowParams.gravity = Gravity.BOTTOM;
         windowParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
@@ -87,8 +88,9 @@ public final class TerminalSessionOverlay {
         overlayRoot.addView(extraKeysView,
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 extraKeysHeight));
-        windowParams.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        imeHeightPx = 0;
+        overlayRoot.setPadding(0, 0, 0, 0);
+        windowParams.flags = baseWindowFlags() | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         windowParams.y = 0;
         windowParams.height = OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx).getHeightPx();
         showing = true;
@@ -96,11 +98,14 @@ public final class TerminalSessionOverlay {
     }
 
     public void onImeHeightChanged(int imeHeightPx) {
+        boolean wasImeVisible = this.imeHeightPx > 0;
         this.imeHeightPx = imeHeightPx;
         if (!showing) return;
         OverlaySessionBounds bounds = OverlaySessionBounds.of(screenHeightPx, imeHeightPx, minimumHeightPx);
-        windowParams.y = bounds.getBottomOffsetPx();
-        windowParams.height = bounds.getHeightPx();
+        overlayRoot.setPadding(0, 0, 0, imeHeightPx);
+        windowParams.y = 0;
+        windowParams.height = imeHeightPx + bounds.getHeightPx();
+        if (wasImeVisible && imeHeightPx == 0) restoreNonFocusableWindow();
         windowPort.updateOverlayView(overlayRoot, windowParams);
     }
 
@@ -108,8 +113,8 @@ public final class TerminalSessionOverlay {
         this.screenHeightPx = screenHeightPx;
         if (!showing) return;
         OverlaySessionBounds bounds = OverlaySessionBounds.of(screenHeightPx, imeHeightPx, minimumHeightPx);
-        windowParams.y = bounds.getBottomOffsetPx();
-        windowParams.height = bounds.getHeightPx();
+        windowParams.y = 0;
+        windowParams.height = imeHeightPx + bounds.getHeightPx();
         windowPort.updateOverlayView(overlayRoot, windowParams);
     }
 
@@ -153,6 +158,19 @@ public final class TerminalSessionOverlay {
             if (inputMethodManager != null)
                 inputMethodManager.showSoftInput(sessionView, InputMethodManager.SHOW_IMPLICIT);
         }
+    }
+
+    private void restoreNonFocusableWindow() {
+        if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+            windowParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            windowPort.updateOverlayView(overlayRoot, windowParams);
+        }
+    }
+
+    private static int baseWindowFlags() {
+        return WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
     }
 
     private static ViewGroup requireParent(View view) {
