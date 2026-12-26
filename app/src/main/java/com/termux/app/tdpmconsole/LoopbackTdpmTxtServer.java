@@ -68,10 +68,13 @@ public final class LoopbackTdpmTxtServer {
     }
 
     private void acceptConnections() {
+        ServerSocket listening = serverSocket;
+        if (listening == null) return;
         while (serverSocket != null) {
             try {
-                Socket socket = serverSocket.accept();
-                try { connectionExecutor.execute(() -> handleConnection(socket)); }
+                Socket socket = listening.accept();
+                long acceptedNanos = System.nanoTime();
+                try { connectionExecutor.execute(() -> handleConnection(socket, acceptedNanos)); }
                 catch (RejectedExecutionException exception) {
                     writeAndClose(socket, response503());
                 }
@@ -81,12 +84,14 @@ public final class LoopbackTdpmTxtServer {
         }
     }
 
-    private void handleConnection(Socket socket) {
+    private void handleConnection(Socket socket, long acceptedNanos) {
         try (Socket connection = socket) {
-            connection.setSoTimeout(5000);
             RequestLine requestLine;
             try {
-                requestLine = readRequestLine(connection.getInputStream());
+                requestLine = readRequestLine(connection, connection.getInputStream(),
+                    acceptedNanos + TimeUnit.SECONDS.toNanos(5));
+            } catch (RequestDeadlineExceededException exception) {
+                return;
             } catch (RequestHeadTooLargeException exception) {
                 writeResponse(connection.getOutputStream(),
                     response(431, "Request Header Fields Too Large", "Request head too large.\n"));
@@ -110,12 +115,22 @@ public final class LoopbackTdpmTxtServer {
         return new RequestLine(parts[0], parts[1]);
     }
 
-    private static RequestLine readRequestLine(InputStream input) throws IOException {
+    private static RequestLine readRequestLine(Socket connection, InputStream input, long deadlineNanos)
+        throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         int previous = -1;
         int current;
         boolean blankLine = false;
-        while ((current = input.read()) != -1) {
+        while (true) {
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            if (remainingNanos <= 0) {
+                Logger.logError(LOG_TAG, "Connection timed out");
+                throw new RequestDeadlineExceededException();
+            }
+            long remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos);
+            connection.setSoTimeout((int) Math.max(1L, Math.min(Integer.MAX_VALUE, remainingMillis)));
+            current = input.read();
+            if (current == -1) break;
             head.write(current);
             if (head.size() > MAX_REQUEST_HEAD_BYTES) throw new RequestHeadTooLargeException();
             if (previous == '\r' && current == '\n') {
@@ -157,6 +172,9 @@ public final class LoopbackTdpmTxtServer {
     }
 
     private static final class RequestHeadTooLargeException extends IOException {
+    }
+
+    private static final class RequestDeadlineExceededException extends IOException {
     }
 
     static final class RequestLine {

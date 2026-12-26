@@ -23,9 +23,9 @@ public final class TdpmTxtEndpointResponder {
     public TdpmTxtHttpResponse respond(String method, String requestTarget) {
         if (!"GET".equals(method)) return response(405, "Method Not Allowed", "Only GET is served.\n");
         if (!isEndpointPath(requestTarget)) return response(404, "Not Found", "Not Found.\n");
-        String endpointUrl = TdpmConsoleTxtUrl.fromStoredSessionDefinitionUrl(urlStore.getStoredUrl());
+        String storedUrl = urlStore.getStoredUrl();
+        String endpointUrl = TdpmConsoleTxtUrl.fromStoredSessionDefinitionUrl(storedUrl);
         if (endpointUrl == null) {
-            String storedUrl = urlStore.getStoredUrl();
             String reason = storedUrl == null || storedUrl.trim().isEmpty() ? "no-stored-url" : "no-access-token";
             diagnostics.recordFailure(reason);
             return response(503, "Service Unavailable", "no-stored-url".equals(reason)
