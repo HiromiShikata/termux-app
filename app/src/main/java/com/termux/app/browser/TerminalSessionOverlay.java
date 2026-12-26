@@ -15,7 +15,7 @@ import androidx.core.view.WindowInsetsCompat;
 public final class TerminalSessionOverlay {
     private final Context context;
     private final OverlayWindowPort windowPort;
-    private final int screenHeightPx;
+    private int screenHeightPx;
     private final int minimumHeightPx;
     private final LinearLayout overlayRoot;
     private final WindowManager.LayoutParams windowParams;
@@ -28,6 +28,8 @@ public final class TerminalSessionOverlay {
     private ViewGroup.LayoutParams sessionLayoutParams;
     private ViewGroup.LayoutParams extraKeysLayoutParams;
     private boolean showing;
+    private boolean disposed;
+    private int imeHeightPx;
 
     public TerminalSessionOverlay(Context context, OverlayWindowPort windowPort,
                                   int screenHeightPx, int minimumHeightPx) {
@@ -62,7 +64,7 @@ public final class TerminalSessionOverlay {
     }
 
     public void show(View sessionView, View extraKeysView) {
-        if (showing) return;
+        if (disposed || showing) return;
         this.sessionView = sessionView;
         this.extraKeysView = extraKeysView;
         sessionParent = requireParent(sessionView);
@@ -87,11 +89,27 @@ public final class TerminalSessionOverlay {
     }
 
     public void onImeHeightChanged(int imeHeightPx) {
+        this.imeHeightPx = imeHeightPx;
         if (!showing) return;
         OverlaySessionBounds bounds = OverlaySessionBounds.of(screenHeightPx, imeHeightPx, minimumHeightPx);
         windowParams.y = bounds.getBottomOffsetPx();
         windowParams.height = bounds.getHeightPx();
         windowPort.updateOverlayView(overlayRoot, windowParams);
+    }
+
+    public void onScreenHeightChanged(int screenHeightPx) {
+        this.screenHeightPx = screenHeightPx;
+        if (!showing) return;
+        OverlaySessionBounds bounds = OverlaySessionBounds.of(screenHeightPx, imeHeightPx, minimumHeightPx);
+        windowParams.y = bounds.getBottomOffsetPx();
+        windowParams.height = bounds.getHeightPx();
+        windowPort.updateOverlayView(overlayRoot, windowParams);
+    }
+
+    public void dispose() {
+        if (disposed) return;
+        hide();
+        disposed = true;
     }
 
     public void hide() {

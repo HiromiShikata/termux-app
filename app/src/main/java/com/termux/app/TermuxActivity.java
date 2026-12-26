@@ -52,6 +52,7 @@ import com.termux.app.browser.ChromeCustomTabLauncher;
 import com.termux.app.browser.OverlayWindowPort;
 import com.termux.app.browser.TerminalSessionOverlay;
 import com.termux.app.browser.TerminalUrlOverlayEffect;
+import com.termux.app.browser.TerminalUrlOverlayDispatch;
 import com.termux.app.browser.TerminalUrlOverlayState;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.link.OpenTagUrlNativeAppOpener;
@@ -661,6 +662,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
+        if (mTerminalSessionOverlay != null)
+            mTerminalSessionOverlay.onScreenHeightChanged(getResources().getDisplayMetrics().heightPixels);
+
         boolean isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE;
 
         if (mTermuxBrowserController != null)
@@ -777,6 +781,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         VoiceConsoleRuntime.removeListener(mVoiceConsoleRunningListener);
+        if (mTerminalSessionOverlayShowRunnable != null) {
+            new Handler(getMainLooper()).removeCallbacks(mTerminalSessionOverlayShowRunnable);
+            mTerminalSessionOverlayShowRunnable = null;
+        }
+        if (mTerminalSessionOverlay != null)
+            mTerminalSessionOverlay.dispose();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -1443,30 +1453,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void applyTerminalUrlOverlayEffect(TerminalUrlOverlayEffect effect) {
-        if (effect == null) return;
-        switch (effect.getKind()) {
-            case SHOW_OVERLAY_AND_OPEN_CUSTOM_TAB:
-                ChromeCustomTabLauncher.launch(this, effect.getUrl());
+        new TerminalUrlOverlayDispatch(new TerminalUrlOverlayDispatch.Actions() {
+            @Override
+            public void showOverlayAndOpenCustomTab(String url) {
+                ChromeCustomTabLauncher.launch(TermuxActivity.this, url);
                 mTerminalSessionOverlayShowRunnable = () -> {
-                    if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing()) {
+                    if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing())
                         mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
-                    }
                 };
                 new Handler(getMainLooper()).postDelayed(mTerminalSessionOverlayShowRunnable, 700);
-                break;
-            case REQUEST_OVERLAY_PERMISSION:
-                PermissionUtils.requestDisplayOverOtherAppsPermission(this, -1);
-                break;
-            case HIDE_OVERLAY:
+            }
+
+            @Override
+            public void requestOverlayPermission() {
+                PermissionUtils.requestDisplayOverOtherAppsPermission(TermuxActivity.this, -1);
+            }
+
+            @Override
+            public void hideOverlay() {
+                if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.hide();
+            }
+
+            @Override
+            public void cancelPendingOverlayShow() {
                 if (mTerminalSessionOverlayShowRunnable != null) {
                     new Handler(getMainLooper()).removeCallbacks(mTerminalSessionOverlayShowRunnable);
                     mTerminalSessionOverlayShowRunnable = null;
                 }
-                if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.hide();
-                break;
-            case NONE:
-                break;
-        }
+            }
+        }).apply(effect);
     }
 
     private void setBrowserToggleBarView() {
