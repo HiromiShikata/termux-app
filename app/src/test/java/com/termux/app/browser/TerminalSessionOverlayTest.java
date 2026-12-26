@@ -299,4 +299,35 @@ public class TerminalSessionOverlayTest {
         Assert.assertTrue((windowPort.updatedParams.flags
             & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
     }
+
+    @Test
+    public void showRejectsAViewWithoutAViewGroupParent() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Object[][] cases = {
+            {"session view without parent", true},
+            {"extra keys view without parent", false}
+        };
+
+        for (Object[] testCase : cases) {
+            boolean sessionViewIsParentless = (Boolean) testCase[1];
+            FrameLayout attachedParent = new FrameLayout(activity);
+            View attachedView = new View(activity);
+            View parentlessView = new View(activity);
+            attachedParent.addView(attachedView, new FrameLayout.LayoutParams(100, 40));
+            View sessionView = sessionViewIsParentless ? parentlessView : attachedView;
+            View extraKeysView = sessionViewIsParentless ? attachedView : parentlessView;
+            TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+            TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+            try {
+                overlay.show(sessionView, extraKeysView);
+                Assert.fail(testCase[0] + ": show must throw");
+            } catch (IllegalArgumentException expected) {
+                Assert.assertEquals("Overlay views must have a ViewGroup parent",
+                    expected.getMessage());
+            }
+            Assert.assertFalse(testCase[0] + ": overlay must not be showing", overlay.isShowing());
+            Assert.assertNull(testCase[0] + ": no window may be added", windowPort.addedView);
+        }
+    }
 }

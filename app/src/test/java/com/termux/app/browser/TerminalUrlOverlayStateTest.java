@@ -35,18 +35,35 @@ public class TerminalUrlOverlayStateTest {
     }
 
     @Test
-    public void keepsPendingUrlWhenPermissionIsStillMissing() {
+    public void clearsPendingUrlWhenPermissionIsStillMissingOnResume() {
         TerminalUrlOverlayState state = new TerminalUrlOverlayState();
 
         state.onUrlTapped("https://pending.example", false);
 
         TerminalUrlOverlayEffect firstResume = state.onActivityResumed(false);
-        TerminalUrlOverlayEffect secondResume = state.onActivityResumed(true);
+        TerminalUrlOverlayEffect resumeWithoutPendingUrl = state.onActivityResumed(true);
 
         Assert.assertEquals(TerminalUrlOverlayEffect.Kind.NONE, firstResume.getKind());
-        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.OPEN_CUSTOM_TAB,
-            secondResume.getKind());
-        Assert.assertEquals("https://pending.example", secondResume.getUrl());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
+            resumeWithoutPendingUrl.getKind());
+        Assert.assertNull(resumeWithoutPendingUrl.getUrl());
+    }
+
+    @Test
+    public void laterGrantAfterDeclinedResumeDoesNotOpenTheOldUrl() {
+        TerminalUrlOverlayState state = new TerminalUrlOverlayState();
+
+        state.onUrlTapped("https://declined.example", false);
+        state.onActivityResumed(false);
+
+        TerminalUrlOverlayEffect laterGrant = state.onActivityResumed(true);
+        Assert.assertNotEquals(TerminalUrlOverlayEffect.Kind.OPEN_CUSTOM_TAB,
+            laterGrant.getKind());
+        Assert.assertNull(laterGrant.getUrl());
+
+        TerminalUrlOverlayEffect newTap = state.onUrlTapped("https://new.example", true);
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.OPEN_CUSTOM_TAB, newTap.getKind());
+        Assert.assertEquals("https://new.example", newTap.getUrl());
     }
 
     @Test
