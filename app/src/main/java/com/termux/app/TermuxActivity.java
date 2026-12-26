@@ -149,6 +149,7 @@ import com.termux.shared.theme.NightMode;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
+import com.termux.terminal.TextStyle;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
@@ -1464,8 +1465,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override
             public void showOverlay() {
-                if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing())
+                if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing()) {
+                    TerminalSession session = getCurrentSession();
+                    if (session != null && session.getEmulator() != null)
+                        mTerminalSessionOverlay.setBackgroundColor(
+                            session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
                     mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
+                }
             }
 
             @Override

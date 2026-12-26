@@ -1,6 +1,7 @@
 package com.termux.app.browser;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -45,6 +46,7 @@ public final class TerminalSessionOverlay {
             }
         };
         overlayRoot.setOrientation(LinearLayout.VERTICAL);
+        overlayRoot.setBackgroundColor(Color.BLACK);
         overlayRoot.setFocusableInTouchMode(true);
         overlayRoot.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             WindowInsetsCompat compatInsets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets, view);
@@ -77,9 +79,14 @@ public final class TerminalSessionOverlay {
         extraKeysParent.removeView(extraKeysView);
         overlayRoot.addView(sessionView,
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        int extraKeysHeight = extraKeysView.getHeight();
+        if (extraKeysHeight <= 0 && extraKeysLayoutParams.height > 0)
+            extraKeysHeight = extraKeysLayoutParams.height;
+        if (extraKeysHeight <= 0)
+            extraKeysHeight = 1;
         overlayRoot.addView(extraKeysView,
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+                extraKeysHeight));
         windowParams.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         windowParams.y = 0;
@@ -128,6 +135,10 @@ public final class TerminalSessionOverlay {
 
     public boolean isShowing() {
         return showing;
+    }
+
+    public void setBackgroundColor(int color) {
+        overlayRoot.setBackgroundColor(Color.rgb(Color.red(color), Color.green(color), Color.blue(color)));
     }
 
     private void activateInput() {
