@@ -3,7 +3,9 @@ package com.termux.app.browser;
 import android.app.Activity;
 import android.content.Intent;
 
-import java.util.Collections;
+import androidx.browser.customtabs.CustomTabsCallback;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -16,44 +18,64 @@ import org.robolectric.Shadows;
 public class ChromeCustomTabLauncherTest {
 
     @Test
-    public void buildsChromeCustomTabIntentForEachUrl() {
-        String[][] cases = {
-            {"https://example.com/path", "https://example.com/path"},
-            {"https://example.com/search?q=term", "https://example.com/search?q=term"}
-        };
+    public void buildsChromeFullScreenIntentWithNullableSession() {
+        Intent intent = ChromeCustomTabLauncher.buildFullScreenIntent(
+            "https://example.com/path", null);
 
-        for (String[] testCase : cases) {
-            Intent intent = ChromeCustomTabLauncher.buildFullScreenIntent(testCase[0]);
-            Assert.assertEquals(Intent.ACTION_VIEW, intent.getAction());
-            Assert.assertEquals(testCase[1], intent.getDataString());
-            Assert.assertEquals("com.android.chrome", intent.getPackage());
-        }
+        Assert.assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        Assert.assertEquals("https://example.com/path", intent.getDataString());
+        Assert.assertEquals("com.android.chrome", intent.getPackage());
     }
 
     @Test
-    public void launchesBuiltIntentFromActivity() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+    public void visibilityCallbackMapsOnlyShownAndHiddenEvents() {
+        AtomicInteger shown = new AtomicInteger();
+        AtomicInteger hidden = new AtomicInteger();
+        CustomTabsCallback callback = ChromeCustomTabLauncher.visibilityCallback(
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override
+                public void onTabShown() {
+                    shown.incrementAndGet();
+                }
 
-        ChromeCustomTabLauncher.launch(activity, "https://example.com/launch");
+                @Override
+                public void onTabHidden() {
+                    hidden.incrementAndGet();
+                }
+            });
 
-        Intent launchedIntent = Shadows.shadowOf(activity).getNextStartedActivity();
-        Assert.assertEquals(Intent.ACTION_VIEW, launchedIntent.getAction());
-        Assert.assertEquals("https://example.com/launch", launchedIntent.getDataString());
-        Assert.assertEquals("com.android.chrome", launchedIntent.getPackage());
+        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, null);
+        callback.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, null);
+        callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
+
+        Assert.assertEquals(1, shown.get());
+        Assert.assertEquals(1, hidden.get());
     }
 
     @Test
-    public void fallsBackToShareUrlWhenChromeCustomTabCannotStart() {
+    public void unbindableChromeServiceFallsBackWithoutCallingVisibilityListener() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(
-            ChromeCustomTabLauncher.buildFullScreenIntent("https://example.com/fallback"),
-            Collections.emptyList());
+        AtomicInteger callbacks = new AtomicInteger();
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(activity,
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override
+                public void onTabShown() {
+                    callbacks.incrementAndGet();
+                }
 
-        ChromeCustomTabLauncher.launch(activity, "https://example.com/fallback");
+                @Override
+                public void onTabHidden() {
+                    callbacks.incrementAndGet();
+                }
+            });
+
+        launcher.open(activity, "https://example.com/fallback");
 
         Intent launchedIntent = Shadows.shadowOf(activity).getNextStartedActivity();
         Assert.assertEquals(Intent.ACTION_VIEW, launchedIntent.getAction());
         Assert.assertEquals("https://example.com/fallback", launchedIntent.getDataString());
         Assert.assertNull(launchedIntent.getPackage());
+        Assert.assertEquals(0, callbacks.get());
+        launcher.dispose();
     }
 }
