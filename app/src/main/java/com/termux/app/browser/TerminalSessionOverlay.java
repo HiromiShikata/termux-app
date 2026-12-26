@@ -1,0 +1,135 @@
+package com.termux.app.browser;
+
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.inputmethod.InputMethodManager;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+
+import androidx.core.view.WindowInsetsCompat;
+
+public final class TerminalSessionOverlay {
+    private final Context context;
+    private final OverlayWindowPort windowPort;
+    private final int screenHeightPx;
+    private final int minimumHeightPx;
+    private final LinearLayout overlayRoot;
+    private final WindowManager.LayoutParams windowParams;
+    private View sessionView;
+    private View extraKeysView;
+    private ViewGroup sessionParent;
+    private ViewGroup extraKeysParent;
+    private int sessionIndex;
+    private int extraKeysIndex;
+    private ViewGroup.LayoutParams sessionLayoutParams;
+    private ViewGroup.LayoutParams extraKeysLayoutParams;
+    private boolean showing;
+
+    public TerminalSessionOverlay(Context context, OverlayWindowPort windowPort,
+                                  int screenHeightPx, int minimumHeightPx) {
+        this.context = context;
+        this.windowPort = windowPort;
+        this.screenHeightPx = screenHeightPx;
+        this.minimumHeightPx = minimumHeightPx;
+        overlayRoot = new LinearLayout(context) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) activateInput();
+                return super.dispatchTouchEvent(event);
+            }
+        };
+        overlayRoot.setOrientation(LinearLayout.VERTICAL);
+        overlayRoot.setFocusableInTouchMode(true);
+        overlayRoot.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+            WindowInsetsCompat compatInsets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets, view);
+            int imeHeightPx = compatInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            onImeHeightChanged(compatInsets.isVisible(WindowInsetsCompat.Type.ime()) ? imeHeightPx : 0);
+            return windowInsets;
+        });
+        windowParams = new WindowManager.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx).getHeightPx(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT);
+        windowParams.gravity = Gravity.BOTTOM;
+        windowParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+    }
+
+    public void show(View sessionView, View extraKeysView) {
+        if (showing) return;
+        this.sessionView = sessionView;
+        this.extraKeysView = extraKeysView;
+        sessionParent = requireParent(sessionView);
+        extraKeysParent = requireParent(extraKeysView);
+        sessionIndex = sessionParent.indexOfChild(sessionView);
+        extraKeysIndex = extraKeysParent.indexOfChild(extraKeysView);
+        sessionLayoutParams = sessionView.getLayoutParams();
+        extraKeysLayoutParams = extraKeysView.getLayoutParams();
+        sessionParent.removeView(sessionView);
+        extraKeysParent.removeView(extraKeysView);
+        overlayRoot.addView(sessionView,
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        overlayRoot.addView(extraKeysView,
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        windowParams.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        windowParams.y = 0;
+        windowParams.height = OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx).getHeightPx();
+        showing = true;
+        windowPort.addOverlayView(overlayRoot, windowParams);
+    }
+
+    public void onImeHeightChanged(int imeHeightPx) {
+        if (!showing) return;
+        OverlaySessionBounds bounds = OverlaySessionBounds.of(screenHeightPx, imeHeightPx, minimumHeightPx);
+        windowParams.y = bounds.getBottomOffsetPx();
+        windowParams.height = bounds.getHeightPx();
+        windowPort.updateOverlayView(overlayRoot, windowParams);
+    }
+
+    public void hide() {
+        if (!showing) return;
+        overlayRoot.removeView(sessionView);
+        overlayRoot.removeView(extraKeysView);
+        sessionParent.addView(sessionView, sessionIndex, sessionLayoutParams);
+        extraKeysParent.addView(extraKeysView, extraKeysIndex, extraKeysLayoutParams);
+        windowPort.removeOverlayView(overlayRoot);
+        sessionView = null;
+        extraKeysView = null;
+        sessionParent = null;
+        extraKeysParent = null;
+        showing = false;
+    }
+
+    public boolean isShowing() {
+        return showing;
+    }
+
+    private void activateInput() {
+        if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
+            windowParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            windowPort.updateOverlayView(overlayRoot, windowParams);
+        }
+        if (sessionView != null) {
+            sessionView.requestFocus();
+            InputMethodManager inputMethodManager =
+                (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (inputMethodManager != null)
+                inputMethodManager.showSoftInput(sessionView, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private static ViewGroup requireParent(View view) {
+        if (!(view.getParent() instanceof ViewGroup)) {
+            throw new IllegalArgumentException("Overlay views must have a ViewGroup parent");
+        }
+        return (ViewGroup) view.getParent();
+    }
+}
