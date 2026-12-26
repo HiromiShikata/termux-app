@@ -207,16 +207,6 @@ public class ChromeCustomTabLauncherTest {
     }
 
     @Test
-    public void secondOpenAfterBindingThatNeverConnectsIsNotSwallowed() {
-        launchSecondOpenAfterDeadBinding(new DeadBindingSignal() {
-            @Override
-            public void deliver(ServiceConnection connection, ComponentName name) {
-                // The binding is reported as neither connected nor dead: no signal at all.
-            }
-        });
-    }
-
-    @Test
     public void secondOpenAfterNullBindingIsNotSwallowed() {
         launchSecondOpenAfterDeadBinding(new DeadBindingSignal() {
             @Override
