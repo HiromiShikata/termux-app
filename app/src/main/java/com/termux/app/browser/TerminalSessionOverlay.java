@@ -3,6 +3,7 @@ package com.termux.app.browser;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.inputmethod.InputMethodManager;
@@ -59,7 +60,9 @@ public final class TerminalSessionOverlay {
         windowParams = new WindowManager.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx).getHeightPx(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE,
             baseWindowFlags() | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT);
         windowParams.gravity = Gravity.BOTTOM;
