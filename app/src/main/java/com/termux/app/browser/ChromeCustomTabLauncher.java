@@ -63,6 +63,10 @@ public final class ChromeCustomTabLauncher {
             @Override
             public void onServiceDisconnected(ComponentName name) {
                 client = null;
+                CustomTabsServiceConnection disconnectedConnection = serviceConnection;
+                serviceConnection = null;
+                if (disconnectedConnection != null)
+                    context.unbindService(disconnectedConnection);
                 listener.onTabHidden();
             }
         };
