@@ -347,7 +347,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TerminalSessionOverlay mTerminalSessionOverlay;
 
-    private Runnable mTerminalSessionOverlayShowRunnable;
+    private ChromeCustomTabLauncher mChromeCustomTabLauncher;
 
     /**
      * The foreground URL opener for `<open>...</open>` tags. Opening a tab is a foreground action, so
@@ -745,13 +745,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Override
-    protected void onPause() {
-        super.onPause();
-        if (mTerminalUrlOverlayState != null)
-            applyTerminalUrlOverlayEffect(mTerminalUrlOverlayState.onActivityPaused());
-    }
-
-    @Override
     protected void onStop() {
         super.onStop();
 
@@ -781,12 +774,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         VoiceConsoleRuntime.removeListener(mVoiceConsoleRunningListener);
-        if (mTerminalSessionOverlayShowRunnable != null) {
-            new Handler(getMainLooper()).removeCallbacks(mTerminalSessionOverlayShowRunnable);
-            mTerminalSessionOverlayShowRunnable = null;
-        }
         if (mTerminalSessionOverlay != null)
             mTerminalSessionOverlay.dispose();
+        if (mChromeCustomTabLauncher != null)
+            mChromeCustomTabLauncher.dispose();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -1434,6 +1425,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }, getResources().getDisplayMetrics().heightPixels,
             getResources().getDimensionPixelSize(R.dimen.terminal_session_overlay_minimum_height));
+        mChromeCustomTabLauncher = new ChromeCustomTabLauncher(this, new ChromeCustomTabLauncher.TabVisibilityListener() {
+            @Override
+            public void onTabShown() {
+                applyTerminalUrlOverlayEffect(
+                    mTerminalUrlOverlayState.onTabShown(canDrawOverlays()));
+            }
+
+            @Override
+            public void onTabHidden() {
+                applyTerminalUrlOverlayEffect(mTerminalUrlOverlayState.onTabHidden());
+            }
+        });
         mOpenTagUrlOpener = new OpenTagUrlNativeAppOpener(this,
             mTermuxBrowserController::openUrlInTabForSession);
         mAppLauncher = new InstalledAppLauncher(
@@ -1455,13 +1458,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyTerminalUrlOverlayEffect(TerminalUrlOverlayEffect effect) {
         new TerminalUrlOverlayDispatch(new TerminalUrlOverlayDispatch.Actions() {
             @Override
-            public void showOverlayAndOpenCustomTab(String url) {
-                ChromeCustomTabLauncher.launch(TermuxActivity.this, url);
-                mTerminalSessionOverlayShowRunnable = () -> {
-                    if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing())
-                        mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
-                };
-                new Handler(getMainLooper()).postDelayed(mTerminalSessionOverlayShowRunnable, 700);
+            public void openCustomTab(String url) {
+                mChromeCustomTabLauncher.open(TermuxActivity.this, url);
+            }
+
+            @Override
+            public void showOverlay() {
+                if (mTerminalSessionOverlay != null && !mTerminalSessionOverlay.isShowing())
+                    mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
             }
 
             @Override
@@ -1474,13 +1478,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.hide();
             }
 
-            @Override
-            public void cancelPendingOverlayShow() {
-                if (mTerminalSessionOverlayShowRunnable != null) {
-                    new Handler(getMainLooper()).removeCallbacks(mTerminalSessionOverlayShowRunnable);
-                    mTerminalSessionOverlayShowRunnable = null;
-                }
-            }
         }).apply(effect);
     }
 
@@ -2064,6 +2061,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public boolean isVisible() {
         return mIsVisible;
+    }
+
+    public boolean isTerminalOnScreen() {
+        return isVisible() || (mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing());
     }
 
     public boolean isOnResumeAfterOnCreate() {

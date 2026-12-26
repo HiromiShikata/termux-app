@@ -630,7 +630,7 @@ public final class TerminalView extends View {
         String url = TerminalUrlExtractor.extractBrowsableUrlAt(wrappedLine.text, wrappedLine.offset, hintScopeRowText);
         if (url == null) return false;
 
-        return mClient.onOpenSelectedUrlRequested(url);
+        return mClient.onOpenTappedUrlRequested(url);
     }
 
     /**
