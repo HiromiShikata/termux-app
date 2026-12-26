@@ -82,9 +82,9 @@ public final class LoopbackTdpmTxtServer {
 
     private void handleConnection(Socket socket, long acceptedNanos) {
         try (Socket connection = socket) {
-            RequestLine requestLine;
+            RequestHead requestHead;
             try {
-                requestLine = readRequestLine(connection, connection.getInputStream(),
+                requestHead = readRequestHead(connection, connection.getInputStream(),
                     acceptedNanos + TimeUnit.SECONDS.toNanos(5));
             } catch (RequestDeadlineExceededException exception) {
                 diagnostics.recordFailure("connection-failed");
@@ -94,8 +94,14 @@ public final class LoopbackTdpmTxtServer {
                     response(431, "Request Header Fields Too Large", "Request head too large.\n"));
                 return;
             }
-            TdpmTxtHttpResponse response = requestLine == null
-                ? response(400, "Bad Request", "Bad Request.\n") : responder.respond(requestLine.method, requestLine.target);
+            TdpmTxtHttpResponse response;
+            if (requestHead.requestLine == null) {
+                response = response(400, "Bad Request", "Bad Request.\n");
+            } else if (!isAllowedHost(requestHead.hostHeaderValue)) {
+                response = response(421, "Misdirected Request", "Host not allowed.\n");
+            } else {
+                response = responder.respond(requestHead.requestLine.method, requestHead.requestLine.target);
+            }
             writeResponse(connection.getOutputStream(), response);
         } catch (SocketTimeoutException exception) {
             diagnostics.recordFailure("connection-failed");
@@ -112,7 +118,12 @@ public final class LoopbackTdpmTxtServer {
         return new RequestLine(parts[0], parts[1]);
     }
 
-    private static RequestLine readRequestLine(Socket connection, InputStream input, long deadlineNanos)
+    private boolean isAllowedHost(String hostHeaderValue) {
+        return "127.0.0.1".equals(hostHeaderValue)
+            || ("127.0.0.1:" + boundPort).equals(hostHeaderValue);
+    }
+
+    private static RequestHead readRequestHead(Socket connection, InputStream input, long deadlineNanos)
         throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         int previous = -1;
@@ -137,10 +148,27 @@ public final class LoopbackTdpmTxtServer {
             }
             previous = current;
         }
-        if (!blankLine) return null;
+        if (!blankLine) return new RequestHead(null, null);
         String text = head.toString(StandardCharsets.ISO_8859_1.name());
-        int lineEnd = text.indexOf("\r\n");
-        return parseRequestLine(lineEnd < 0 ? null : text.substring(0, lineEnd));
+        String[] lines = text.split("\\r\\n", -1);
+        RequestLine requestLine = parseRequestLine(lines.length == 0 ? null : lines[0]);
+        String hostHeaderValue = null;
+        for (int lineIndex = 1; lineIndex < lines.length; lineIndex++) {
+            String line = lines[lineIndex];
+            int colonIndex = line.indexOf(':');
+            if (colonIndex <= 0 || !"Host".equalsIgnoreCase(line.substring(0, colonIndex))) continue;
+            if (hostHeaderValue != null) return new RequestHead(requestLine, null);
+            hostHeaderValue = trimHorizontalWhitespace(line.substring(colonIndex + 1));
+        }
+        return new RequestHead(requestLine, hostHeaderValue);
+    }
+
+    private static String trimHorizontalWhitespace(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && (value.charAt(start) == ' ' || value.charAt(start) == '\t')) start++;
+        while (end > start && (value.charAt(end - 1) == ' ' || value.charAt(end - 1) == '\t')) end--;
+        return value.substring(start, end);
     }
 
     private static void writeResponse(OutputStream output, TdpmTxtHttpResponse response) throws IOException {
@@ -177,5 +205,14 @@ public final class LoopbackTdpmTxtServer {
         final String method;
         final String target;
         RequestLine(String method, String target) { this.method = method; this.target = target; }
+    }
+
+    private static final class RequestHead {
+        final RequestLine requestLine;
+        final String hostHeaderValue;
+        RequestHead(RequestLine requestLine, String hostHeaderValue) {
+            this.requestLine = requestLine;
+            this.hostHeaderValue = hostHeaderValue;
+        }
     }
 }
