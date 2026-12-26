@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +81,50 @@ public class LoopbackTdpmTxtServerIntegrationTest {
     }
 
     @Test
+    public void slowDripClientIsClosedWithinTheRequestDeadline() throws Exception {
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        LoopbackTdpmTxtServer server = newServer("endpoint body\n", diagnostics);
+        server.start();
+        try {
+            try (Socket socket = new Socket("127.0.0.1", server.boundPort())) {
+                socket.setSoTimeout(100);
+                OutputStream output = socket.getOutputStream();
+                output.write('G');
+                output.flush();
+                long firstByteNanos = System.nanoTime();
+                long nextByteNanos = firstByteNanos + 1_000_000_000L;
+                long deadlineNanos = firstByteNanos + 8_000_000_000L;
+                boolean closed = false;
+                while (System.nanoTime() < deadlineNanos) {
+                    try {
+                        closed = socket.getInputStream().read() == -1;
+                    } catch (SocketTimeoutException exception) {
+                        closed = false;
+                    } catch (IOException exception) {
+                        closed = true;
+                    }
+                    if (closed) {
+                        break;
+                    }
+                    if (System.nanoTime() >= nextByteNanos) {
+                        output.write('E');
+                        output.flush();
+                        nextByteNanos += 1_000_000_000L;
+                    }
+                }
+                long elapsedNanos = System.nanoTime() - firstByteNanos;
+                assertTrue(closed);
+                assertTrue(elapsedNanos <= 8_000_000_000L);
+            }
+
+            String response = request(server.boundPort(), "GET /tdpm.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            assertTrue(response.startsWith("HTTP/1.1 200 OK\r\n"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
     public void stopIsIdempotent() throws Exception {
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         LoopbackTdpmTxtServer server = newServer("unused", diagnostics);
@@ -89,7 +134,15 @@ public class LoopbackTdpmTxtServerIntegrationTest {
     }
 
     private static LoopbackTdpmTxtServer newServer(String body, RecordingDiagnostics diagnostics) {
-        return new LoopbackTdpmTxtServer(0, new TdpmTxtEndpointResponder(
+        return newServer(0, body, diagnostics);
+    }
+
+    private static LoopbackTdpmTxtServer newServer(int port, RecordingDiagnostics diagnostics) {
+        return newServer(port, "unused", diagnostics);
+    }
+
+    private static LoopbackTdpmTxtServer newServer(int port, String body, RecordingDiagnostics diagnostics) {
+        return new LoopbackTdpmTxtServer(port, new TdpmTxtEndpointResponder(
                 new FakeUrlStore("https://host/console.json?k=TOKEN"),
                 new FixedFetcher(body), diagnostics), diagnostics);
     }
