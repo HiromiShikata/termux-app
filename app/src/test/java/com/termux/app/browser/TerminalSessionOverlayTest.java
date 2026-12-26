@@ -90,4 +90,70 @@ public class TerminalSessionOverlayTest {
         Assert.assertNull(windowPort.removedView);
         Assert.assertEquals(0, windowPort.removeCount);
     }
+
+    @Test
+    public void disposesShownOverlayAndMakesLaterShowsNoOps() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout originalParent = new FrameLayout(activity);
+        View precedingView = new View(activity);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout.LayoutParams sessionParams = new FrameLayout.LayoutParams(120, 80);
+        FrameLayout.LayoutParams extraKeysParams = new FrameLayout.LayoutParams(120, 40);
+        originalParent.addView(precedingView, new FrameLayout.LayoutParams(120, 20));
+        originalParent.addView(sessionView, 1, sessionParams);
+        originalParent.addView(extraKeysView, 2, extraKeysParams);
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+        overlay.show(sessionView, extraKeysView);
+        overlay.dispose();
+
+        Assert.assertFalse(overlay.isShowing());
+        Assert.assertSame(originalParent, sessionView.getParent());
+        Assert.assertSame(originalParent, extraKeysView.getParent());
+        Assert.assertEquals(1, originalParent.indexOfChild(sessionView));
+        Assert.assertEquals(2, originalParent.indexOfChild(extraKeysView));
+        Assert.assertSame(sessionParams, sessionView.getLayoutParams());
+        Assert.assertSame(extraKeysParams, extraKeysView.getLayoutParams());
+        Assert.assertSame(windowPort.addedView, windowPort.removedView);
+        Assert.assertEquals(1, windowPort.removeCount);
+
+        overlay.show(sessionView, extraKeysView);
+
+        Assert.assertFalse(overlay.isShowing());
+        Assert.assertEquals(1, windowPort.addCount);
+        Assert.assertEquals(1, windowPort.removeCount);
+    }
+
+    @Test
+    public void updatesBoundsForNewScreenHeightWhileShownAndStoresItWhileHidden() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        View extraKeysView = new View(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+        originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
+
+        overlay.onScreenHeightChanged(1400);
+        overlay.show(sessionView, extraKeysView);
+        Assert.assertEquals(700, windowPort.addedParams.height);
+
+        overlay.onImeHeightChanged(300);
+        overlay.onScreenHeightChanged(1600);
+
+        OverlaySessionBounds expected = OverlaySessionBounds.of(1600, 300, 100);
+        Assert.assertSame(windowPort.addedView, windowPort.updatedView);
+        Assert.assertEquals(2, windowPort.updateCount);
+        Assert.assertEquals(expected.getBottomOffsetPx(), windowPort.updatedParams.y);
+        Assert.assertEquals(expected.getHeightPx(), windowPort.updatedParams.height);
+
+        overlay.hide();
+        overlay.onScreenHeightChanged(1800);
+        overlay.show(sessionView, extraKeysView);
+
+        Assert.assertEquals(900, windowPort.addedParams.height);
+    }
 }
