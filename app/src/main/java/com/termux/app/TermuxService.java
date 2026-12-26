@@ -32,8 +32,12 @@ import com.termux.app.sessiondefinition.SessionDefinitionUrlTagController;
 import com.termux.app.sessiondefinition.SessionDefinitionUrlTagDiagnosticsRecorder;
 import com.termux.app.sessiondefinition.SessionDefinitionCurrentAccessTokenCapture;
 import com.termux.app.sessiondefinition.SessionDefinitionAccessTokenSwitchDiagnosticsRecorder;
+import com.termux.app.sessiondefinition.SessionDefinitionStoredUrlRotator;
 import com.termux.app.sessiondefinition.PendingSessionDefinitionReload;
 import com.termux.app.sessiondefinition.TermuxSessionDefinitionUrlStore;
+import com.termux.app.tdpmconsole.LoopbackTdpmTxtServer;
+import com.termux.app.tdpmconsole.TdpmTxtEndpointFailureDiagnosticsRecorder;
+import com.termux.app.tdpmconsole.TdpmTxtEndpointResponder;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.apkupdate.UpdateTagUpdateController;
 import com.termux.app.appopen.AppOpenTagController;
@@ -152,9 +156,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private final SessionDefinitionAccessTokenSwitchDiagnosticsRecorder mSessionDefinitionAccessTokenSwitchRecorder =
         new SessionDefinitionAccessTokenSwitchDiagnosticsRecorder(DiagnosticEventLogHolder.getInstance(),
             System::currentTimeMillis);
+    private final TermuxSessionDefinitionUrlStore mSessionDefinitionUrlStore =
+        new TermuxSessionDefinitionUrlStore(this);
     private final SessionDefinitionRepository mCallToUserAlertDefinitionRepository =
-        new SessionDefinitionRepository(new TermuxSessionDefinitionUrlStore(this),
-            mSessionDefinitionAccessTokenSwitchRecorder);
+        new SessionDefinitionRepository(mSessionDefinitionUrlStore, mSessionDefinitionAccessTokenSwitchRecorder);
+    private final TdpmTxtEndpointFailureDiagnosticsRecorder mTdpmTxtEndpointFailureRecorder =
+        new TdpmTxtEndpointFailureDiagnosticsRecorder();
+    private LoopbackTdpmTxtServer mTdpmTxtServer;
     private final OwnerCallFileUrlResolver mOwnerCallFileUrlResolver =
         new OwnerCallFileUrlResolver(mCallToUserAlertDefinitionRepository);
     private final ScheduledExecutorService mOwnerCallAlertExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -169,7 +177,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     });
     private final SessionDefinitionUrlTagController mSessionDefinitionUrlTagController =
         new SessionDefinitionUrlTagController(
-            new SessionDefinitionUrlTagAdoption(new TermuxSessionDefinitionUrlStore(this),
+            new SessionDefinitionUrlTagAdoption(mSessionDefinitionUrlStore,
                 new SessionDefinitionLoader(new HttpSessionDefinitionDocumentFetcher(
                     mSessionDefinitionCurrentAccessTokenCapture), new SessionDefinitionParser()),
                 mSessionDefinitionCurrentAccessTokenCapture, mSessionDefinitionAccessTokenSwitchRecorder),
@@ -306,6 +314,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 new AppOpenTagController(openTagPreferences, this::dispatchAppOpen);
         }
 
+        mTdpmTxtServer = new LoopbackTdpmTxtServer(LoopbackTdpmTxtServer.PORT,
+            new TdpmTxtEndpointResponder(mSessionDefinitionUrlStore,
+                new HttpSessionDefinitionDocumentFetcher(new SessionDefinitionStoredUrlRotator(
+                    mSessionDefinitionUrlStore, mSessionDefinitionAccessTokenSwitchRecorder)),
+                mTdpmTxtEndpointFailureRecorder), mTdpmTxtEndpointFailureRecorder);
+        mTdpmTxtServer.start();
         runStartForeground();
 
         SystemEventReceiver.registerPackageUpdateEvents(this);
@@ -360,6 +374,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public void onDestroy() {
         Logger.logVerbose(LOG_TAG, "onDestroy");
+
+        if (mTdpmTxtServer != null) {
+            mTdpmTxtServer.stop();
+            mTdpmTxtServer = null;
+        }
 
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
