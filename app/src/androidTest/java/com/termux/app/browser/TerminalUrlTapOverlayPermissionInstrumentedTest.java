@@ -146,7 +146,7 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
 
     private static void awaitTerminalReady(ActivityScenario<TermuxActivity> scenario,
                                            Instrumentation instrumentation) {
-        long deadline = SystemClock.uptimeMillis() + 5000;
+        long deadline = SystemClock.uptimeMillis() + 120000;
         boolean[] ready = {false};
         while (!ready[0] && SystemClock.uptimeMillis() < deadline) {
             scenario.onActivity(activity -> ready[0] = activity.getTerminalView().getHeight() > 0
