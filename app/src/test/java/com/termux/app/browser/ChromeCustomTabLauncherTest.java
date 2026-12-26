@@ -133,6 +133,30 @@ public class ChromeCustomTabLauncherTest {
         Assert.assertEquals(1, hidden.get());
     }
 
+    @Test
+    public void opensAfterServiceDisconnectionOrFallsBackWhenRebindingFails() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new NoOpVisibilityListener());
+
+        launcher.open(activity, "https://example.com/initial");
+        context.connection.onServiceDisconnected(new ComponentName("com.android.chrome", "CustomTabs"));
+        context.bindResult = false;
+        launcher.open(activity, "https://example.com/after-disconnect");
+
+        Intent fallbackIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        Assert.assertNotNull(fallbackIntent);
+        Assert.assertEquals(Intent.ACTION_VIEW, fallbackIntent.getAction());
+        Assert.assertEquals("https://example.com/after-disconnect",
+            fallbackIntent.getDataString());
+        Assert.assertNull(fallbackIntent.getPackage());
+    }
+
     private static final class NoOpVisibilityListener implements ChromeCustomTabLauncher.TabVisibilityListener {
         @Override
         public void onTabShown() { }
@@ -144,6 +168,7 @@ public class ChromeCustomTabLauncherTest {
     private static final class RecordingContext extends ContextWrapper {
         int bindCount;
         ServiceConnection connection;
+        boolean bindResult = true;
 
         RecordingContext(Context base) {
             super(base);
@@ -153,7 +178,7 @@ public class ChromeCustomTabLauncherTest {
         public boolean bindService(Intent intent, ServiceConnection serviceConnection, int flags) {
             bindCount++;
             connection = serviceConnection;
-            return true;
+            return bindResult;
         }
 
         @Override

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -14,11 +15,15 @@ import android.view.MotionEvent;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import android.app.UiAutomation;
 
 import com.termux.app.TermuxActivity;
 import com.termux.terminal.TerminalSession;
+import com.termux.app.browser.TerminalSessionOverlay;
 
 import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
+import java.lang.reflect.Field;
 
 import org.junit.Assume;
 import org.junit.Test;
@@ -88,6 +93,127 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             });
         } finally {
             instrumentation.removeMonitor(monitor);
+        }
+    }
+
+    @Test
+    public void grantedOverlayPermissionOpensCustomTabAndTracksItsVisibility() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation();
+        String packageName = instrumentation.getTargetContext().getPackageName();
+        String previousMode = readOverlayAppOp(automation, packageName);
+        setOverlayAppOp(automation, packageName, "allow");
+        ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
+        Instrumentation.ActivityMonitor monitor = null;
+        try {
+            android.content.IntentFilter intentFilter = new android.content.IntentFilter(
+                Intent.ACTION_VIEW);
+            intentFilter.addDataScheme("https");
+            monitor = new Instrumentation.ActivityMonitor(intentFilter,
+                new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+            instrumentation.addMonitor(monitor);
+
+            final Instrumentation.ActivityMonitor activityMonitor = monitor;
+            scenario.onActivity(activity -> {
+                assertTrue(Settings.canDrawOverlays(activity));
+                appendAndTapUrl(activity, "https://example.com/granted-overlay");
+            });
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            while (activityMonitor.getHits() == 0 && SystemClock.uptimeMillis() < deadline)
+                SystemClock.sleep(100);
+            assertTrue("the granted URL tap must launch a Custom Tab or its configured fallback",
+                activityMonitor.getHits() > 0);
+
+            ChromeCustomTabLauncher.TabVisibilityListener listener = launcherListener(scenario);
+            scenario.onActivity(activity -> {
+                listener.onTabShown();
+                assertTrue(overlayIsShowing(activity));
+                listener.onTabHidden();
+                assertFalse(overlayIsShowing(activity));
+            });
+        } finally {
+            if (monitor != null) instrumentation.removeMonitor(monitor);
+            setOverlayAppOp(automation, packageName, previousMode);
+        }
+    }
+
+    private static void appendAndTapUrl(TermuxActivity activity, String url) {
+        TerminalSession session = activity.getCurrentSession();
+        assertNotNull(session);
+        byte[] output = ("\u001b[2J\u001b[H" + url + "\r\n").getBytes(StandardCharsets.UTF_8);
+        assertNotNull(session.getEmulator());
+        session.getEmulator().append(output, output.length);
+        activity.getTerminalView().onScreenUpdated();
+        long eventTime = System.currentTimeMillis();
+        float x = 60f;
+        float y = 0f;
+        for (int candidateY = 0; candidateY < activity.getTerminalView().getHeight(); candidateY++) {
+            MotionEvent probe = MotionEvent.obtain(eventTime, eventTime,
+                MotionEvent.ACTION_MOVE, x, candidateY, 0);
+            int row = activity.getTerminalView().getColumnAndRow(probe, true)[1];
+            probe.recycle();
+            if (row == 0) {
+                y = candidateY;
+                break;
+            }
+        }
+        MotionEvent down = MotionEvent.obtain(eventTime, eventTime,
+            MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(eventTime, eventTime + 50,
+            MotionEvent.ACTION_UP, x, y, 0);
+        activity.getTerminalView().dispatchTouchEvent(down);
+        activity.getTerminalView().dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+    }
+
+    private static ChromeCustomTabLauncher.TabVisibilityListener launcherListener(
+            ActivityScenario<TermuxActivity> scenario) throws Exception {
+        final Object[] launcherHolder = new Object[1];
+        scenario.onActivity(activity -> {
+            try {
+                Field launcherField = TermuxActivity.class.getDeclaredField("mChromeCustomTabLauncher");
+                launcherField.setAccessible(true);
+                launcherHolder[0] = launcherField.get(activity);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
+        });
+        Field listenerField = ChromeCustomTabLauncher.class.getDeclaredField("listener");
+        listenerField.setAccessible(true);
+        return (ChromeCustomTabLauncher.TabVisibilityListener) listenerField.get(launcherHolder[0]);
+    }
+
+    private static boolean overlayIsShowing(TermuxActivity activity) {
+        try {
+            Field overlayField = TermuxActivity.class.getDeclaredField("mTerminalSessionOverlay");
+            overlayField.setAccessible(true);
+            return ((TerminalSessionOverlay) overlayField.get(activity)).isShowing();
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private static String readOverlayAppOp(UiAutomation automation, String packageName)
+            throws Exception {
+        ParcelFileDescriptor descriptor = automation.executeShellCommand(
+            "appops get " + packageName + " SYSTEM_ALERT_WINDOW");
+        try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            String output = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            int colon = output.indexOf(':');
+            if (colon < 0) return "default";
+            String mode = output.substring(colon + 1).trim().split("[;\\s]", 2)[0];
+            return mode.isEmpty() ? "default" : mode;
+        }
+    }
+
+    private static void setOverlayAppOp(UiAutomation automation, String packageName, String mode)
+            throws Exception {
+        ParcelFileDescriptor descriptor = automation.executeShellCommand(
+            "appops set " + packageName + " SYSTEM_ALERT_WINDOW " + mode);
+        try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            while (input.read() != -1) {
+            }
         }
     }
 
