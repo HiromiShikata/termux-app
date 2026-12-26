@@ -61,11 +61,12 @@ public class TerminalUrlOverlayStateTest {
     }
 
     @Test
-    public void activityResumeDoesNotShowOverlayWithoutPendingUrlOrVisibleTab() {
+    public void activityResumeHidesOverlayWhenThereIsNoPendingUrl() {
         TerminalUrlOverlayState state = new TerminalUrlOverlayState();
 
         state.onUrlTapped("https://tab.example", true);
 
-        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.NONE, state.onActivityResumed(true).getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
+            state.onActivityResumed(true).getKind());
     }
 }

@@ -1,11 +1,19 @@
 package com.termux.app.browser;
 
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.ResolveInfo;
+import android.os.IBinder;
 
 import androidx.browser.customtabs.CustomTabsCallback;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.lang.reflect.Field;
+import java.util.Collections;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -77,5 +85,79 @@ public class ChromeCustomTabLauncherTest {
         Assert.assertNull(launchedIntent.getPackage());
         Assert.assertEquals(0, callbacks.get());
         launcher.dispose();
+    }
+
+    @Test
+    public void queuesOnlyTheLatestUrlUntilTheSingleServiceBindingConnects() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new NoOpVisibilityListener());
+
+        launcher.open(activity, "https://example.com/first");
+        launcher.open(activity, "https://example.com/latest");
+
+        Assert.assertEquals(1, context.bindCount);
+        Field pendingUrl = ChromeCustomTabLauncher.class.getDeclaredField("pendingUrl");
+        pendingUrl.setAccessible(true);
+        Assert.assertEquals("https://example.com/latest", pendingUrl.get(launcher));
+    }
+
+    @Test
+    public void serviceDisconnectionHidesTheTab() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
+            .setPackage("com.android.chrome");
+        Shadows.shadowOf(activity.getPackageManager()).setResolveInfosForIntent(serviceIntent,
+            Collections.singletonList(new ResolveInfo()));
+        RecordingContext context = new RecordingContext(activity);
+        AtomicInteger hidden = new AtomicInteger();
+        ChromeCustomTabLauncher launcher = new ChromeCustomTabLauncher(context,
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override
+                public void onTabShown() { }
+
+                @Override
+                public void onTabHidden() {
+                    hidden.incrementAndGet();
+                }
+            });
+
+        launcher.open(activity, "https://example.com/disconnect");
+        context.connection.onServiceDisconnected(new ComponentName("com.android.chrome", "CustomTabs"));
+
+        Assert.assertEquals(1, hidden.get());
+    }
+
+    private static final class NoOpVisibilityListener implements ChromeCustomTabLauncher.TabVisibilityListener {
+        @Override
+        public void onTabShown() { }
+
+        @Override
+        public void onTabHidden() { }
+    }
+
+    private static final class RecordingContext extends ContextWrapper {
+        int bindCount;
+        ServiceConnection connection;
+
+        RecordingContext(Context base) {
+            super(base);
+        }
+
+        @Override
+        public boolean bindService(Intent intent, ServiceConnection serviceConnection, int flags) {
+            bindCount++;
+            connection = serviceConnection;
+            return true;
+        }
+
+        @Override
+        public void unbindService(ServiceConnection serviceConnection) {
+        }
     }
 }
