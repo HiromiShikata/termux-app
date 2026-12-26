@@ -330,4 +330,22 @@ public class TerminalSessionOverlayTest {
             Assert.assertNull(testCase[0] + ": no window may be added", windowPort.addedView);
         }
     }
+
+    @Test
+    public void showWithoutExtraKeysViewShowsTheSessionAlone() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout originalParent = new FrameLayout(activity);
+        View sessionView = new View(activity);
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(120, 80));
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+        overlay.show(sessionView, null);
+
+        Assert.assertTrue(overlay.isShowing());
+        Assert.assertNotNull(windowPort.addedView);
+        ViewGroup overlayRoot = (ViewGroup) windowPort.addedView;
+        Assert.assertEquals(1, overlayRoot.getChildCount());
+        Assert.assertSame(sessionView, overlayRoot.getChildAt(0));
+    }
 }
