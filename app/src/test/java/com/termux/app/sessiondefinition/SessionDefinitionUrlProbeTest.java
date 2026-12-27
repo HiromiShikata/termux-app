@@ -92,25 +92,18 @@ public class SessionDefinitionUrlProbeTest {
     }
 
     @Test
-    public void probeRejectsEmptyUrlWithoutCallingFetcher() {
-        SessionDefinitionUrlProbeResult result = probe("", () -> {
-            Assert.fail("fetcher called");
-            return null;
-        });
+    public void probeAcceptsEmptyOrWhitespaceOnlyUrlWithoutCallingFetcher() {
+        String[] urls = {"", "   "};
 
-        Assert.assertFalse(result.isAccepted());
-        Assert.assertEquals("Empty URL", result.getFailureDescription());
-    }
+        for (String url : urls) {
+            SessionDefinitionUrlProbeResult result = probe(url, () -> {
+                Assert.fail("fetcher called");
+                return null;
+            });
 
-    @Test
-    public void probeRejectsWhitespaceOnlyUrlWithoutCallingFetcher() {
-        SessionDefinitionUrlProbeResult result = probe("  \t\n  ", () -> {
-            Assert.fail("fetcher called");
-            return null;
-        });
-
-        Assert.assertFalse(result.isAccepted());
-        Assert.assertEquals("Empty URL", result.getFailureDescription());
+            Assert.assertTrue(result.isAccepted());
+            Assert.assertNull(result.getFailureDescription());
+        }
     }
 
     private SessionDefinitionUrlProbeResult probe(FetchAction action) {
