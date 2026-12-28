@@ -321,6 +321,57 @@ public class TerminalSessionOverlayTest {
     }
 
     @Test
+    @Config(sdk = 29)
+    public void activeInputIsLaidOutAboveTheKeyboardWhereKeyboardInsetsAreNotDelivered() {
+        TestOverlayWindowPort windowPort = showOverlayAndTouchItsSession();
+
+        Assert.assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+            windowPort.updatedParams.softInputMode);
+        Assert.assertEquals(0, windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+
+        windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 10,
+            MotionEvent.ACTION_OUTSIDE, -1, -1, 0));
+
+        Assert.assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            windowPort.updatedParams.softInputMode);
+        Assert.assertNotEquals(0, windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+    }
+
+    @Test
+    @Config(sdk = 30)
+    public void activeInputKeepsTheWindowAnchoredWhereKeyboardInsetsAreDelivered() {
+        TestOverlayWindowPort windowPort = showOverlayAndTouchItsSession();
+
+        Assert.assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            windowPort.updatedParams.softInputMode);
+        Assert.assertNotEquals(0, windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+    }
+
+    private static TestOverlayWindowPort showOverlayAndTouchItsSession() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
+        activity.setContentView(windowPort.addedView);
+        windowPort.addedView.measure(
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY));
+        windowPort.addedView.layout(0, 0, 120, 500);
+        windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
+            MotionEvent.ACTION_DOWN, 10, 10, 0));
+        return windowPort;
+    }
+
+    @Test
     public void showRejectsAViewWithoutAViewGroupParent() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Object[][] cases = {

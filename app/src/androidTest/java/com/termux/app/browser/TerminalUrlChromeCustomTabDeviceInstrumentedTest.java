@@ -11,12 +11,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.EditText;
 
 import androidx.test.core.app.ActivityScenario;
@@ -205,10 +207,9 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             screenshot("cct-c-text-field");
             int[] field = bounds(R.id.terminal_toolbar_text_input);
             int[] overlay = overlayBounds();
-            int imeTop = device.getDisplayHeight() - onActivity(a -> overlayRoot(a).getPaddingBottom());
+            int imeTop = keyboardTop();
             note("field=" + rect(field) + " overlay=" + rect(overlay) + " imeTop=" + imeTop
                 + " screen=" + device.getDisplayHeight());
-            assertTrue("keyboard height must reach the overlay", imeTop < device.getDisplayHeight());
             assertTrue("field must be above the keyboard", field[1] + field[3] <= imeTop);
             assertTrue("part of the page must stay visible", overlay[1] >= device.getDisplayHeight() / 6);
             tap(R.id.terminal_toolbar_enter_button, 0.5f, 0.5f);
@@ -257,6 +258,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 Field field = TermuxActivity.class.getDeclaredField("mSessionListBottomSheetController");
                 field.setAccessible(true);
                 ((com.termux.app.terminal.SessionListBottomSheetController) field.get(activity)).hide();
+                activity.findViewById(R.id.terminal_toolbar_icon_button_scroll).scrollTo(0, 0);
                 return null;
             });
             SystemClock.sleep(1000);
@@ -318,8 +320,11 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             await("overlay hidden on the home screen", () -> !overlayOnScreen());
             SystemClock.sleep(1000);
             screenshot("cct-h-home");
-            bringTaskToFront();
-            await("Custom Tab back in front", this::chromeInFront);
+            await("Custom Tab back in front", () -> {
+                bringTaskToFront();
+                SystemClock.sleep(1000);
+                return chromeInFront();
+            });
             await("overlay shown again", this::overlayOnScreen);
             SystemClock.sleep(1500);
             screenshot("cct-h-returned");
@@ -420,6 +425,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         await("terminal ready", 120000, () -> onActivity(activity ->
             activity.getTerminalView().getHeight() > 0 && activity.getCurrentSession() != null
                 && activity.getCurrentSession().getEmulator() != null));
+        await("shell prompt", 120000, () -> transcript().contains("$ "));
     }
 
     private void addSecondSession() throws Exception {
@@ -449,12 +455,17 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
     }
 
     private void tapTerminalUrl(String url) throws Exception {
+        await("terminal view ready for the tap", () -> onActivity(a ->
+            a.getTerminalView().isShown() && a.getTerminalView().getHeight() > 0));
+        SystemClock.sleep(500);
         int[] point = onActivity(activity -> {
             TerminalSession session = activity.getCurrentSession();
             byte[] output = ("\u001b[2J\u001b[H" + url + "\r\n").getBytes(StandardCharsets.UTF_8);
             session.getEmulator().append(output, output.length);
             activity.getTerminalView().setTopRow(0);
             activity.getTerminalView().onScreenUpdated();
+            assertTrue("the URL must be on the first row", session.getEmulator().getScreen()
+                .getSelectedText(0, 0, session.getEmulator().mColumns, 0).startsWith("http://"));
             long now = SystemClock.uptimeMillis();
             int first = -1;
             int last = -1;
@@ -553,6 +564,17 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
 
     private boolean keyboardShown() throws IOException {
         return shell("dumpsys input_method").contains("mInputShown=true");
+    }
+
+    private int keyboardTop() {
+        for (AccessibilityWindowInfo window : automation.getWindows()) {
+            if (window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                Rect area = new Rect();
+                window.getBoundsInScreen(area);
+                return area.top;
+            }
+        }
+        throw new AssertionError("no keyboard window on screen");
     }
 
     private boolean seeText(String text) {
@@ -654,8 +676,14 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 View view = a.findViewById(id);
                 return view != null && view.isShown() && view.getWidth() > 0 && view.getHeight() > 0;
             }));
+        onActivity(a -> {
+            View view = a.findViewById(id);
+            view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()), true);
+            return null;
+        });
+        SystemClock.sleep(300);
         int[] bounds = bounds(id);
-        assertTrue(device.click(bounds[0] + Math.round(bounds[2] * horizontal),
+        assertTrue("click must be injected", device.click(bounds[0] + Math.round(bounds[2] * horizontal),
             bounds[1] + Math.round(bounds[3] * vertical)));
     }
 
