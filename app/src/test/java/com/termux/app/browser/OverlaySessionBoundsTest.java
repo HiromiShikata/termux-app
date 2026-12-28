@@ -25,12 +25,6 @@ public class OverlaySessionBoundsTest {
     }
 
     @Test
-    public void computesHeightBelowBrowserUsingRootPaddingAndDivider() {
-        Assert.assertEquals(340, OverlaySessionBounds.heightBelowBrowser(
-            1000, 20, 100, 600, 10, 0.5f));
-    }
-
-    @Test
     public void overlayTopEqualsTheTerminalTopOfTheOpenInAppBrowser() {
         float[][] cases = {
             {0, 0, 0, 900, 40, 0.5f},

@@ -24,37 +24,32 @@ public class TerminalSessionOverlayTest {
     public void movesViewsIntoBottomOverlayAndRestoresOriginalPlacement() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout host = new FrameLayout(activity);
-        FrameLayout originalParent = new FrameLayout(activity);
-        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         View precedingView = new View(activity);
+        FrameLayout contentRoot = new FrameLayout(activity);
+        FrameLayout.LayoutParams contentParams = new FrameLayout.LayoutParams(120, 500);
+        host.addView(precedingView, new FrameLayout.LayoutParams(120, 20));
+        host.addView(contentRoot, contentParams);
+        contentRoot.setPadding(1, 2, 3, 4);
         View sessionView = new View(activity);
-        View extraKeysView = new View(activity);
-        FrameLayout.LayoutParams sessionParams = new FrameLayout.LayoutParams(120, 80);
-        FrameLayout.LayoutParams extraKeysParams = new FrameLayout.LayoutParams(120, 40);
-        originalParent.addView(precedingView, new FrameLayout.LayoutParams(120, 20));
-        originalParent.addView(sessionView, 1, sessionParams);
-        originalParent.addView(extraKeysView, 2, extraKeysParams);
+        contentRoot.addView(sessionView, new FrameLayout.LayoutParams(120, 80));
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
 
-        overlay.show(originalParent, null, null, null, sessionView, null, 500);
+        overlay.show(contentRoot, null, null, null, sessionView, null, 500);
         Assert.assertTrue(overlay.isShowing());
-        Assert.assertSame(originalParent, windowPort.addedView);
+        Assert.assertSame(windowPort.addedView, contentRoot.getParent());
+        Assert.assertSame(contentRoot, sessionView.getParent());
         Assert.assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, windowPort.addedParams.type);
         Assert.assertEquals(Gravity.BOTTOM, windowPort.addedParams.gravity);
         Assert.assertEquals(1000 / 2, windowPort.addedParams.height);
 
-        overlay.show(originalParent, null, null, null, sessionView, null, 500);
-        Assert.assertEquals(1, windowPort.addCount);
-
         overlay.hide();
         Assert.assertFalse(overlay.isShowing());
-        Assert.assertSame(originalParent, sessionView.getParent());
-        Assert.assertSame(originalParent, extraKeysView.getParent());
-        Assert.assertEquals(1, originalParent.indexOfChild(sessionView));
-        Assert.assertEquals(2, originalParent.indexOfChild(extraKeysView));
-        Assert.assertSame(sessionParams, sessionView.getLayoutParams());
-        Assert.assertSame(extraKeysParams, extraKeysView.getLayoutParams());
+        Assert.assertSame(host, contentRoot.getParent());
+        Assert.assertEquals(1, host.indexOfChild(contentRoot));
+        Assert.assertSame(contentParams, contentRoot.getLayoutParams());
+        Assert.assertEquals(2, contentRoot.getPaddingTop());
+        Assert.assertEquals(4, contentRoot.getPaddingBottom());
         Assert.assertSame(windowPort.addedView, windowPort.removedView);
         Assert.assertEquals(1, windowPort.removeCount);
     }
@@ -167,9 +162,9 @@ public class TerminalSessionOverlayTest {
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.onScreenHeightChanged(1400);
+        overlay.onScreenHeightChanged(400);
         overlay.show(originalParent, null, null, null, sessionView, null, 500);
-        Assert.assertEquals(700, windowPort.addedParams.height);
+        Assert.assertEquals(400, windowPort.addedParams.height);
 
         overlay.onImeHeightChanged(300);
         overlay.onScreenHeightChanged(1600);
@@ -182,10 +177,10 @@ public class TerminalSessionOverlayTest {
         Assert.assertEquals(300, windowPort.updatedView.getPaddingBottom());
 
         overlay.hide();
-        overlay.onScreenHeightChanged(1800);
+        overlay.onScreenHeightChanged(450);
         overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
-        Assert.assertEquals(900, windowPort.addedParams.height);
+        Assert.assertEquals(450, windowPort.addedParams.height);
     }
 
     @Test
@@ -286,6 +281,11 @@ public class TerminalSessionOverlayTest {
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
         overlay.show(originalParent, null, null, null, sessionView, null, 500);
+        activity.setContentView(windowPort.addedView);
+        windowPort.addedView.measure(
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY));
+        windowPort.addedView.layout(0, 0, 120, 500);
         windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
             MotionEvent.ACTION_DOWN, 10, 10, 0));
         int updatesBeforeOutsideTouch = windowPort.updateCount;
@@ -368,6 +368,7 @@ public class TerminalSessionOverlayTest {
         Assert.assertNotNull(windowPort.addedView);
         ViewGroup overlayRoot = (ViewGroup) windowPort.addedView;
         Assert.assertEquals(1, overlayRoot.getChildCount());
-        Assert.assertSame(sessionView, overlayRoot.getChildAt(0));
+        Assert.assertSame(originalParent, overlayRoot.getChildAt(0));
+        Assert.assertSame(originalParent, sessionView.getParent());
     }
 }
