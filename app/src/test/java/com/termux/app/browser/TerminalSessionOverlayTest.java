@@ -23,7 +23,9 @@ public class TerminalSessionOverlayTest {
     @Test
     public void movesViewsIntoBottomOverlayAndRestoresOriginalPlacement() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         View precedingView = new View(activity);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
@@ -35,16 +37,14 @@ public class TerminalSessionOverlayTest {
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         Assert.assertTrue(overlay.isShowing());
-        Assert.assertSame(sessionView, windowPort.addedView instanceof ViewGroup
-            ? ((ViewGroup) windowPort.addedView).getChildAt(0) : null);
-        Assert.assertSame(extraKeysView, ((ViewGroup) windowPort.addedView).getChildAt(1));
+        Assert.assertSame(originalParent, windowPort.addedView);
         Assert.assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, windowPort.addedParams.type);
         Assert.assertEquals(Gravity.BOTTOM, windowPort.addedParams.gravity);
         Assert.assertEquals(1000 / 2, windowPort.addedParams.height);
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         Assert.assertEquals(1, windowPort.addCount);
 
         overlay.hide();
@@ -67,11 +67,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertEquals(WindowManager.LayoutParams.TYPE_PHONE, windowPort.addedParams.type);
     }
@@ -87,10 +89,12 @@ public class TerminalSessionOverlayTest {
         overlay.onImeHeightChanged(300);
         Assert.assertNull(windowPort.updatedView);
 
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         overlay.onImeHeightChanged(300);
 
         Assert.assertSame(windowPort.addedView, windowPort.updatedView);
@@ -116,7 +120,9 @@ public class TerminalSessionOverlayTest {
     @Test
     public void disposesShownOverlayAndMakesLaterShowsNoOps() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         View precedingView = new View(activity);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
@@ -128,7 +134,7 @@ public class TerminalSessionOverlayTest {
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         overlay.dispose();
 
         Assert.assertFalse(overlay.isShowing());
@@ -141,7 +147,7 @@ public class TerminalSessionOverlayTest {
         Assert.assertSame(windowPort.addedView, windowPort.removedView);
         Assert.assertEquals(1, windowPort.removeCount);
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertFalse(overlay.isShowing());
         Assert.assertEquals(1, windowPort.addCount);
@@ -155,12 +161,14 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
         overlay.onScreenHeightChanged(1400);
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         Assert.assertEquals(700, windowPort.addedParams.height);
 
         overlay.onImeHeightChanged(300);
@@ -175,7 +183,7 @@ public class TerminalSessionOverlayTest {
 
         overlay.hide();
         overlay.onScreenHeightChanged(1800);
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertEquals(900, windowPort.addedParams.height);
     }
@@ -187,11 +195,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertTrue(windowPort.addedView.getBackground() instanceof ColorDrawable);
         ColorDrawable background = (ColorDrawable) windowPort.addedView.getBackground();
@@ -206,12 +216,14 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
         overlay.setBackgroundColor(0x12345678);
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         ColorDrawable background = (ColorDrawable) windowPort.addedView.getBackground();
         Assert.assertEquals(0xFF345678, background.getColor());
@@ -225,11 +237,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertEquals(0, windowPort.addedParams.y);
         Assert.assertEquals(500, windowPort.addedParams.height);
@@ -243,11 +257,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         int requiredFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -263,11 +279,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
             MotionEvent.ACTION_DOWN, 10, 10, 0));
         int updatesBeforeOutsideTouch = windowPort.updateCount;
@@ -286,11 +304,13 @@ public class TerminalSessionOverlayTest {
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
         View sessionView = new View(activity);
         View extraKeysView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
         originalParent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
 
-        overlay.show(sessionView, extraKeysView);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
         windowPort.addedView.dispatchTouchEvent(MotionEvent.obtain(0, 0,
             MotionEvent.ACTION_DOWN, 10, 10, 0));
         overlay.onImeHeightChanged(300);
@@ -320,7 +340,7 @@ public class TerminalSessionOverlayTest {
             TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
 
             try {
-                overlay.show(sessionView, extraKeysView);
+                overlay.show(attachedParent, null, null, null, sessionView, null, 500);
                 Assert.fail(testCase[0] + ": show must throw");
             } catch (IllegalArgumentException expected) {
                 Assert.assertEquals("Overlay views must have a ViewGroup parent",
@@ -334,13 +354,15 @@ public class TerminalSessionOverlayTest {
     @Test
     public void showWithoutExtraKeysViewShowsTheSessionAlone() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout host = new FrameLayout(activity);
         FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
         View sessionView = new View(activity);
         originalParent.addView(sessionView, new FrameLayout.LayoutParams(120, 80));
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
 
-        overlay.show(sessionView, null);
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
 
         Assert.assertTrue(overlay.isShowing());
         Assert.assertNotNull(windowPort.addedView);

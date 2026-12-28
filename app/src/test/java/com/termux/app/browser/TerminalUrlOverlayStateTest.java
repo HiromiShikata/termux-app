@@ -78,23 +78,23 @@ public class TerminalUrlOverlayStateTest {
     }
 
     @Test
-    public void activityResumeKeepsOverlayWhileTheTabIsStillOpen() {
+    public void activityResumeHidesOverlayWhileTheTabIsStillOpen() {
         TerminalUrlOverlayState state = new TerminalUrlOverlayState();
 
         state.onUrlTapped("https://tab.example", true);
 
         TerminalUrlOverlayEffect resume = state.onActivityResumed(true);
-        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.NONE, resume.getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY, resume.getKind());
         Assert.assertNull(resume.getUrl());
     }
 
     @Test
-    public void activityResumeKeepsOverlayAfterTabShownWithoutTapState() {
+    public void activityResumeHidesOverlayAfterTabShownWithoutTapState() {
         TerminalUrlOverlayState state = new TerminalUrlOverlayState();
 
         state.onTabShown(true);
 
-        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.NONE,
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
             state.onActivityResumed(true).getKind());
     }
 

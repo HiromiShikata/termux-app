@@ -16,6 +16,8 @@ import androidx.browser.customtabs.CustomTabsSession;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.lang.reflect.Field;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -71,6 +73,25 @@ public class ChromeCustomTabLauncherTest {
         callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
 
         Assert.assertEquals(1, shown.get());
+        Assert.assertEquals(0, hidden.get());
+    }
+
+    @Test
+    public void hiddenEventWaitsUntilAllLauncherTabsAreHidden() {
+        AtomicInteger hidden = new AtomicInteger();
+        Set<Object> visibleTabs = new HashSet<>();
+        CustomTabsCallback callback = ChromeCustomTabLauncher.visibilityCallback(
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override public void onTabShown() { }
+                @Override public void onTabHidden() { hidden.incrementAndGet(); }
+            }, visibleTabs);
+        Object first = new Object();
+        Object second = new Object();
+        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, first);
+        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, second);
+        callback.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, first);
+        Assert.assertEquals(0, hidden.get());
+        callback.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, second);
         Assert.assertEquals(1, hidden.get());
     }
 
@@ -122,7 +143,7 @@ public class ChromeCustomTabLauncherTest {
     }
 
     @Test
-    public void serviceDisconnectionHidesTheTab() {
+    public void serviceDisconnectionDoesNotHideTheTab() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Intent serviceIntent = new Intent("android.support.customtabs.action.CustomTabsService")
             .setPackage("com.android.chrome");
@@ -144,7 +165,7 @@ public class ChromeCustomTabLauncherTest {
         launcher.open(activity, "https://example.com/disconnect");
         context.connection.onServiceDisconnected(new ComponentName("com.android.chrome", "CustomTabs"));
 
-        Assert.assertEquals(1, hidden.get());
+        Assert.assertEquals(0, hidden.get());
     }
 
     @Test
