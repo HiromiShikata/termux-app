@@ -25,11 +25,6 @@ public final class TerminalUrlOverlayState {
         return TerminalUrlOverlayEffect.hideOverlay();
     }
 
-    /**
-     * Resume happens for reasons unrelated to the Custom Tab (for example a returning
-     * permission screen). While the tab is still open the overlay must stay, so only a
-     * resume with no open tab and no pending URL hides it.
-     */
     public TerminalUrlOverlayEffect onActivityResumed(boolean canDrawOverlays) {
         if (!canDrawOverlays) {
             pendingUrl = null;
@@ -41,7 +36,7 @@ public final class TerminalUrlOverlayState {
             tabOpen = true;
             return TerminalUrlOverlayEffect.openCustomTab(url);
         }
-        return TerminalUrlOverlayEffect.hideOverlay();
+        tabOpen = false;
         return TerminalUrlOverlayEffect.hideOverlay();
     }
 }
