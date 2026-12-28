@@ -4,17 +4,20 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.UiAutomation;
+import android.app.AlertDialog;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.EditText;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.R;
 import com.termux.terminal.TerminalSession;
 
 import java.lang.reflect.Field;
@@ -36,8 +39,13 @@ public class TerminalSessionOverlayFullScreenInstrumentedTest {
         ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
         try {
             waitForTerminal(scenario);
+            ViewGroup[] originalParent = new ViewGroup[1];
+            int[] originalIndex = new int[1];
             scenario.onActivity(activity -> {
                 assertNotNull(activity.getCurrentSession());
+                View root = activity.findViewById(R.id.activity_termux_root_view);
+                originalParent[0] = (ViewGroup) root.getParent();
+                originalIndex[0] = originalParent[0].indexOfChild(root);
                 try {
                     Field stateField = TermuxActivity.class.getDeclaredField(
                         "mTerminalUrlOverlayState");
@@ -62,14 +70,23 @@ public class TerminalSessionOverlayFullScreenInstrumentedTest {
                     R.id.terminal_toolbar_jump_to_calling_session_button,
                     R.id.terminal_toolbar_voice_console_button
                 };
-                for (int id : toolbarIds) assertNotNull(activity.findViewById(id));
+                for (int id : toolbarIds) assertInOverlay(activity, id);
+                assertInOverlay(activity, R.id.terminal_view);
+                assertInOverlay(activity, R.id.session_info_bottom_container);
+                assertInOverlay(activity, R.id.session_name_bar);
                 EditText input = activity.findViewById(R.id.terminal_toolbar_text_input);
                 input.setText("overlay-input");
                 activity.findViewById(R.id.terminal_toolbar_enter_button).performClick();
-                TerminalSession session = activity.getCurrentSession();
-                assertTrue(session.getEmulator().getScreen().getTranscriptText().contains(
-                    "overlay-input"));
+                AlertDialog dialog = activity.showDialogOverTerminal(
+                    new AlertDialog.Builder(activity).setMessage("overlay-dialog"));
+                int expectedType = android.os.Build.VERSION.SDK_INT >= 26
+                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
+                assertTrue(dialog.isShowing());
+                assertTrue(dialog.getWindow().getAttributes().type == expectedType);
+                dialog.dismiss();
             });
+            waitForTranscript(scenario, "overlay-input");
             scenario.onActivity(activity -> {
                 try {
                     Method apply = TermuxActivity.class.getDeclaredMethod(
@@ -81,10 +98,31 @@ public class TerminalSessionOverlayFullScreenInstrumentedTest {
                 }
                 assertNotNull(activity.findViewById(R.id.terminal_toolbar_text_input));
                 assertNotNull(activity.findViewById(R.id.terminal_toolbar_voice_console_button));
+                View root = activity.findViewById(R.id.activity_termux_root_view);
+                assertTrue(root.getParent() == originalParent[0]);
+                assertTrue(originalParent[0].indexOfChild(root) == originalIndex[0]);
+                assertTrue(root.getRootView() == activity.getWindow().getDecorView());
             });
         } finally {
             scenario.close();
         }
+    }
+
+    private static void assertInOverlay(TermuxActivity activity, int id) {
+        View view = activity.findViewById(id);
+        assertNotNull(view);
+        assertTrue(view.getRootView() != activity.getWindow().getDecorView());
+    }
+
+    private static void waitForTranscript(ActivityScenario<TermuxActivity> scenario, String text) {
+        long deadline = SystemClock.uptimeMillis() + 30000;
+        boolean[] found = {false};
+        while (!found[0] && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> found[0] = activity.getCurrentSession().getEmulator()
+                .getScreen().getTranscriptText().contains(text));
+            SystemClock.sleep(100);
+        }
+        assertTrue(found[0]);
     }
 
     private static void waitForTerminal(ActivityScenario<TermuxActivity> scenario) {

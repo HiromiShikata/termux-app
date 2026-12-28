@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -471,8 +472,11 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
      * Should be called when mActivity.onStop() is called
      */
     public void onStop() {
-        stopActiveSessionSeenTick();
-        stopAllSessionsCallScanTick();
+        boolean terminalStaysOnScreen = mActivity.isTerminalSessionOverlayShowing();
+        if (!terminalStaysOnScreen) {
+            stopActiveSessionSeenTick();
+            stopAllSessionsCallScanTick();
+        }
 
         // Store current session in shared preferences so that it can be restored later in
         // {@link #onStart} if needed.
@@ -482,6 +486,26 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         // java.util.concurrent.TimeoutException: android.media.SoundPool.finalize() timed out after 10 seconds
         // Bell is not played in background anyways
         // Related: https://stackoverflow.com/a/28708351/14686958
+        if (!terminalStaysOnScreen)
+            releaseBellSoundPool();
+    }
+
+    public void onTerminalOverlayShown() {
+        loadBellSoundPool();
+        stopActiveSessionSeenTick();
+        startActiveSessionSeenTick();
+        stopAllSessionsCallScanTick();
+        startAllSessionsCallScanTick();
+        startDisplayedSessionCallScanTick();
+        mActivity.getTerminalView().onScreenUpdated();
+        updateBackgroundColor();
+        termuxSessionListNotifyUpdated();
+    }
+
+    public void onTerminalOverlayHidden() {
+        if (mActivity.isVisible()) return;
+        stopActiveSessionSeenTick();
+        stopAllSessionsCallScanTick();
         releaseBellSoundPool();
     }
 
@@ -972,7 +996,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     @Override
     public void onTitleChanged(@NonNull TerminalSession updatedSession) {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         if (updatedSession != mActivity.getCurrentSession()) {
             // Only show toast for other sessions than the current one, since the user
@@ -1066,14 +1090,14 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     @Override
     public void onCopyTextToClipboard(@NonNull TerminalSession session, String text) {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         ShareUtils.copyTextToClipboard(mActivity, text);
     }
 
     @Override
     public void onPasteTextFromClipboard(@Nullable TerminalSession session) {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         String text = ShareUtils.getTextStringFromClipboardIfSet(mActivity, true);
         if (text != null)
@@ -1089,7 +1113,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         // out: time to "now" on every refresh, so it never advanced past 0 seconds.
         recordNewOutputActivityForSession(session);
 
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         switch (mActivity.getProperties().getBellBehaviour()) {
             case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_VIBRATE:
@@ -1141,7 +1165,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     private boolean isCurrentlyViewedSession(@NonNull TerminalSession session) {
-        return mActivity.isVisible() && mActivity.getCurrentSession() == session;
+        return mActivity.isTerminalOnScreen() && mActivity.getCurrentSession() == session;
     }
 
     /**
@@ -1181,7 +1205,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         List<String> onScreenListSessionNames = sessionListOpen
             ? sessionListBottomSheetController.getOnScreenSessionNames()
             : Collections.emptyList();
-        return mVisibleSessionSelector.selectVisibleSessionNames(mActivity.isVisible(),
+        return mVisibleSessionSelector.selectVisibleSessionNames(mActivity.isTerminalOnScreen(),
             activeSessionName(), sessionListOpen, onScreenListSessionNames, hiddenSessionNames());
     }
 
@@ -1348,7 +1372,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     private void onActiveSessionSeenTick() {
         mActiveSessionSeenTickScheduled = false;
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         recordActiveSessionSeen();
         termuxSessionListNotifyUpdated();
@@ -1369,14 +1393,14 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     public void startActiveSessionSeenTick() {
-        if (mActivity.isVisible())
+        if (mActivity.isTerminalOnScreen())
             recordActiveSessionSeen();
         scheduleActiveSessionSeenTick();
     }
 
     private void scheduleActiveSessionSeenTick() {
         if (mActiveSessionSeenTickScheduled) return;
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
         mActiveSessionSeenTickScheduled = true;
         mMainThreadHandler.postDelayed(mActiveSessionSeenTickRunnable,
             ACTIVE_SESSION_SEEN_TICK_INTERVAL_MILLIS);
@@ -1405,14 +1429,14 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
      * or run in the background.
      */
     public void startAllSessionsCallScanTick() {
-        if (mActivity.isVisible())
+        if (mActivity.isTerminalOnScreen())
             repopulateStatuslineTimesForAllSessions();
         scheduleAllSessionsCallScanTick();
     }
 
     private void scheduleAllSessionsCallScanTick() {
         if (mAllSessionsCallScanTickScheduled) return;
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
         mAllSessionsCallScanTickScheduled = true;
         mMainThreadHandler.postDelayed(mAllSessionsCallScanTickRunnable,
             allSessionsCallScanIntervalMillis());
@@ -1433,7 +1457,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     private void onAllSessionsCallScanTick() {
         mAllSessionsCallScanTickScheduled = false;
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
         repopulateStatuslineTimesForAllSessions();
         scheduleAllSessionsCallScanTick();
     }
@@ -1558,8 +1582,8 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     @Override
     public void onTerminalCursorStateChange(boolean enabled) {
-        // Do not start cursor blinking thread if activity is not visible
-        if (enabled && !mActivity.isVisible()) {
+        // Do not start cursor blinking thread if the terminal is not on screen
+        if (enabled && !mActivity.isTerminalOnScreen()) {
             Logger.logVerbose(LOG_TAG, "Ignoring call to start cursor blinking since activity is not visible");
             return;
         }
@@ -1890,7 +1914,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         TextInputDialogUtils.textInput(mActivity, R.string.title_rename_session, sessionToRename.mSessionName, R.string.action_rename_session_confirm, text -> {
             renameSession(sessionToRename, text);
             termuxSessionListNotifyUpdated();
-        }, -1, null, -1, null, null);
+        }, -1, null, -1, null, null, dialog -> OverlayDialogWindow.show(mActivity, dialog));
     }
 
     public void deleteSession(final TerminalSession sessionToDelete) {
@@ -1989,7 +2013,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     private void notifyMaxTerminalsReached(int liveSessionCount) {
         DiagnosticEventLogHolder.record(DiagnosticEventType.MAX_SESSIONS_REACHED,
             "cap=" + maxSessions());
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
             .setTitle(R.string.title_max_terminals_reached)
             .setMessage(mActivity.getString(R.string.msg_max_terminals_reached, liveSessionCount, maxSessions()))
             .setPositiveButton(android.R.string.ok, null));
@@ -2015,7 +2039,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (liveSessionCount >= maxSessions()) {
             DiagnosticEventLogHolder.record(DiagnosticEventType.MAX_SESSIONS_REACHED,
                 "cap=" + maxSessions());
-            DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+            OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
                 .setTitle(R.string.title_max_terminals_reached)
                 .setMessage(mActivity.getString(R.string.msg_max_terminals_reached, liveSessionCount, maxSessions()))
                 .setPositiveButton(android.R.string.ok, null));
@@ -2040,7 +2064,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         int messageResId = outcome == ResetSessionPlan.Outcome.SESSION_NAME_MISSING
             ? R.string.msg_reset_session_name_missing
             : R.string.msg_reset_session_command_not_configured;
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
             .setTitle(titleResId)
             .setMessage(messageResId)
             .setPositiveButton(android.R.string.ok, null));
@@ -2076,7 +2100,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (liveSessionCount >= maxSessions()) {
             DiagnosticEventLogHolder.record(DiagnosticEventType.MAX_SESSIONS_REACHED,
                 "cap=" + maxSessions());
-            DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
+            OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
                 .setMessage(mActivity.getString(R.string.msg_max_terminals_reached, liveSessionCount, maxSessions()))
                 .setPositiveButton(android.R.string.ok, null));
         } else {
@@ -2156,7 +2180,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
         if (liveSessionCount >= maxSessions()) {
             DiagnosticEventLogHolder.record(DiagnosticEventType.MAX_SESSIONS_REACHED,
                 "cap=" + maxSessions());
-            DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
+            OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
                 .setMessage(mActivity.getString(R.string.msg_max_terminals_reached, liveSessionCount, maxSessions()))
                 .setPositiveButton(android.R.string.ok, null));
         } else {
@@ -2678,7 +2702,7 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     public void releaseRuntimeResourcesOfSessionsThatMustHoldNone() {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
 
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
@@ -3458,10 +3482,12 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
     }
 
     public void updateBackgroundColor() {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isTerminalOnScreen()) return;
         TerminalSession session = mActivity.getCurrentSession();
         if (session != null && session.getEmulator() != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
+            int backgroundColor = session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND];
+            mActivity.getWindow().getDecorView().setBackgroundColor(backgroundColor);
+            mActivity.setTerminalOverlayBackgroundColor(backgroundColor);
         }
     }
 

@@ -2,6 +2,7 @@ package com.termux.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.content.BroadcastReceiver;
@@ -27,6 +28,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.PopupMenu;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ProgressBar;
@@ -49,6 +51,7 @@ import com.termux.app.appopen.AppOpenTagController;
 import com.termux.app.appopen.InstalledAppLauncher;
 import com.termux.app.browser.BrowserInboundViewUrl;
 import com.termux.app.browser.ChromeCustomTabLauncher;
+import com.termux.app.browser.OverlayDialogWindow;
 import com.termux.app.browser.OverlayWindowPort;
 import com.termux.app.browser.OverlaySessionBounds;
 import com.termux.app.browser.TerminalSessionOverlay;
@@ -776,8 +779,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         VoiceConsoleRuntime.removeListener(mVoiceConsoleRunningListener);
-        if (mTerminalSessionOverlay != null)
+        if (mTerminalSessionOverlay != null) {
+            hideTerminalSessionOverlay();
             mTerminalSessionOverlay.dispose();
+        }
         if (mChromeCustomTabLauncher != null)
             mChromeCustomTabLauncher.dispose();
         super.onDestroy();
@@ -1214,6 +1219,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     public void openSettingsActivity() {
+        bringToFrontFromTerminalOverlay();
         ActivityUtils.startActivity(this, createSettingsActivityIntent(this));
     }
 
@@ -1404,7 +1410,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 String sessionName = trimmedName.isEmpty() ? null : trimmedName;
                 mTermuxTerminalSessionActivityClient.addNewSessionApplyingAutosshConfig(sessionName);
             },
-            -1, null, -1, null, null);
+            -1, null, -1, null, null,
+            dialog -> OverlayDialogWindow.show(TermuxActivity.this, dialog));
     }
 
     private void setBrowserView() {
@@ -1476,11 +1483,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     View divider = findViewById(R.id.browser_terminal_divider);
                     int requestedHeight = getResources().getDisplayMetrics().heightPixels / 2;
                     if (!mTermuxBrowserController.isLandscapeSplit()) {
-                        requestedHeight = OverlaySessionBounds.heightBelowBrowser(root.getHeight(), root.getPaddingBottom(),
-                            main.getTop(), main.getHeight(), divider.getHeight(), mTermuxBrowserController.getBrowserSplitRatio());
+                        requestedHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
+                            divider.getLayoutParams().height, mTermuxBrowserController.getBrowserSplitRatio());
                     }
                     mTerminalSessionOverlay.show(root, findViewById(R.id.browser_content_container), divider,
                         findViewById(R.id.browser_tab_bar), mTerminalView, getTerminalToolbarTextInput(), requestedHeight);
+                    notifyTerminalOverlayShown();
                 }
             }
 
@@ -1491,10 +1499,64 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override
             public void hideOverlay() {
-                if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.hide();
+                hideTerminalSessionOverlay();
             }
 
         }).apply(effect);
+    }
+
+    private void notifyTerminalOverlayShown() {
+        if (!isTerminalSessionOverlayShowing()) return;
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onTerminalOverlayShown();
+        if (mTermuxTerminalViewClient != null)
+            mTermuxTerminalViewClient.onTerminalOverlayShown();
+    }
+
+    private void hideTerminalSessionOverlay() {
+        if (!isTerminalSessionOverlayShowing()) return;
+        mTerminalSessionOverlay.hide();
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onTerminalOverlayHidden();
+        if (mTermuxTerminalViewClient != null)
+            mTermuxTerminalViewClient.onTerminalOverlayHidden();
+    }
+
+    /**
+     * Operations that need the HS Termux screen itself (in-app browser, tabs drawer, settings,
+     * runtime permission request) call this first so they are not opened behind the Custom Tab.
+     */
+    public void bringToFrontFromTerminalOverlay() {
+        if (!isTerminalSessionOverlayShowing()) return;
+        applyTerminalUrlOverlayEffect(mTerminalUrlOverlayState.onTabHidden());
+        hideTerminalSessionOverlay();
+        startActivity(new Intent(this, TermuxActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
+
+    public void keepTerminalOverlayBrowserHidden() {
+        if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.keepBrowserHidden();
+    }
+
+    public void setTerminalOverlayBackgroundColor(int color) {
+        if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.setBackgroundColor(color);
+    }
+
+    public AlertDialog showDialogOverTerminal(AlertDialog.Builder builder) {
+        return OverlayDialogWindow.show(this, builder.create());
+    }
+
+    /** A view in an overlay window has no activity context menu, so a popup menu stands in there. */
+    public void showTerminalContextMenu() {
+        if (!isTerminalSessionOverlayShowing()) {
+            mTerminalView.showContextMenu();
+            return;
+        }
+        PopupMenu popupMenu = new PopupMenu(this, mTerminalView);
+        populateTerminalContextMenu(popupMenu.getMenu());
+        popupMenu.setOnMenuItemClickListener(this::onContextItemSelected);
+        popupMenu.setOnDismissListener(menu -> mTerminalView.onContextMenuClosed(menu.getMenu()));
+        popupMenu.show();
     }
 
     private void setBrowserToggleBarView() {
@@ -1562,6 +1624,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             == PackageManager.PERMISSION_GRANTED) {
             startVoiceConsole();
         } else {
+            bringToFrontFromTerminalOverlay();
             ActivityCompat.requestPermissions(this,
                 new String[]{Manifest.permission.RECORD_AUDIO}, REQUEST_CODE_VOICE_CONSOLE_RECORD_AUDIO);
         }
@@ -1694,6 +1757,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onCreateContextMenu(ContextMenu menu, View v, ContextMenuInfo menuInfo) {
+        populateTerminalContextMenu(menu);
+    }
+
+    private void populateTerminalContextMenu(Menu menu) {
         TerminalSession currentSession = getCurrentSession();
         if (currentSession == null) return;
 
@@ -1721,7 +1788,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Hook system menu to show context menu instead. */
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        mTerminalView.showContextMenu();
+        showTerminalContextMenu();
         return false;
     }
 

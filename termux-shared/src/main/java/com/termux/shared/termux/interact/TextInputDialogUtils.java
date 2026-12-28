@@ -17,6 +17,10 @@ public final class TextInputDialogUtils {
         void onTextSet(String text);
     }
 
+    public interface DialogPresenter {
+        void present(AlertDialog dialog);
+    }
+
     public interface TwoTextsSetListener {
         void onTextsSet(String text1, String text2);
     }
@@ -77,6 +81,16 @@ public final class TextInputDialogUtils {
                                  int neutralButtonText, final TextSetListener onNeutral,
                                  int negativeButtonText, final TextSetListener onNegative,
                                  final DialogInterface.OnDismissListener onDismiss) {
+        textInput(activity, titleText, initialText, positiveButtonText, onPositive,
+            neutralButtonText, onNeutral, negativeButtonText, onNegative, onDismiss, AlertDialog::show);
+    }
+
+    public static void textInput(Activity activity, int titleText, String initialText,
+                                 int positiveButtonText, final TextSetListener onPositive,
+                                 int neutralButtonText, final TextSetListener onNeutral,
+                                 int negativeButtonText, final TextSetListener onNegative,
+                                 final DialogInterface.OnDismissListener onDismiss,
+                                 final DialogPresenter presenter) {
         final EditText input = new EditText(activity);
         input.setSingleLine();
         if (initialText != null) {
@@ -122,7 +136,7 @@ public final class TextInputDialogUtils {
 
         dialogHolder[0] = builder.create();
         dialogHolder[0].setCanceledOnTouchOutside(true);
-        dialogHolder[0].show();
+        presenter.present(dialogHolder[0]);
     }
 
 }

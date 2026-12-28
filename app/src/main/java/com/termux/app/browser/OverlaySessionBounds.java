@@ -1,5 +1,7 @@
 package com.termux.app.browser;
 
+import android.view.View;
+
 public final class OverlaySessionBounds {
     private final int bottomOffsetPx;
     private final int heightPx;
@@ -20,6 +22,16 @@ public final class OverlaySessionBounds {
 
     public int getBottomOffsetPx() { return bottomOffsetPx; }
     public int getHeightPx() { return heightPx; }
+
+    public static int heightBelowBrowser(View root, View mainContainer, int dividerHeightPx,
+                                         float browserRatio) {
+        int mainContainerTopInRoot = 0;
+        for (View view = mainContainer; view != null && view != root; view = (View) view.getParent()) {
+            mainContainerTopInRoot += view.getTop();
+        }
+        return heightBelowBrowser(root.getHeight(), root.getPaddingBottom(), mainContainerTopInRoot,
+            mainContainer.getHeight(), dividerHeightPx, browserRatio);
+    }
 
     public static int heightBelowBrowser(int rootHeight, int rootPaddingBottom,
                                          int mainContainerTopInRoot, int mainContainerHeight,

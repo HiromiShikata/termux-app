@@ -174,7 +174,7 @@ public class TerminalSessionOverlayTest {
         overlay.onImeHeightChanged(300);
         overlay.onScreenHeightChanged(1600);
 
-        OverlaySessionBounds expected = OverlaySessionBounds.of(1600, 300, 100);
+        OverlaySessionBounds expected = OverlaySessionBounds.of(1600, 300, 100, 500);
         Assert.assertSame(windowPort.addedView, windowPort.updatedView);
         Assert.assertEquals(2, windowPort.updateCount);
         Assert.assertEquals(0, windowPort.updatedParams.y);

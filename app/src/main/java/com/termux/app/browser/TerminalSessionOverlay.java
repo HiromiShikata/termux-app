@@ -127,6 +127,14 @@ public final class TerminalSessionOverlay {
         contentRoot = null; contentParent = null; showing = false;
     }
     public boolean isShowing() { return showing; }
+
+    public void keepBrowserHidden() {
+        if (!showing) return;
+        browserContentVisibility = visibility(browserContentContainer);
+        browserDividerVisibility = visibility(browserTerminalDivider);
+        if (browserContentContainer != null) browserContentContainer.setVisibility(View.GONE);
+        if (browserTerminalDivider != null) browserTerminalDivider.setVisibility(View.GONE);
+    }
     public void setBackgroundColor(int color) { overlayRoot.setBackgroundColor(Color.rgb(Color.red(color), Color.green(color), Color.blue(color))); }
 
     private void activateInput(boolean input) {

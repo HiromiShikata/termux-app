@@ -42,7 +42,7 @@ public class TermuxTerminalSessionActivityClientTerminalVisibilityTest {
         parent.addView(extraKeysView, new FrameLayout.LayoutParams(100, 40));
         TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity,
             new TestOverlayWindowPort(), 1000, 100);
-        overlay.show(terminalView, extraKeysView);
+        overlay.show(terminalView, null, null, null, terminalView, null, 500);
         setField(activity, "mTerminalSessionOverlay", overlay);
 
         new TermuxTerminalSessionActivityClient(activity).onTextChanged(session);
@@ -66,6 +66,33 @@ public class TermuxTerminalSessionActivityClientTerminalVisibilityTest {
         new TermuxTerminalSessionActivityClient(activity).onTextChanged(session);
 
         Assert.assertEquals(0, RecordingTerminalViewShadow.screenUpdatedCount);
+    }
+
+    @Test
+    public void redrawsOnlyWhenTerminalIsOnScreenAcrossVisibilityStates() throws Exception {
+        Object[][] cases = {{true, false, true}, {false, true, true}, {false, false, false}};
+        for (Object[] testCase : cases) {
+            TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
+            RecordingTerminalViewShadow.screenUpdatedCount = 0;
+            TerminalView terminalView = new TerminalView(activity, null);
+            TerminalSession session = new TerminalSession(null, null, null, null, null, null);
+            terminalView.mTermSession = session;
+            setField(activity, "mTerminalView", terminalView);
+            setField(activity, "mIsVisible", testCase[0]);
+            FrameLayout parent = new FrameLayout(activity);
+            parent.addView(terminalView, new FrameLayout.LayoutParams(100, 100));
+            if ((Boolean) testCase[1]) {
+                TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity,
+                    new TestOverlayWindowPort(), 1000, 100);
+                overlay.show(terminalView, null, null, null, terminalView, null, 500);
+                setField(activity, "mTerminalSessionOverlay", overlay);
+            }
+
+            new TermuxTerminalSessionActivityClient(activity).onTextChanged(session);
+
+            Assert.assertEquals((Boolean) testCase[2] ? 1 : 0,
+                RecordingTerminalViewShadow.screenUpdatedCount);
+        }
     }
 
     private static void setField(Object target, String fieldName, Object value) throws Exception {

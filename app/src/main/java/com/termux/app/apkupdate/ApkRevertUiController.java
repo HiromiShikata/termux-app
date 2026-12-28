@@ -1,5 +1,6 @@
 package com.termux.app.apkupdate;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -10,7 +11,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.BuildConfig;
 import com.termux.R;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
@@ -82,14 +82,14 @@ public final class ApkRevertUiController {
         for (int index = 0; index < previousBuilds.size(); index++) {
             versionLabels[index] = previousBuilds.get(index).getVersionName();
         }
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(activity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(activity, new AlertDialog.Builder(activity)
             .setTitle(R.string.apk_revert_dialog_title)
             .setItems(versionLabels, (dialog, which) -> confirmRevert(previousBuilds.get(which)))
             .setNegativeButton(R.string.apk_revert_cancel, null));
     }
 
     private void confirmRevert(@NonNull ApkRelease release) {
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(activity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(activity, new AlertDialog.Builder(activity)
             .setTitle(activity.getString(R.string.apk_revert_confirm_title, release.getVersionName()))
             .setMessage(R.string.apk_revert_confirm_message)
             .setPositiveButton(R.string.apk_revert_confirm_button, (dialog, which) -> beginDownloadAndInstall(release))

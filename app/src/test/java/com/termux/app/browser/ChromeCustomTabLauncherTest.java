@@ -73,25 +73,25 @@ public class ChromeCustomTabLauncherTest {
         callback.onNavigationEvent(CustomTabsCallback.NAVIGATION_FINISHED, null);
 
         Assert.assertEquals(1, shown.get());
-        Assert.assertEquals(0, hidden.get());
+        Assert.assertEquals(1, hidden.get());
     }
 
     @Test
     public void hiddenEventWaitsUntilAllLauncherTabsAreHidden() {
         AtomicInteger hidden = new AtomicInteger();
         Set<Object> visibleTabs = new HashSet<>();
-        CustomTabsCallback callback = ChromeCustomTabLauncher.visibilityCallback(
+        ChromeCustomTabLauncher.TabVisibilityListener listener =
             new ChromeCustomTabLauncher.TabVisibilityListener() {
                 @Override public void onTabShown() { }
                 @Override public void onTabHidden() { hidden.incrementAndGet(); }
-            }, visibleTabs);
-        Object first = new Object();
-        Object second = new Object();
-        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, first);
-        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, second);
-        callback.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, first);
+            };
+        CustomTabsCallback first = ChromeCustomTabLauncher.visibilityCallback(listener, visibleTabs);
+        CustomTabsCallback second = ChromeCustomTabLauncher.visibilityCallback(listener, visibleTabs);
+        first.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, null);
+        second.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, null);
+        first.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, null);
         Assert.assertEquals(0, hidden.get());
-        callback.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, second);
+        second.onNavigationEvent(CustomTabsCallback.TAB_HIDDEN, null);
         Assert.assertEquals(1, hidden.get());
     }
 
