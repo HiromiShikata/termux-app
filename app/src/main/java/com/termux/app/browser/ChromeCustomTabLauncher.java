@@ -117,10 +117,10 @@ public final class ChromeCustomTabLauncher {
             @Override
             public void onNavigationEvent(int navigationEvent, android.os.Bundle extras) {
                 if (navigationEvent == CustomTabsCallback.TAB_SHOWN) {
-                    visibleTabs.add(extras == null ? new Object() : extras);
+                    visibleTabs.add(this);
                     notifyOnMainLooper(mainHandler, listener::onTabShown);
                 } else if (navigationEvent == CustomTabsCallback.TAB_HIDDEN) {
-                    if (extras != null) visibleTabs.remove(extras);
+                    visibleTabs.remove(this);
                     if (visibleTabs.isEmpty()) notifyOnMainLooper(mainHandler, listener::onTabHidden);
                 }
             }
