@@ -140,12 +140,33 @@ public final class TerminalSessionOverlay {
     private void activateInput(boolean input) {
         if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
             windowParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                windowParams.flags &= ~WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                windowParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+            }
             windowPort.updateOverlayView(overlayRoot, windowParams);
         }
         View focusView = input ? textInput : terminalView;
         if (focusView != null) { focusView.requestFocus(); InputMethodManager manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE); if (manager != null) manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT); }
     }
-    private void restoreNonFocusableWindow() { if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) { windowParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE; windowPort.updateOverlayView(overlayRoot, windowParams); } }
+    private void restoreNonFocusableWindow() {
+        boolean changed = false;
+        if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+            windowParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            changed = true;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if ((windowParams.flags & WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) == 0) {
+                windowParams.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                changed = true;
+            }
+            if (windowParams.softInputMode != WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING) {
+                windowParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+                changed = true;
+            }
+        }
+        if (changed) windowPort.updateOverlayView(overlayRoot, windowParams);
+    }
     private static int baseWindowFlags() { return WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH; }
     private static int visibility(View view) { return view == null ? View.GONE : view.getVisibility(); }
     private static boolean contains(View view, MotionEvent event) { if (view == null || !view.isShown()) return false; int[] p = new int[2]; view.getLocationOnScreen(p); float x = event.getRawX(), y = event.getRawY(); return x >= p[0] && x < p[0] + view.getWidth() && y >= p[1] && y < p[1] + view.getHeight(); }
