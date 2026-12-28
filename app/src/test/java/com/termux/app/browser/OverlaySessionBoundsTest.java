@@ -32,7 +32,6 @@ public class OverlaySessionBoundsTest {
 
     @Test
     public void overlayTopEqualsTheTerminalTopOfTheOpenInAppBrowser() {
-        // status bar inset, nav bar inset, height above main, main height, divider, ratio
         float[][] cases = {
             {0, 0, 0, 900, 40, 0.5f},
             {24, 16, 0, 900, 40, 0.5f},

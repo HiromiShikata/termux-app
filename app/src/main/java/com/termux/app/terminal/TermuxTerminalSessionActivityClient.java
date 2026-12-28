@@ -1582,7 +1582,6 @@ public class TermuxTerminalSessionActivityClient extends ShellExitCountingTermin
 
     @Override
     public void onTerminalCursorStateChange(boolean enabled) {
-        // Do not start cursor blinking thread if the terminal is not on screen
         if (enabled && !mActivity.isTerminalOnScreen()) {
             Logger.logVerbose(LOG_TAG, "Ignoring call to start cursor blinking since activity is not visible");
             return;
