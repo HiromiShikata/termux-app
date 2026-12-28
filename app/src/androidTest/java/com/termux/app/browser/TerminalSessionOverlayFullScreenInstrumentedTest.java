@@ -5,6 +5,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.UiAutomation;
 import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
@@ -104,6 +106,8 @@ public class TerminalSessionOverlayFullScreenInstrumentedTest {
                 assertTrue(root.getRootView() == activity.getWindow().getDecorView());
             });
         } finally {
+            scenario.onActivity(activity -> activity.setIntent(Intent.makeMainActivity(
+                new ComponentName(activity, TermuxActivity.class))));
             scenario.close();
         }
     }
