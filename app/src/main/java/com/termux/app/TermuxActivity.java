@@ -50,6 +50,7 @@ import com.termux.app.appopen.InstalledAppLauncher;
 import com.termux.app.browser.BrowserInboundViewUrl;
 import com.termux.app.browser.ChromeCustomTabLauncher;
 import com.termux.app.browser.OverlayWindowPort;
+import com.termux.app.browser.OverlaySessionBounds;
 import com.termux.app.browser.TerminalSessionOverlay;
 import com.termux.app.browser.TerminalUrlOverlayEffect;
 import com.termux.app.browser.TerminalUrlOverlayDispatch;
@@ -1470,7 +1471,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (session != null && session.getEmulator() != null)
                         mTerminalSessionOverlay.setBackgroundColor(
                             session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
-                    mTerminalSessionOverlay.show(mTerminalView, mExtraKeysView);
+                    View root = findViewById(R.id.activity_termux_root_view);
+                    View main = findViewById(R.id.main_content_container);
+                    View divider = findViewById(R.id.browser_terminal_divider);
+                    int requestedHeight = getResources().getDisplayMetrics().heightPixels / 2;
+                    if (!mTermuxBrowserController.isLandscapeSplit()) {
+                        requestedHeight = OverlaySessionBounds.heightBelowBrowser(root.getHeight(), root.getPaddingBottom(),
+                            main.getTop(), main.getHeight(), divider.getHeight(), mTermuxBrowserController.getBrowserSplitRatio());
+                    }
+                    mTerminalSessionOverlay.show(root, findViewById(R.id.browser_content_container), divider,
+                        findViewById(R.id.browser_tab_bar), mTerminalView, getTerminalToolbarTextInput(), requestedHeight);
                 }
             }
 
@@ -2065,8 +2075,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         showUnansweredOwnerCallsOfDisplayedSession();
     }
 
+    @Override
+    public <T extends View> T findViewById(int id) {
+        T view = super.findViewById(id);
+        if (view == null && mTerminalSessionOverlay != null) view = mTerminalSessionOverlay.findViewById(id);
+        return view;
+    }
+
     public boolean isVisible() {
         return mIsVisible;
+    }
+
+    public boolean isTerminalSessionOverlayShowing() {
+        return mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing();
     }
 
     public boolean isTerminalOnScreen() {

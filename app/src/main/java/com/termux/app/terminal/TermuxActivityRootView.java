@@ -125,7 +125,7 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
 
     @Override
     public void onGlobalLayout() {
-        if (mActivity == null || !mActivity.isVisible()) return;
+        if (mActivity == null || !mActivity.isVisible() || mActivity.isTerminalSessionOverlayShowing()) return;
 
         WindowInsetsCompat rootWindowInsetsCompat = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

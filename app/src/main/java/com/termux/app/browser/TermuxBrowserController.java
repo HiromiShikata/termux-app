@@ -809,6 +809,12 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         mBrowserTerminalDivider.setVisibility(View.VISIBLE);
     }
 
+    public boolean isLandscapeSplit() { return mSplitOrientation.isLandscape(); }
+
+    public float getBrowserSplitRatio() {
+        return mSessionSplitRatios.resolveRatioToApply(mCurrentSessionName);
+    }
+
     public void reconfigureBrowserSplitForOrientation(boolean isLandscape) {
         applyOrientationLayout(isLandscape ? BrowserSplitOrientation.LANDSCAPE : BrowserSplitOrientation.PORTRAIT);
         if (mBrowserVisible) {

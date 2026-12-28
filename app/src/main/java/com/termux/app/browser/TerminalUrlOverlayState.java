@@ -41,7 +41,7 @@ public final class TerminalUrlOverlayState {
             tabOpen = true;
             return TerminalUrlOverlayEffect.openCustomTab(url);
         }
-        if (tabOpen) return TerminalUrlOverlayEffect.none();
+        return TerminalUrlOverlayEffect.hideOverlay();
         return TerminalUrlOverlayEffect.hideOverlay();
     }
 }

@@ -5,6 +5,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import java.util.HashSet;
+import java.util.Set;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -32,6 +34,7 @@ public final class ChromeCustomTabLauncher {
     private CustomTabsClient client;
     private Activity pendingActivity;
     private String pendingUrl;
+    private final Set<Object> visibleTabs = new HashSet<>();
 
     public ChromeCustomTabLauncher(Context context, TabVisibilityListener listener) {
         this.context = context;
@@ -67,7 +70,6 @@ public final class ChromeCustomTabLauncher {
                 serviceConnection = null;
                 if (disconnectedConnection != null)
                     context.unbindService(disconnectedConnection);
-                listener.onTabHidden();
             }
 
             @Override
@@ -106,14 +108,21 @@ public final class ChromeCustomTabLauncher {
     }
 
     public static CustomTabsCallback visibilityCallback(TabVisibilityListener listener) {
+        return visibilityCallback(listener, new HashSet<>());
+    }
+
+    public static CustomTabsCallback visibilityCallback(TabVisibilityListener listener, Set<Object> visibleTabs) {
         Handler mainHandler = new Handler(Looper.getMainLooper());
         return new CustomTabsCallback() {
             @Override
             public void onNavigationEvent(int navigationEvent, android.os.Bundle extras) {
-                if (navigationEvent == CustomTabsCallback.TAB_SHOWN)
+                if (navigationEvent == CustomTabsCallback.TAB_SHOWN) {
+                    visibleTabs.add(extras == null ? new Object() : extras);
                     notifyOnMainLooper(mainHandler, listener::onTabShown);
-                else if (navigationEvent == CustomTabsCallback.TAB_HIDDEN)
-                    notifyOnMainLooper(mainHandler, listener::onTabHidden);
+                } else if (navigationEvent == CustomTabsCallback.TAB_HIDDEN) {
+                    if (extras != null) visibleTabs.remove(extras);
+                    if (visibleTabs.isEmpty()) notifyOnMainLooper(mainHandler, listener::onTabHidden);
+                }
             }
         };
     }
@@ -132,7 +141,7 @@ public final class ChromeCustomTabLauncher {
         String url = pendingUrl;
         pendingActivity = null;
         pendingUrl = null;
-        CustomTabsSession session = client.newSession(visibilityCallback(listener));
+        CustomTabsSession session = client.newSession(visibilityCallback(listener, visibleTabs));
         activity.startActivity(buildFullScreenIntent(url, session));
     }
 
