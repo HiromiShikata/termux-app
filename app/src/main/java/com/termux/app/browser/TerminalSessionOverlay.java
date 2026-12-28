@@ -90,6 +90,7 @@ public final class TerminalSessionOverlay {
         contentRoot.setPadding(0, 0, 0, 0);
         imeHeightPx = 0;
         windowParams.flags = baseWindowFlags() | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        windowParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
         windowParams.height = OverlaySessionBounds.of(screenHeightPx, 0, minimumHeightPx, requestedHeightPx).getHeightPx();
         showing = true;
         windowPort.addOverlayView(overlayRoot, windowParams);
