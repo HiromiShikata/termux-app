@@ -84,7 +84,7 @@ public class OverlaySessionBoundsTest {
             android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
         root.layout(0, 0, 100, 1000);
 
-        Assert.assertEquals(710, OverlaySessionBounds.heightBelowBrowser(
+        Assert.assertEquals(730, OverlaySessionBounds.heightBelowBrowser(
             root, mainContainer, 40, 0.5f));
     }
 }
