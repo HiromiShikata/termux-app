@@ -27,6 +27,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.PopupMenu;
 import android.widget.EditText;
@@ -53,6 +54,7 @@ import com.termux.app.browser.BrowserInboundViewUrl;
 import com.termux.app.browser.ChromeCustomTabLauncher;
 import com.termux.app.browser.OverlayDialogWindow;
 import com.termux.app.browser.OverlayWindowPort;
+import com.termux.app.browser.OverlayRequestedHeight;
 import com.termux.app.browser.OverlaySessionBounds;
 import com.termux.app.browser.TerminalSessionOverlay;
 import com.termux.app.browser.TerminalUrlOverlayEffect;
@@ -162,6 +164,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
@@ -352,6 +356,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TerminalSessionOverlay mTerminalSessionOverlay;
 
+    private final OverlayRequestedHeight mOverlayRequestedHeight = new OverlayRequestedHeight();
+
+    private final ViewTreeObserver.OnGlobalLayoutListener mOverlayRequestedHeightListener =
+        this::rememberOverlayRequestedHeight;
+
     private ChromeCustomTabLauncher mChromeCustomTabLauncher;
 
     /**
@@ -488,6 +497,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityRootView.setActivity(this);
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
         mTermuxActivityRootView.setOnApplyWindowInsetsListener(new TermuxActivityRootView.WindowInsetsListener());
+        mTermuxActivityRootView.getViewTreeObserver().addOnGlobalLayoutListener(
+            mOverlayRequestedHeightListener);
 
         View content = findViewById(android.R.id.content);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -783,6 +794,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             hideTerminalSessionOverlay();
             mTerminalSessionOverlay.dispose();
         }
+        if (mTermuxActivityRootView != null)
+            mTermuxActivityRootView.getViewTreeObserver().removeOnGlobalLayoutListener(
+                mOverlayRequestedHeightListener);
         if (mChromeCustomTabLauncher != null)
             mChromeCustomTabLauncher.dispose();
         super.onDestroy();
@@ -1485,8 +1499,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     View divider = findViewById(R.id.browser_terminal_divider);
                     int requestedHeight = getResources().getDisplayMetrics().heightPixels / 2;
                     if (!mTermuxBrowserController.isLandscapeSplit()) {
-                        requestedHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
+                        int measuredHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
                             divider.getLayoutParams().height, mTermuxBrowserController.getBrowserSplitRatio());
+                        requestedHeight = mOverlayRequestedHeight.resolve(isKeyboardOpen(root), measuredHeight);
                     }
                     mTerminalSessionOverlay.show(root, findViewById(R.id.browser_content_container), divider,
                         findViewById(R.id.browser_tab_bar), mTerminalView, getTerminalToolbarTextInput(), requestedHeight);
@@ -1505,6 +1520,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
         }).apply(effect);
+    }
+
+    private void rememberOverlayRequestedHeight() {
+        if (mTermuxActivityRootView == null || mTermuxBrowserController == null
+            || (mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing())
+            || mTermuxBrowserController.isLandscapeSplit())
+            return;
+        View root = mTermuxActivityRootView;
+        View main = findViewById(R.id.main_content_container);
+        View divider = findViewById(R.id.browser_terminal_divider);
+        if (main == null || divider == null || divider.getLayoutParams() == null)
+            return;
+        int measuredHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
+            divider.getLayoutParams().height, mTermuxBrowserController.getBrowserSplitRatio());
+        mOverlayRequestedHeight.remember(isKeyboardOpen(root), measuredHeight);
+    }
+
+    private boolean isKeyboardOpen(View root) {
+        if (root.getLayoutParams() instanceof ViewGroup.MarginLayoutParams
+            && ((ViewGroup.MarginLayoutParams) root.getLayoutParams()).bottomMargin > 0)
+            return true;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
+        return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
     }
 
     private void notifyTerminalOverlayShown() {
