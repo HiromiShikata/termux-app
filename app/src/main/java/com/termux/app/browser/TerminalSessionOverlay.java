@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
@@ -129,6 +130,16 @@ public final class TerminalSessionOverlay {
     }
     public boolean isShowing() { return showing; }
 
+    public void onToggleSoftKeyboardRequest() {
+        if (!showing) return;
+        if ((windowParams.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
+            activateInput(textInput != null && textInput.hasFocus());
+            return;
+        }
+        InputMethodManager manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (manager != null) manager.toggleSoftInput(0, 0);
+    }
+
     public void keepBrowserHidden() {
         if (!showing) return;
         browserContentVisibility = visibility(browserContentContainer);
@@ -148,7 +159,23 @@ public final class TerminalSessionOverlay {
             windowPort.updateOverlayView(overlayRoot, windowParams);
         }
         View focusView = input ? textInput : terminalView;
-        if (focusView != null) { focusView.requestFocus(); InputMethodManager manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE); if (manager != null) manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT); }
+        if (focusView != null) {
+            focusView.requestFocus();
+            InputMethodManager manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (manager != null) {
+                if (overlayRoot.hasWindowFocus()) {
+                    manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT);
+                } else {
+                    overlayRoot.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+                        @Override public void onWindowFocusChanged(boolean hasFocus) {
+                            if (!hasFocus) return;
+                            overlayRoot.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                            manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT);
+                        }
+                    });
+                }
+            }
+        }
     }
     private void restoreNonFocusableWindow() {
         boolean changed = false;

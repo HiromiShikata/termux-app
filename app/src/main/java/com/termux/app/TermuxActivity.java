@@ -2157,6 +2157,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing();
     }
 
+    public void toggleTerminalSessionOverlaySoftKeyboard() {
+        if (mTerminalSessionOverlay != null) mTerminalSessionOverlay.onToggleSoftKeyboardRequest();
+    }
+
     public boolean isTerminalOnScreen() {
         return isVisible() || (mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing());
     }

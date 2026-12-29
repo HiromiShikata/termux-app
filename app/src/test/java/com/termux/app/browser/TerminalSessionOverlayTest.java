@@ -113,6 +113,35 @@ public class TerminalSessionOverlayTest {
     }
 
     @Test
+    public void togglingShownNonFocusableOverlayMakesItsWindowFocusable() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        FrameLayout host = new FrameLayout(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
+        originalParent.addView(new View(activity), new FrameLayout.LayoutParams(100, 100));
+
+        overlay.show(originalParent, null, null, null, originalParent.getChildAt(0), null, 500);
+        overlay.onToggleSoftKeyboardRequest();
+
+        Assert.assertEquals(0, windowPort.updatedParams.flags
+            & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+    }
+
+    @Test
+    public void togglingHiddenOverlayDoesNothing() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+
+        overlay.onToggleSoftKeyboardRequest();
+
+        Assert.assertNull(windowPort.updatedParams);
+        Assert.assertEquals(0, windowPort.updateCount);
+    }
+
+    @Test
     public void disposesShownOverlayAndMakesLaterShowsNoOps() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout host = new FrameLayout(activity);
