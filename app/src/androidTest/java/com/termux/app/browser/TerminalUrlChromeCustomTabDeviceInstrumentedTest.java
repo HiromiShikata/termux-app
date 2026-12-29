@@ -7,18 +7,21 @@ import android.app.ActivityManager;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Environment;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
 import androidx.test.core.app.ActivityScenario;
@@ -30,9 +33,13 @@ import androidx.test.uiautomator.Configurator;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
+import androidx.test.rule.GrantPermissionRule;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.ownercall.CallingSessionRemove;
+import com.termux.app.ownercall.LocalOwnerCallServer;
+import com.termux.app.voiceconsole.VoiceConsoleRuntime;
 import com.termux.terminal.TerminalSession;
 
 import java.io.BufferedReader;
@@ -53,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.After;
@@ -87,10 +95,17 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
     private UiDevice device;
     private Context context;
     private String packageName;
+    private String testPackageName;
     private String previousOverlayMode;
     private String previousImeSetting;
+    private String previousInputMethod;
     private PageServer server;
     private ActivityScenario<TermuxActivity> scenario;
+    private LocalOwnerCallServer ownerCallServer;
+
+    @org.junit.Rule
+    public GrantPermissionRule writeExternalStoragePermissionRule =
+        GrantPermissionRule.grant(Manifest.permission.WRITE_EXTERNAL_STORAGE);
 
     private interface Condition {
         boolean holds() throws Exception;
@@ -114,10 +129,14 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         Configurator.getInstance().setWaitForIdleTimeout(500);
         context = instrumentation.getTargetContext();
         packageName = context.getPackageName();
+        testPackageName = instrumentation.getContext().getPackageName();
         previousOverlayMode = overlayMode();
         previousImeSetting = shell("settings get secure show_ime_with_hard_keyboard").trim();
         shell("settings put secure show_ime_with_hard_keyboard 1");
+        previousInputMethod = shell("settings get secure default_input_method").trim();
         server = new PageServer();
+        if (Build.VERSION.SDK_INT >= 33)
+            shell("pm grant " + packageName + " android.permission.POST_NOTIFICATIONS");
     }
 
     @After
@@ -139,6 +158,9 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 shell("settings delete secure show_ime_with_hard_keyboard");
             else
                 shell("settings put secure show_ime_with_hard_keyboard " + previousImeSetting);
+            if (!previousInputMethod.equals("null"))
+                shell("ime set " + previousInputMethod);
+            shell("ime disable " + testPackageName + "/com.termux.app.browser.FloatingTestInputMethod");
         }
     }
 
@@ -214,6 +236,53 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             assertTrue("part of the page must stay visible", overlay[1] >= device.getDisplayHeight() / 6);
             tap(R.id.terminal_toolbar_enter_button, 0.5f, 0.5f);
             await("sent text in the session", () -> transcript().contains("echo_from_field"));
+        });
+
+        check("c-floating-keyboard", () -> {
+            String testIme = testPackageName + "/com.termux.app.browser.FloatingTestInputMethod";
+            String savedIme = shell("settings get secure default_input_method").trim();
+            try {
+                shell("ime enable " + testIme);
+                shell("ime set " + testIme);
+                assertTrue("the floating test keyboard must be selected",
+                    shell("settings get secure default_input_method").trim().contains("FloatingTestInputMethod"));
+                ensureOverlay("/page?step=cf");
+                closeKeyboard();
+                int[] expectedOverlay = overlayBounds();
+                UiObject2 closeButton = device.findObject(By.res(CHROME, "close_button"));
+                assertNotNull("Custom Tab close button", closeButton);
+                Rect expectedClose = new Rect();
+                closeButton.getVisibleBounds(expectedClose);
+                int[] expectedField = bounds(R.id.terminal_toolbar_text_input);
+                tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
+                await("floating keyboard open", this::keyboardShown);
+                SystemClock.sleep(1500);
+                screenshot("cct-c-floating-keyboard");
+                assertTrue("overlay bounds must not move", java.util.Arrays.equals(expectedOverlay, overlayBounds()));
+                assertTrue("input field bounds must not move", java.util.Arrays.equals(expectedField,
+                    bounds(R.id.terminal_toolbar_text_input)));
+                Rect actualClose = new Rect();
+                device.findObject(By.res(CHROME, "close_button")).getVisibleBounds(actualClose);
+                assertTrue("Custom Tab close button must not move", expectedClose.equals(actualClose));
+                assertTrue("overlay must stay with floating keyboard", overlayOnScreen());
+            } finally {
+                closeKeyboard();
+                if (!savedIme.isEmpty() && !savedIme.equals("null")) shell("ime set " + savedIme);
+                shell("ime disable " + testIme);
+            }
+        });
+
+        check("c-keyboard-toggle", () -> {
+            ensureOverlay("/page?step=ck");
+            boolean before = keyboardShown();
+            tap(R.id.terminal_toolbar_keyboard_toggle_button, 0.5f, 0.5f);
+            await("keyboard visibility toggled", () -> keyboardShown() != before);
+            assertTrue("overlay must stay after keyboard toggle", overlayOnScreen());
+            assertTrue("Chrome must stay above after keyboard toggle", chromeInFront());
+            tap(R.id.terminal_toolbar_keyboard_toggle_button, 0.5f, 0.5f);
+            await("keyboard visibility toggled back", () -> keyboardShown() == before);
+            assertTrue("overlay must stay after keyboard toggle back", overlayOnScreen());
+            assertTrue("Chrome must stay above after keyboard toggle back", chromeInFront());
         });
 
         check("d-terminal-typing", () -> {
@@ -347,6 +416,88 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             shell("input text in_terminal");
             await("terminal accepts typing", () -> transcript().contains("in_terminal"));
             screenshot("cct-h-working-after-close");
+            closeKeyboard();
+            tap(R.id.terminal_toolbar_text_input_history_button, 0.5f, 0.5f);
+            assertTrue("history dialog must appear after closing the tab",
+                device.wait(Until.hasObject(By.textContains("after_close")), WAIT_MILLIS));
+            device.pressBack();
+            assertTrue("history dialog must close after closing the tab",
+                device.wait(Until.gone(By.textContains("after_close")), WAIT_MILLIS));
+            tap(R.id.terminal_toolbar_session_sheet_button, 0.5f, 0.5f);
+            assertTrue("session list must appear after closing the tab", device.wait(
+                Until.hasObject(By.res(packageName, "session_list_bottom_sheet_title")), WAIT_MILLIS));
+            onActivity(activity -> {
+                activity.getSessionListBottomSheetController().hide();
+                return null;
+            });
+            closeKeyboard();
+            assertSameBounds("after closing the tab at the end", terminalParts, partBounds(), 0);
+        });
+
+        check("e-owner-call-and-microphone", () -> {
+            String previousDefinition = onActivity(a -> a.getPreferences().getSessionDefinitionUrl());
+            ownerCallServer = new LocalOwnerCallServer(
+                LocalOwnerCallServer.ownerCallDocument("2026-08-14T04:27:00Z", "the owner is being called"));
+            ownerCallServer.start();
+            try {
+                onActivity(activity -> {
+                    activity.getTermuxTerminalSessionClient().addNewSession(true, LocalOwnerCallServer.SESSION_URL);
+                    activity.getPreferences().setSessionDefinitionUrl(ownerCallServer.indexUrl());
+                    activity.loadSessionsFromDefinition();
+                    return null;
+                });
+                await("calling session loaded", () -> LocalOwnerCallServer.SESSION_URL.equals(currentSessionName()));
+                ensureOverlay("/page?step=eo");
+                onActivity(activity -> {
+                    activity.getSessionNewActivityStore().recordExplicitCall(LocalOwnerCallServer.SESSION_URL,
+                        System.currentTimeMillis(), "the owner is being called", "call-" + System.nanoTime());
+                    activity.showUnansweredOwnerCallsOfDisplayedSession();
+                    return null;
+                });
+                assertTrue("owner call close button must be visible in the overlay", device.wait(Until.hasObject(
+                    By.res(packageName, "owner_call_dialog_close_button")), WAIT_MILLIS));
+                assertTrue("owner call dialog must be visible in the overlay", onActivity(a ->
+                    a.findViewById(R.id.owner_call_dialog).isShown()));
+                int[] ownerCallBounds = bounds(R.id.owner_call_dialog);
+                int[] currentOverlayBounds = overlayBounds();
+                assertTrue("owner call dialog must be inside the overlay",
+                    ownerCallBounds[0] >= currentOverlayBounds[0]
+                        && ownerCallBounds[1] >= currentOverlayBounds[1]
+                        && ownerCallBounds[0] + ownerCallBounds[2]
+                            <= currentOverlayBounds[0] + currentOverlayBounds[2]
+                        && ownerCallBounds[1] + ownerCallBounds[3]
+                            <= currentOverlayBounds[1] + currentOverlayBounds[3]);
+                assertTrue("Chrome must stay above the owner call dialog", chromeInFront());
+                screenshot("cct-e-owner-call");
+                device.findObject(By.res(packageName, "owner_call_dialog_close_button")).click();
+                await("owner call dialog closed", () -> !onActivity(a -> a.findViewById(R.id.owner_call_dialog).isShown()));
+                shell("pm grant " + packageName + " android.permission.RECORD_AUDIO");
+                AtomicBoolean started = new AtomicBoolean();
+                VoiceConsoleRuntime.Listener listener = value -> {
+                    if (value) started.set(true);
+                };
+                instrumentation.runOnMainSync(() -> VoiceConsoleRuntime.addListener(listener));
+                try {
+                    tap(R.id.terminal_toolbar_voice_console_button, 0.5f, 0.5f);
+                    await("voice console started", started::get);
+                    assertTrue("overlay must stay while voice console runs", overlayOnScreen());
+                    assertTrue("Chrome must stay above while voice console runs", chromeInFront());
+                    screenshot("cct-e-voice-console");
+                } finally {
+                    instrumentation.runOnMainSync(() -> {
+                        VoiceConsoleRuntime.stop();
+                        VoiceConsoleRuntime.removeListener(listener);
+                    });
+                }
+            } finally {
+                CallingSessionRemove.removeEveryCallingSession(scenario);
+                onActivity(activity -> {
+                    activity.getPreferences().setSessionDefinitionUrl(previousDefinition);
+                    return null;
+                });
+                if (ownerCallServer != null) { ownerCallServer.stop(); ownerCallServer = null; }
+                closeCustomTabs();
+            }
         });
 
         finish("cct-results.txt");
@@ -425,7 +576,36 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         await("terminal ready", 120000, () -> onActivity(activity ->
             activity.getTerminalView().getHeight() > 0 && activity.getCurrentSession() != null
                 && activity.getCurrentSession().getEmulator() != null));
-        await("shell prompt", 120000, () -> transcript().contains("$ "));
+        onActivity(activity -> {
+            byte[] probe = "echo shell_ready_$((40+2))\r".getBytes(StandardCharsets.UTF_8);
+            activity.getCurrentSession().write(probe, 0, probe.length);
+            return null;
+        });
+        try {
+            await("shell readiness probe", 120000, () -> transcript().contains("shell_ready_42"));
+        } catch (AssertionError failure) {
+            String currentTranscript = transcript();
+            String tail = currentTranscript.substring(Math.max(0, currentTranscript.length() - 1000));
+            String sessionState = onActivity(activity -> {
+                TerminalSession session = activity.getCurrentSession();
+                return "running=" + session.isRunning() + ", exitStatus=" + session.getExitStatus();
+            });
+            screenshot("cct-failure-launch");
+            throw new AssertionError("shell readiness probe failed; transcript tail=" + tail
+                + "; " + sessionState, failure);
+        }
+    }
+
+    private void closeKeyboard() throws Exception {
+        onActivity(activity -> {
+            InputMethodManager manager = (InputMethodManager) activity.getSystemService(
+                Context.INPUT_METHOD_SERVICE);
+            manager.hideSoftInputFromWindow(
+                activity.findViewById(R.id.terminal_toolbar_text_input).getWindowToken(), 0);
+            return null;
+        });
+        await("keyboard closed", () -> !keyboardShown());
+        SystemClock.sleep(1000);
     }
 
     private void addSecondSession() throws Exception {
