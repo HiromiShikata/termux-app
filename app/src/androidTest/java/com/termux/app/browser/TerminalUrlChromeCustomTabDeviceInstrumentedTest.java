@@ -196,6 +196,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         });
         SystemClock.sleep(1000);
         Map<Integer, int[]> terminalParts = partBounds();
+        String terminalPartsSession = onActivity(a -> a.getCurrentSession().mHandle);
 
         check("b-tap-url", () -> {
             tapTerminalUrl(server.url("/page?step=b"));
@@ -257,7 +258,13 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 await("floating keyboard open", this::keyboardShown);
                 SystemClock.sleep(1500);
                 screenshot("cct-c-floating-keyboard");
-                assertTrue("overlay bounds must not move", java.util.Arrays.equals(expectedOverlay, overlayBounds()));
+                int[] actualOverlay = overlayBounds();
+                String overlayMove = "expected=" + rect(expectedOverlay) + " actual=" + rect(actualOverlay)
+                    + " paddingBottom=" + onActivity(a -> overlayRoot(a).getPaddingBottom())
+                    + " keyboardTop=" + keyboardTop() + " screen=" + device.getDisplayHeight();
+                note("floating " + overlayMove);
+                assertTrue("overlay bounds must not move " + overlayMove,
+                    java.util.Arrays.equals(expectedOverlay, actualOverlay));
                 assertTrue("input field bounds must not move", java.util.Arrays.equals(expectedField,
                     bounds(R.id.terminal_toolbar_text_input)));
                 Rect actualClose = device.findObject(By.res(CHROME, "close_button")).getVisibleBounds();
@@ -397,6 +404,13 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             screenshot("cct-h-returned");
         });
         check("h-close-tab", () -> {
+            closeCustomTabs();
+            onActivity(activity -> {
+                activity.getTermuxTerminalSessionClient().setCurrentSession(
+                    activity.getTermuxService().getTerminalSessionForHandle(terminalPartsSession));
+                return null;
+            });
+            SystemClock.sleep(1000);
             ensureOverlay("/page?step=x");
             closeTabsWithCloseButton();
             await("overlay removed", () -> !overlayOnScreen());
