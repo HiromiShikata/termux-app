@@ -184,6 +184,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             await("in-app browser visible",
                 () -> onActivity(a -> a.getTermuxBrowserController().isBrowserVisible()));
             SystemClock.sleep(2000);
+            screenshot("cct-a-in-app-browser");
             browserParts.putAll(partBounds());
             baselineTerminalTop[0] = browserParts.get(R.id.terminal_view)[1];
             note("baseline terminal top=" + baselineTerminalTop[0] + " parts=" + describe(browserParts));
@@ -206,8 +207,13 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         });
         check("b-tap-url-with-keyboard", () -> {
             closeCustomTabs();
-            tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
-            await("keyboard open before the tap", this::keyboardShown);
+            await("keyboard open before the tap", () -> {
+                if (keyboardShown())
+                    return true;
+                tap(R.id.terminal_view, 0.5f, 0.7f);
+                SystemClock.sleep(2000);
+                return keyboardShown();
+            });
             SystemClock.sleep(1000);
             screenshot("cct-b-keyboard-before-tap");
             tapTerminalUrl(server.url("/page?step=k"));
