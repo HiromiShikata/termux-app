@@ -426,10 +426,13 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             closeKeyboard();
             tap(R.id.terminal_toolbar_enter_button, 0.5f, 0.5f);
             await("field and send button work", () -> transcript().contains("after_close"));
+            shell("settings put secure show_ime_with_hard_keyboard 0");
             tap(R.id.terminal_view, 0.5f, 0.5f);
+            SystemClock.sleep(1000);
             shell("input text in_terminal");
             await("terminal accepts typing", () -> transcript().contains("in_terminal"));
             screenshot("cct-h-working-after-close");
+            shell("settings put secure show_ime_with_hard_keyboard 1");
             closeKeyboard();
             tap(R.id.terminal_toolbar_text_input_history_button, 0.5f, 0.5f);
             assertTrue("history dialog must appear after closing the tab",
