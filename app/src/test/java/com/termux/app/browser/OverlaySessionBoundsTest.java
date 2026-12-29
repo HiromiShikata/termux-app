@@ -66,4 +66,25 @@ public class OverlaySessionBoundsTest {
         Assert.assertEquals(540, OverlaySessionBounds.heightBelowBrowser(
             root, mainContainer, 40, 0.5f));
     }
+
+    @Test
+    public void includesTheRootBottomMarginInTheAvailableHeight() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(
+            android.app.Activity.class).setup().get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout.LayoutParams rootParams =
+            new android.widget.FrameLayout.LayoutParams(100, 1000);
+        rootParams.bottomMargin = 300;
+        parent.addView(root, rootParams);
+        android.view.View mainContainer = new android.view.View(activity);
+        root.addView(mainContainer, new android.widget.FrameLayout.LayoutParams(100, 800));
+        root.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(100, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 100, 1000);
+
+        Assert.assertEquals(710, OverlaySessionBounds.heightBelowBrowser(
+            root, mainContainer, 40, 0.5f));
+    }
 }

@@ -30,6 +30,7 @@ public final class TerminalSessionOverlay {
     private View browserContentContainer, browserTerminalDivider, browserTabBar;
     private int browserContentVisibility, browserDividerVisibility, browserTabBarVisibility;
     private View terminalView, textInput;
+    private ViewTreeObserver.OnWindowFocusChangeListener pendingSoftInputShowListener;
     private boolean showing, disposed;
     private int imeHeightPx;
     private int requestedHeightPx;
@@ -146,6 +147,17 @@ public final class TerminalSessionOverlay {
         if (manager != null) manager.toggleSoftInput(0, 0);
     }
 
+    public void hideKeyboardAndRestoreNonFocusableWindow() {
+        if (!showing) return;
+        InputMethodManager manager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (manager != null) manager.hideSoftInputFromWindow(overlayRoot.getWindowToken(), 0);
+        if (pendingSoftInputShowListener != null) {
+            overlayRoot.getViewTreeObserver().removeOnWindowFocusChangeListener(pendingSoftInputShowListener);
+            pendingSoftInputShowListener = null;
+        }
+        restoreNonFocusableWindow();
+    }
+
     public void keepBrowserHidden() {
         if (!showing) return;
         browserContentVisibility = visibility(browserContentContainer);
@@ -172,13 +184,15 @@ public final class TerminalSessionOverlay {
                 if (overlayRoot.hasWindowFocus()) {
                     manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT);
                 } else {
-                    overlayRoot.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+                    pendingSoftInputShowListener = new ViewTreeObserver.OnWindowFocusChangeListener() {
                         @Override public void onWindowFocusChanged(boolean hasFocus) {
                             if (!hasFocus) return;
-                            overlayRoot.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                            overlayRoot.getViewTreeObserver().removeOnWindowFocusChangeListener(pendingSoftInputShowListener);
+                            pendingSoftInputShowListener = null;
                             manager.showSoftInput(focusView, InputMethodManager.SHOW_IMPLICIT);
                         }
-                    });
+                    };
+                    overlayRoot.getViewTreeObserver().addOnWindowFocusChangeListener(pendingSoftInputShowListener);
                 }
             }
         }

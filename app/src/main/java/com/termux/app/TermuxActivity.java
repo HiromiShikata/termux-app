@@ -1456,6 +1456,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void openTappedUrlWithSessionOverlay(String url) {
+        if (mTerminalSessionOverlay != null && mTerminalSessionOverlay.isShowing())
+            mTerminalSessionOverlay.hideKeyboardAndRestoreNonFocusableWindow();
         applyTerminalUrlOverlayEffect(
             mTerminalUrlOverlayState.onUrlTapped(url, canDrawOverlays()));
     }
