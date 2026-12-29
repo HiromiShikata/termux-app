@@ -206,7 +206,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         });
         check("b-tap-url-with-keyboard", () -> {
             closeCustomTabs();
-            tap(R.id.terminal_view, 0.5f, 0.7f);
+            tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
             await("keyboard open before the tap", this::keyboardShown);
             SystemClock.sleep(1000);
             screenshot("cct-b-keyboard-before-tap");
@@ -448,6 +448,11 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 return null;
             });
             closeKeyboard();
+            onActivity(activity -> {
+                activity.findViewById(R.id.terminal_toolbar_icon_button_scroll).scrollTo(0, 0);
+                return null;
+            });
+            SystemClock.sleep(500);
             assertSameBounds("after closing the tab at the end", terminalParts, partBounds(), 0);
         });
 
@@ -694,6 +699,12 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         SystemClock.sleep(2000);
         assertTrue("Custom Tab close button must be present",
             device.hasObject(By.res(CHROME, "close_button")));
+        UiObject2 chromeTooltip = device.findObject(By.textContains("Minimize tab"));
+        if (chromeTooltip != null) {
+            chromeTooltip.click();
+            assertTrue("Chrome tooltip must close", device.wait(
+                Until.gone(By.textContains("Minimize tab")), WAIT_MILLIS));
+        }
         assertTrue("page text 'logged in' must be on screen", seeText("logged in"));
     }
 
