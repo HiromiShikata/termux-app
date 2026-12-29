@@ -207,11 +207,14 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         });
         check("b-tap-url-with-keyboard", () -> {
             closeCustomTabs();
+            long[] nextTap = new long[1];
             await("keyboard open before the tap", () -> {
                 if (keyboardShown())
                     return true;
-                tap(R.id.terminal_view, 0.5f, 0.7f);
-                SystemClock.sleep(2000);
+                if (SystemClock.uptimeMillis() >= nextTap[0]) {
+                    tap(R.id.terminal_view, 0.5f, 0.7f);
+                    nextTap[0] = SystemClock.uptimeMillis() + 3000;
+                }
                 return keyboardShown();
             });
             SystemClock.sleep(1000);
