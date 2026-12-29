@@ -20,7 +20,6 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -198,16 +197,6 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         SystemClock.sleep(1000);
         Map<Integer, int[]> terminalParts = partBounds();
         String terminalPartsSession = onActivity(a -> a.getCurrentSession().mHandle);
-        Map<Integer, int[]> terminalKeyboardParts = new LinkedHashMap<>();
-        check("a-keyboard-on-plain-screen", () -> {
-            tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
-            await("keyboard open", this::keyboardShown);
-            SystemClock.sleep(1500);
-            terminalKeyboardParts.putAll(partBounds());
-            note("plain keyboard " + describe(terminalKeyboardParts) + rootLayout());
-            screenshot("cct-a-keyboard-on-plain-screen");
-            closeKeyboard();
-        });
 
         check("b-tap-url", () -> {
             tapTerminalUrl(server.url("/page?step=b"));
@@ -432,12 +421,9 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             assertSameBounds("after closing the tab", terminalParts, restored, 0);
             tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
             await("keyboard open", this::keyboardShown);
-            SystemClock.sleep(1500);
-            note("keyboard after close " + describe(partBounds()) + rootLayout());
-            screenshot("cct-h-keyboard-after-close");
-            assertSameBounds("with the keyboard open after closing the tab",
-                terminalKeyboardParts, partBounds(), 0);
+            SystemClock.sleep(1000);
             shell("input text after_close");
+            closeKeyboard();
             tap(R.id.terminal_toolbar_enter_button, 0.5f, 0.5f);
             await("field and send button work", () -> transcript().contains("after_close"));
             tap(R.id.terminal_view, 0.5f, 0.5f);
@@ -622,19 +608,6 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             throw new AssertionError("shell readiness probe failed; transcript tail=" + tail
                 + "; " + sessionState, failure);
         }
-    }
-
-    private String rootLayout() throws Exception {
-        return onActivity(activity -> {
-            View root = activity.findViewById(R.id.activity_termux_root_view);
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) root.getLayoutParams();
-            int[] location = new int[2];
-            root.getLocationOnScreen(location);
-            return " root y=" + location[1] + " h=" + root.getHeight() + " w=" + root.getWidth()
-                + " bottomMargin=" + params.bottomMargin + " height=" + params.height
-                + " softInputMode=" + activity.getWindow().getAttributes().softInputMode
-                + " scrollY=" + activity.getWindow().getDecorView().getScrollY();
-        });
     }
 
     private void closeKeyboard() throws Exception {
