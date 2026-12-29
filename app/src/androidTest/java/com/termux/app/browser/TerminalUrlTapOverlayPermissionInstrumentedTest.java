@@ -161,6 +161,18 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             }
         }
         assertTrue("the terminal view and current session must be ready before the tap", ready[0]);
+        scenario.onActivity(activity -> {
+            byte[] probe = "echo shell_ready_$((40+2))\r".getBytes(StandardCharsets.UTF_8);
+            activity.getCurrentSession().write(probe, 0, probe.length);
+        });
+        boolean[] shellReady = {false};
+        while (!shellReady[0] && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> shellReady[0] = activity.getCurrentSession().getEmulator()
+                .getScreen().getTranscriptText().contains("shell_ready_42"));
+            if (!shellReady[0])
+                SystemClock.sleep(100);
+        }
+        assertTrue("the shell must accept input before the tap", shellReady[0]);
     }
 
     private static void appendAndTapUrl(TermuxActivity activity, String url) {
