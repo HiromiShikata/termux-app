@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat;
 public final class TerminalSessionOverlay {
     private final Context context;
     private final OverlayWindowPort windowPort;
+    private final int navigationBarHeightPx;
     private int screenHeightPx;
     private final int minimumHeightPx;
     private final LinearLayout overlayRoot;
@@ -39,6 +40,10 @@ public final class TerminalSessionOverlay {
         this.windowPort = windowPort;
         this.screenHeightPx = screenHeightPx;
         this.minimumHeightPx = minimumHeightPx;
+        int navigationBarHeightResourceId = context.getResources().getIdentifier(
+            "navigation_bar_height", "dimen", "android");
+        navigationBarHeightPx = navigationBarHeightResourceId == 0
+            ? 0 : context.getResources().getDimensionPixelSize(navigationBarHeightResourceId);
         overlayRoot = new LinearLayout(context) {
             @Override public boolean dispatchTouchEvent(MotionEvent event) {
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -100,6 +105,7 @@ public final class TerminalSessionOverlay {
     public <T extends View> T findViewById(int id) { return showing ? overlayRoot.findViewById(id) : null; }
 
     public void onImeHeightChanged(int imeHeightPx) {
+        imeHeightPx = imeHeightPx <= navigationBarHeightPx ? 0 : imeHeightPx;
         boolean wasVisible = this.imeHeightPx > 0;
         this.imeHeightPx = imeHeightPx;
         if (!showing) return;

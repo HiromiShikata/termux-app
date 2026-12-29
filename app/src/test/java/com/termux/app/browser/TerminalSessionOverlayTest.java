@@ -100,6 +100,31 @@ public class TerminalSessionOverlayTest {
     }
 
     @Test
+    public void ignoresImeHeightEqualToNavigationBarHeight() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        View sessionView = new View(activity);
+        FrameLayout host = new FrameLayout(activity);
+        FrameLayout originalParent = new FrameLayout(activity);
+        host.addView(originalParent, new FrameLayout.LayoutParams(120, 500));
+        originalParent.addView(sessionView, new FrameLayout.LayoutParams(100, 100));
+
+        overlay.show(originalParent, null, null, null, sessionView, null, 500);
+        int initialHeight = windowPort.addedParams.height;
+        int initialPaddingBottom = windowPort.addedView.getPaddingBottom();
+        int navigationBarHeightResourceId = activity.getResources().getIdentifier(
+            "navigation_bar_height", "dimen", "android");
+        int navigationBarHeight = navigationBarHeightResourceId == 0 ? 0
+            : activity.getResources().getDimensionPixelSize(navigationBarHeightResourceId);
+
+        overlay.onImeHeightChanged(navigationBarHeight);
+
+        Assert.assertEquals(initialHeight, windowPort.updatedParams.height);
+        Assert.assertEquals(initialPaddingBottom, windowPort.updatedView.getPaddingBottom());
+    }
+
+    @Test
     public void hidingWhenNotShownDoesNothing() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
