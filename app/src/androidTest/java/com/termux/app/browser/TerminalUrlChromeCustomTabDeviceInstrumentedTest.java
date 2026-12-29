@@ -251,8 +251,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 int[] expectedOverlay = overlayBounds();
                 UiObject2 closeButton = device.findObject(By.res(CHROME, "close_button"));
                 assertNotNull("Custom Tab close button", closeButton);
-                Rect expectedClose = new Rect();
-                closeButton.getVisibleBounds(expectedClose);
+                Rect expectedClose = closeButton.getVisibleBounds();
                 int[] expectedField = bounds(R.id.terminal_toolbar_text_input);
                 tap(R.id.terminal_toolbar_text_input, 0.5f, 0.5f);
                 await("floating keyboard open", this::keyboardShown);
@@ -261,8 +260,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 assertTrue("overlay bounds must not move", java.util.Arrays.equals(expectedOverlay, overlayBounds()));
                 assertTrue("input field bounds must not move", java.util.Arrays.equals(expectedField,
                     bounds(R.id.terminal_toolbar_text_input)));
-                Rect actualClose = new Rect();
-                device.findObject(By.res(CHROME, "close_button")).getVisibleBounds(actualClose);
+                Rect actualClose = device.findObject(By.res(CHROME, "close_button")).getVisibleBounds();
                 assertTrue("Custom Tab close button must not move", expectedClose.equals(actualClose));
                 assertTrue("overlay must stay with floating keyboard", overlayOnScreen());
             } finally {
