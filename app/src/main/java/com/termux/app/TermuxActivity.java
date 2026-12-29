@@ -1501,7 +1501,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (!mTermuxBrowserController.isLandscapeSplit()) {
                         int measuredHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
                             divider.getLayoutParams().height, mTermuxBrowserController.getBrowserSplitRatio());
-                        requestedHeight = mOverlayRequestedHeight.resolve(isKeyboardOpen(root), measuredHeight);
+                        boolean layoutUnreliable = !isVisible() || isKeyboardOpen(root);
+                        requestedHeight = mOverlayRequestedHeight.resolve(layoutUnreliable, measuredHeight);
                     }
                     mTerminalSessionOverlay.show(root, findViewById(R.id.browser_content_container), divider,
                         findViewById(R.id.browser_tab_bar), mTerminalView, getTerminalToolbarTextInput(), requestedHeight);
@@ -1534,7 +1535,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         int measuredHeight = OverlaySessionBounds.heightBelowBrowser(root, main,
             divider.getLayoutParams().height, mTermuxBrowserController.getBrowserSplitRatio());
-        mOverlayRequestedHeight.remember(isKeyboardOpen(root), measuredHeight);
+        boolean layoutUnreliable = !isVisible() || isKeyboardOpen(root);
+        mOverlayRequestedHeight.remember(layoutUnreliable, measuredHeight);
     }
 
     private boolean isKeyboardOpen(View root) {
