@@ -772,6 +772,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
     }
 
     private boolean seeText(String text) {
+        if (Build.VERSION.SDK_INT >= 34) automation.clearCache();
         BySelector byText = By.text(text);
         return device.wait(Until.hasObject(byText), 10000) || device.hasObject(By.desc(text));
     }
