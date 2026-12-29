@@ -124,6 +124,9 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             while (activityMonitor.getStartedIntent() == null && SystemClock.uptimeMillis() < deadline)
                 SystemClock.sleep(100);
             Intent startedIntent = activityMonitor.getStartedIntent();
+            if (startedIntent == null)
+                throw new AssertionError("the granted URL tap must launch a Custom Tab; "
+                    + describeTapOutcome(scenario));
             assertNotNull("the granted URL tap must launch a Custom Tab", startedIntent);
             assertEquals(Intent.ACTION_VIEW, startedIntent.getAction());
             assertEquals("https", startedIntent.getScheme());
@@ -224,6 +227,30 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
         Intent getStartedIntent() {
             return startedIntent;
         }
+    }
+
+    private static String describeTapOutcome(ActivityScenario<TermuxActivity> scenario) {
+        StringBuilder outcome = new StringBuilder();
+        scenario.onActivity(activity -> {
+            try {
+                Field launcherField = TermuxActivity.class.getDeclaredField("mChromeCustomTabLauncher");
+                launcherField.setAccessible(true);
+                Object launcher = launcherField.get(activity);
+                for (String name : new String[] {"pendingUrl", "client", "serviceConnection"}) {
+                    Field field = ChromeCustomTabLauncher.class.getDeclaredField(name);
+                    field.setAccessible(true);
+                    outcome.append(name).append('=').append(field.get(launcher)).append(", ");
+                }
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
+            outcome.append("overlayShowing=").append(overlayIsShowing(activity))
+                .append(", terminal=").append(activity.getTerminalView().getWidth())
+                .append('x').append(activity.getTerminalView().getHeight())
+                .append(", transcript=").append(activity.getCurrentSession().getEmulator()
+                    .getScreen().getTranscriptText());
+        });
+        return outcome.toString();
     }
 
     private static boolean overlayIsShowing(TermuxActivity activity) {
