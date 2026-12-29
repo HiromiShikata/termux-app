@@ -393,6 +393,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
         check("g-url-in-overlay", () -> {
             ensureOverlay("/page?step=g1");
             tapTerminalUrl(server.url("/second?step=g2"));
+            await("keyboard closed under the new Custom Tab", () -> !keyboardShown());
             assertCustomTabShowsLoggedInPage("step=g2");
             SystemClock.sleep(3000);
             screenshot("cct-g-url-in-overlay");
