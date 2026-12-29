@@ -1,5 +1,6 @@
 package com.termux.app.browser;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -55,6 +56,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -381,6 +383,11 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 () -> onActivity(a -> a.getTermuxBrowserController().isBrowserVisible()));
             SystemClock.sleep(1500);
             screenshot("cct-f-browser-button");
+            int[] pager = bounds(R.id.terminal_toolbar_view_pager);
+            int expectedPagerTop = browserParts.get(R.id.terminal_toolbar_view_pager)[1];
+            note("browser button toolbar=" + rect(pager) + " expectedTop=" + expectedPagerTop);
+            assertEquals("the toolbar must stay at the bottom of the HS Termux screen",
+                expectedPagerTop, pager[1]);
             onActivity(activity -> {
                 activity.getTermuxBrowserController().showTerminal();
                 return null;
@@ -400,6 +407,7 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
 
         check("h-home-and-return", () -> {
             ensureOverlay("/page?step=h");
+            int[] beforeHome = overlayBounds();
             device.pressHome();
             await("overlay hidden on the home screen", () -> !overlayOnScreen());
             SystemClock.sleep(1000);
@@ -412,6 +420,10 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             await("overlay shown again", this::overlayOnScreen);
             SystemClock.sleep(1500);
             screenshot("cct-h-returned");
+            int[] returned = overlayBounds();
+            note("overlay before home=" + rect(beforeHome) + " returned=" + rect(returned));
+            assertTrue("overlay must come back with the same bounds: before " + rect(beforeHome)
+                + " returned " + rect(returned), Arrays.equals(beforeHome, returned));
         });
         check("h-close-tab", () -> {
             closeCustomTabs();
