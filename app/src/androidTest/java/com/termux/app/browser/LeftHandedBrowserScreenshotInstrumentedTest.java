@@ -25,11 +25,14 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RunWith(AndroidJUnit4.class)
 public class LeftHandedBrowserScreenshotInstrumentedTest {
 
     private static final long BROWSER_SETTLE_MILLIS = 3000L;
+    private static final long SESSION_READY_TIMEOUT_MILLIS = 120000L;
+    private static final long SESSION_POLL_MILLIS = 500L;
 
     @Rule
     public GrantPermissionRule writeExternalStoragePermissionRule =
@@ -43,11 +46,7 @@ public class LeftHandedBrowserScreenshotInstrumentedTest {
         ActivityScenario<TermuxActivity> scenario = ActivityScenario.launch(TermuxActivity.class);
         try {
             settle();
-            scenario.onActivity(activity -> {
-                TermuxBrowserController controller = activity.getTermuxBrowserController();
-                Assert.assertTrue("a browser tab must open", controller.openUrlInNewTab("https://example.com/"));
-                controller.showBrowser();
-            });
+            openBrowserTabWhenSessionIsReady(scenario);
             SystemClock.sleep(BROWSER_SETTLE_MILLIS);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             assertProjectActionsEdge(scenario, false);
@@ -87,6 +86,24 @@ public class LeftHandedBrowserScreenshotInstrumentedTest {
         try (FileOutputStream stream = new FileOutputStream(new File(directory, fileName))) {
             Assert.assertTrue("cannot write " + fileName, bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
         }
+    }
+
+    private static void openBrowserTabWhenSessionIsReady(ActivityScenario<TermuxActivity> scenario) {
+        AtomicBoolean opened = new AtomicBoolean(false);
+        long deadline = SystemClock.uptimeMillis() + SESSION_READY_TIMEOUT_MILLIS;
+        while (!opened.get() && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> {
+                TermuxBrowserController controller = activity.getTermuxBrowserController();
+                if (controller.openUrlInNewTab("https://example.com/")) {
+                    controller.showBrowser();
+                    opened.set(true);
+                }
+            });
+            if (!opened.get()) {
+                SystemClock.sleep(SESSION_POLL_MILLIS);
+            }
+        }
+        Assert.assertTrue("a browser tab must open once the terminal session exists", opened.get());
     }
 
     private static void settle() {

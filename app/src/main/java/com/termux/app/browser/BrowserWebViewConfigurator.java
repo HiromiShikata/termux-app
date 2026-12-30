@@ -28,7 +28,7 @@ public final class BrowserWebViewConfigurator {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(viewMode.isDesktop());
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);
         applyDesktopUserAgent(settings, viewMode, engineUserAgent);
         BrowserWebAuthentication.apply(webView);
         BrowserRequestedWithHeader.apply(settings);
