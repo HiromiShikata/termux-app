@@ -44,7 +44,7 @@ jobs:
          github.event.action == 'opened' &&
          vars.BOARD_AUTO_ADD == 'true' &&
          github.event.issue.user.type != 'Bot'))
-    runs-on: ubuntu-slim
+    runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-latest' }}
     permissions:
       contents: read
       issues: read
@@ -54,7 +54,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 7
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Generate hs-bot-gh-ap installation token
@@ -62,7 +62,7 @@ jobs:
         if: >-
           github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot'
           && (github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
@@ -118,7 +118,7 @@ jobs:
         run: |
           bash scripts/ensure-repositories-management-scripts-typescript.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         if: >-
           github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened') &&
@@ -362,6 +362,24 @@ jobs:
           done
           cat /tmp/commitlint-run/install.log
           [ "$(cat /tmp/commitlint-run/install.status)" = "0" ]
+      - name: Resolve commitlint config of the base revision
+        id: commitlint-config
+        continue-on-error: true
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && github.head_ref != 'fleet-live' && github.head_ref != 'fleet-live-to-main'
+        env:
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          # The base revision is checked out by the commit lint, so the config it names
+          # must exist there. Use the ESM config once the base has it, the CJS one before.
+          for CANDIDATE in configs/commitlint.config.mjs configs/commitlint.config.cjs; do
+            if [ -f "$ROOT/.github/workflows/$CANDIDATE" ]; then
+              echo "path=$ROOT/.github/workflows/$CANDIDATE" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No commitlint config exists in the base revision" >&2
+          exit 1
       - name: Lint commits
         id: commit-lint-run
         if: >-
@@ -374,9 +392,10 @@ jobs:
           DEFAULT_BRANCH_REF: origin/${{ github.event.repository.default_branch }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           COMMITLINT_BIN: /tmp/commitlint-run/node_modules/.bin/commitlint
-          COMMITLINT_CONFIG: ${{ steps.base-revision-export.outputs.root }}/.github/workflows/configs/commitlint.config.cjs
+          COMMITLINT_CONFIG: ${{ steps.commitlint-config.outputs.path }}
           ROOT: ${{ steps.base-revision-export.outputs.root }}
         run: |
+          [ -n "$COMMITLINT_CONFIG" ] || { echo "No commitlint config exists in the base revision" >&2; exit 1; }
           "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-commit-lint.sh
       - name: Download and verify gitleaks binary
         id: gitleaks-download
@@ -416,7 +435,7 @@ jobs:
         id: linked-issues-app-token
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
