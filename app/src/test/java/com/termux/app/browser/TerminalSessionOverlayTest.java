@@ -55,6 +55,36 @@ public class TerminalSessionOverlayTest {
     }
 
     @Test
+    public void hidesBrowserContentDividerAndTabBarUntilOverlayIsHidden() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TestOverlayWindowPort windowPort = new TestOverlayWindowPort();
+        TerminalSessionOverlay overlay = new TerminalSessionOverlay(activity, windowPort, 1000, 100);
+        FrameLayout host = new FrameLayout(activity);
+        FrameLayout contentRoot = new FrameLayout(activity);
+        View browserContent = new View(activity);
+        View browserDivider = new View(activity);
+        View browserTabBar = new View(activity);
+        View sessionView = new View(activity);
+        host.addView(contentRoot, new FrameLayout.LayoutParams(120, 500));
+        contentRoot.addView(browserContent, new FrameLayout.LayoutParams(120, 40));
+        contentRoot.addView(browserDivider, new FrameLayout.LayoutParams(120, 8));
+        contentRoot.addView(browserTabBar, new FrameLayout.LayoutParams(120, 32));
+        contentRoot.addView(sessionView, new FrameLayout.LayoutParams(120, 80));
+
+        overlay.show(contentRoot, browserContent, browserDivider, browserTabBar, sessionView, null, 500);
+
+        Assert.assertEquals(View.GONE, browserContent.getVisibility());
+        Assert.assertEquals(View.GONE, browserDivider.getVisibility());
+        Assert.assertEquals(View.GONE, browserTabBar.getVisibility());
+
+        overlay.hide();
+
+        Assert.assertEquals(View.VISIBLE, browserContent.getVisibility());
+        Assert.assertEquals(View.VISIBLE, browserDivider.getVisibility());
+        Assert.assertEquals(View.VISIBLE, browserTabBar.getVisibility());
+    }
+
+    @Test
     @Config(sdk = 25)
     public void usesPhoneWindowTypeBelowApplicationOverlayApiLevel() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
