@@ -1564,10 +1564,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalViewClient.onTerminalOverlayHidden();
     }
 
-    /**
-     * Operations that need the HS Termux screen itself (in-app browser, tabs drawer, settings,
-     * runtime permission request) call this first so they are not opened behind the Custom Tab.
-     */
     public void bringToFrontFromTerminalOverlay() {
         if (!isTerminalSessionOverlayShowing()) return;
         applyTerminalUrlOverlayEffect(mTerminalUrlOverlayState.onTabHidden());
@@ -1588,7 +1584,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return OverlayDialogWindow.show(this, builder.create());
     }
 
-    /** A view in an overlay window has no activity context menu, so a popup menu stands in there. */
     public void showTerminalContextMenu() {
         if (!isTerminalSessionOverlayShowing()) {
             mTerminalView.showContextMenu();
