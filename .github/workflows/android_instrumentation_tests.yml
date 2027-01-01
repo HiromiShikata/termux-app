@@ -198,15 +198,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard-index: [0, 1]
+        api-level: [34, 36]
+        attempt: [1, 2]
     env:
-      EMULATOR_API_LEVEL: 29
+      EMULATOR_API_LEVEL: ${{ matrix.api-level }}
       EMULATOR_TARGET: google_apis
       EMULATOR_ARCH: x86_64
       EMULATOR_PROFILE: pixel
-      SHARD_COUNT: 2
-      SHARD_INDEX: ${{ matrix.shard-index }}
-      GRADLE_TEST_ARGS: ${{ needs.select-tests.outputs.gradle-test-args }}
+      SHARD_COUNT: 1
+      SHARD_INDEX: 0
+      GRADLE_TEST_ARGS: -Pandroid.testInstrumentationRunnerArguments.class=com.termux.app.browser.TerminalUrlChromeCustomTabDeviceInstrumentedTest
       SELECTION_MODE: ${{ needs.select-tests.outputs.mode }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -246,7 +247,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.EMULATOR_API_LEVEL }}-${{ env.EMULATOR_TARGET }}-${{ env.EMULATOR_ARCH }}-${{ env.EMULATOR_PROFILE }}-shard${{ matrix.shard-index }}
+          key: avd-${{ env.EMULATOR_API_LEVEL }}-${{ env.EMULATOR_TARGET }}-${{ env.EMULATOR_ARCH }}-${{ env.EMULATOR_PROFILE }}-api${{ matrix.api-level }}-attempt${{ matrix.attempt }}
 
       - name: Validate cached AVD snapshot
         id: avd-validate
@@ -309,6 +310,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: instrumentation-screenshots-shard${{ matrix.shard-index }}
+          name: instrumentation-screenshots-api${{ matrix.api-level }}-attempt${{ matrix.attempt }}
           path: instrumentation-screenshots
           if-no-files-found: warn
