@@ -136,4 +136,30 @@ public class TerminalUrlOverlayStateTest {
         Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
             state.onActivityResumed(true).getKind());
     }
+
+    @Test
+    public void activityResumeAppliesCustomTabVisibilityAndWindowSharing() {
+        Object[][] cases = {
+            {true, true, true, false, TerminalUrlOverlayEffect.Kind.NONE, null},
+            {true, false, true, false, TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY, null},
+            {true, true, false, false, TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY, null},
+            {true, true, false, true, TerminalUrlOverlayEffect.Kind.OPEN_CUSTOM_TAB,
+                "https://pending.example"},
+            {false, true, true, true, TerminalUrlOverlayEffect.Kind.NONE, null}
+        };
+
+        for (Object[] testCase : cases) {
+            TerminalUrlOverlayState state = new TerminalUrlOverlayState();
+            if ((Boolean) testCase[2])
+                state.onTabShown(true);
+            if ((Boolean) testCase[3])
+                state.onUrlTapped("https://pending.example", false);
+
+            TerminalUrlOverlayEffect effect = state.onActivityResumed(
+                (Boolean) testCase[0], (Boolean) testCase[1]);
+
+            Assert.assertEquals(testCase[4], effect.getKind());
+            Assert.assertEquals(testCase[5], effect.getUrl());
+        }
+    }
 }
