@@ -156,7 +156,7 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
     private static void appendAndTapUrl(TermuxActivity activity, String url) {
         TerminalSession session = activity.getCurrentSession();
         assertNotNull(session);
-        byte[] output = ("\u001b[2J\u001b[H" + url + "\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] output = ("\u001b[3J\u001b[2J\u001b[H" + url + "\r\n").getBytes(StandardCharsets.UTF_8);
         assertNotNull(session.getEmulator());
         for (int attempt = 0; attempt < 3; attempt++) {
             session = activity.getCurrentSession();
@@ -173,6 +173,9 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
                 assertTrue("the URL must be on the visible first row before the tap",
                     firstRow.startsWith(url));
         }
+        assertFalse("the tapped row must not continue a previous line",
+            session.getEmulator().getScreen().getActiveTranscriptRows() > 0
+                && session.getEmulator().getScreen().getLineWrap(-1));
         long eventTime = System.currentTimeMillis();
         float x = 60f;
         float y = 0f;
