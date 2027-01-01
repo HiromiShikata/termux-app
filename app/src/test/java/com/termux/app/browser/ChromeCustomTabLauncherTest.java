@@ -77,6 +77,26 @@ public class ChromeCustomTabLauncherTest {
     }
 
     @Test
+    public void repeatedShownEventsDoNotProduceAHideEffect() {
+        AtomicInteger hidden = new AtomicInteger();
+        CustomTabsCallback callback = ChromeCustomTabLauncher.visibilityCallback(
+            new ChromeCustomTabLauncher.TabVisibilityListener() {
+                @Override
+                public void onTabShown() { }
+
+                @Override
+                public void onTabHidden() {
+                    hidden.incrementAndGet();
+                }
+            });
+
+        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, null);
+        callback.onNavigationEvent(CustomTabsCallback.TAB_SHOWN, null);
+
+        Assert.assertEquals(0, hidden.get());
+    }
+
+    @Test
     public void hiddenEventWaitsUntilAllLauncherTabsAreHidden() {
         AtomicInteger hidden = new AtomicInteger();
         Set<Object> visibleTabs = new HashSet<>();

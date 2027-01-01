@@ -246,8 +246,12 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 + " screen=" + device.getDisplayHeight());
             assertTrue("field must be above the keyboard", field[1] + field[3] <= imeTop);
             assertTrue("part of the page must stay visible", overlay[1] >= device.getDisplayHeight() / 6);
+            assertOverlayRemainsWhileCustomTabIsAbove("after text reached the overlay field");
             tap(R.id.terminal_toolbar_enter_button, 0.5f, 0.5f);
             await("sent text in the session", () -> transcript().contains("echo_from_field"));
+            closeKeyboard();
+            await("keyboard closed after sending field text", () -> !keyboardShown());
+            assertOverlayRemainsWhileCustomTabIsAbove("after the field keyboard closed");
         });
 
         check("c-floating-keyboard", () -> {
@@ -281,6 +285,14 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 Rect actualClose = device.findObject(By.res(CHROME, "close_button")).getVisibleBounds();
                 assertTrue("Custom Tab close button must not move", expectedClose.equals(actualClose));
                 assertTrue("overlay must stay with floating keyboard", overlayOnScreen());
+                shell("input text floating_field");
+                await("typed text in the floating field", () -> onActivity(a ->
+                    ((EditText) a.findViewById(R.id.terminal_toolbar_text_input)).getText()
+                        .toString().contains("floating_field")));
+                assertOverlayRemainsWhileCustomTabIsAbove("after text reached the floating field");
+                closeKeyboard();
+                await("floating keyboard closed", () -> !keyboardShown());
+                assertOverlayRemainsWhileCustomTabIsAbove("after the floating keyboard closed");
             } finally {
                 closeKeyboard();
                 if (!savedIme.isEmpty() && !savedIme.equals("null")) shell("ime set " + savedIme);
@@ -299,6 +311,10 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             await("keyboard visibility toggled back", () -> keyboardShown() == before);
             assertTrue("overlay must stay after keyboard toggle back", overlayOnScreen());
             assertTrue("Chrome must stay above after keyboard toggle back", chromeInFront());
+            assertOverlayRemainsWhileCustomTabIsAbove("after keyboard toggle back");
+            closeKeyboard();
+            await("keyboard closed after keyboard toggle", () -> !keyboardShown());
+            assertOverlayRemainsWhileCustomTabIsAbove("after the keyboard closed");
         });
 
         check("d-terminal-typing", () -> {
@@ -309,11 +325,15 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
                 shell("input text r" + round);
                 String typed = "r" + round;
                 await("typed text of round " + round, () -> transcript().contains(typed));
+                assertOverlayRemainsWhileCustomTabIsAbove("after terminal text round " + round);
                 for (int sample = 0; sample < 10; sample++) {
                     SystemClock.sleep(300);
                     assertTrue("overlay left the screen in round " + round, overlayOnScreen());
                 }
             }
+            closeKeyboard();
+            await("terminal typing keyboard closed", () -> !keyboardShown());
+            assertOverlayRemainsWhileCustomTabIsAbove("after terminal typing keyboard closed");
             screenshot("cct-d-terminal-typing");
             shell("input keyevent KEYCODE_ENTER");
         });
@@ -827,6 +847,12 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             return root.isAttachedToWindow() && root.getWindowVisibility() == View.VISIBLE
                 && root.isShown();
         });
+    }
+
+    private void assertOverlayRemainsWhileCustomTabIsAbove(String afterAction) throws Exception {
+        assertTrue("overlay must remain shown " + afterAction, overlayOnScreen());
+        assertTrue("Chrome Custom Tab must remain above the overlay " + afterAction,
+            chromeInFront());
     }
 
     private int[] overlayBounds() throws Exception {

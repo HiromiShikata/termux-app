@@ -116,4 +116,24 @@ public class TerminalUrlOverlayStateTest {
         Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
             state.onActivityResumed(true).getKind());
     }
+
+    @Test
+    public void onlyTabLeavingScreenInputsHideAShownOverlay() {
+        TerminalUrlOverlayState state = new TerminalUrlOverlayState();
+        state.onTabShown(true);
+
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.OPEN_CUSTOM_TAB,
+            state.onUrlTapped("https://again.example", true).getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.REQUEST_OVERLAY_PERMISSION,
+            state.onUrlTapped("https://permission.example", false).getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.SHOW_OVERLAY,
+            state.onTabShown(true).getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.NONE,
+            state.onActivityResumed(false).getKind());
+
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
+            state.onTabHidden().getKind());
+        Assert.assertEquals(TerminalUrlOverlayEffect.Kind.HIDE_OVERLAY,
+            state.onActivityResumed(true).getKind());
+    }
 }
