@@ -26,6 +26,11 @@ public final class TerminalUrlOverlayState {
     }
 
     public TerminalUrlOverlayEffect onActivityResumed(boolean canDrawOverlays) {
+        return onActivityResumed(canDrawOverlays, false);
+    }
+
+    public TerminalUrlOverlayEffect onActivityResumed(boolean canDrawOverlays,
+        boolean sharesScreenWithOtherWindows) {
         if (!canDrawOverlays) {
             pendingUrl = null;
             return TerminalUrlOverlayEffect.none();
@@ -36,6 +41,8 @@ public final class TerminalUrlOverlayState {
             tabOpen = true;
             return TerminalUrlOverlayEffect.openCustomTab(url);
         }
+        if (tabOpen && sharesScreenWithOtherWindows)
+            return TerminalUrlOverlayEffect.none();
         tabOpen = false;
         return TerminalUrlOverlayEffect.hideOverlay();
     }
