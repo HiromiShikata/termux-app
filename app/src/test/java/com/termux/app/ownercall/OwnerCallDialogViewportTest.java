@@ -51,4 +51,19 @@ public class OwnerCallDialogViewportTest {
         Assert.assertEquals(680, geometry.getWidthPixels());
         Assert.assertEquals(400, geometry.getLeftMarginPixels());
     }
+
+    @Test
+    public void usesTheWholeDialogWhenTerminalAreaIsNotItsDescendant() {
+        FrameLayout parent = new FrameLayout(RuntimeEnvironment.getApplication());
+        parent.layout(0, 0, 1080, 1600);
+        View terminalArea = new View(RuntimeEnvironment.getApplication());
+        terminalArea.layout(0, 0, 1080, 1400);
+
+        OwnerCallDialogGeometry geometry = OwnerCallDialogViewport.resolve(parent,
+            terminalArea, 1600, TERMINAL_ROW_HEIGHT_PIXELS);
+
+        Assert.assertEquals(1080, geometry.getWidthPixels());
+        Assert.assertEquals(0, geometry.getLeftMarginPixels());
+        Assert.assertEquals(0, geometry.getBottomMarginPixels());
+    }
 }

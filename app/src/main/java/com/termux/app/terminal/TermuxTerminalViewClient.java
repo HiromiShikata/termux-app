@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.ClipData;
@@ -28,7 +29,6 @@ import com.termux.app.diagnostics.TerminalDrawCostCounterHolder;
 import com.termux.app.diagnostics.TerminalDrawTimeRecorderHolder;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.outputtag.OutputTagBlocksOnTerminal;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.shell.ShellUtils;
 import com.termux.shared.termux.terminal.TermuxTerminalViewClientBase;
@@ -145,7 +145,17 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void onStop() {
         // Stop terminal cursor blinking if enabled
-        setTerminalCursorBlinkerState(false);
+        if (!mActivity.isTerminalSessionOverlayShowing())
+            setTerminalCursorBlinkerState(false);
+    }
+
+    public void onTerminalOverlayShown() {
+        setTerminalCursorBlinkerState(true);
+    }
+
+    public void onTerminalOverlayHidden() {
+        if (!mActivity.isVisible())
+            setTerminalCursorBlinkerState(false);
     }
 
     /**
@@ -242,7 +252,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
             String hyperlinkUri = term.getScreen().getHyperlinkUri(columnAndRow[1], columnAndRow[0]);
             if (hyperlinkUri != null) {
-                openUrlInMatchingAppOrBrowser(hyperlinkUri);
+                NativeAppLink.openInNativeAppOrElse(mActivity, hyperlinkUri,
+                    () -> mActivity.openTappedUrlWithSessionOverlay(hyperlinkUri));
                 return;
             }
 
@@ -251,7 +262,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
             if (!urlSet.isEmpty()) {
                 String url = (String) urlSet.iterator().next();
-                openUrlInMatchingAppOrBrowser(url);
+                NativeAppLink.openInNativeAppOrElse(mActivity, url,
+                    () -> mActivity.openTappedUrlWithSessionOverlay(url));
                 return;
             }
         }
@@ -320,6 +332,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     mTermuxTerminalSessionActivityClient.switchToSession(false);
                     break;
                 case OPEN_DRAWER:
+                    mActivity.bringToFrontFromTerminalOverlay();
                     mActivity.getDrawer().openDrawer(TabDrawerEdge.currentGravity(mActivity.getDrawer()));
                     break;
                 case CLOSE_DRAWER:
@@ -329,7 +342,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     onToggleSoftKeyboardRequest();
                     break;
                 case SHOW_CONTEXT_MENU:
-                    mActivity.getTerminalView().showContextMenu();
+                    mActivity.showTerminalContextMenu();
                     break;
                 case RENAME_SESSION:
                     mTermuxTerminalSessionActivityClient.renameSession(currentSession);
@@ -463,7 +476,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             return false;
         }
         mLongPressedUrl = url;
-        mActivity.getTerminalView().showContextMenu();
+        mActivity.showTerminalContextMenu();
         return true;
     }
 
@@ -537,6 +550,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (DataUtils.isNullOrEmpty(url)) return false;
         if (mActivity.getTermuxBrowserController() == null) return false;
         openUrlInMatchingAppOrBrowser(url);
+        return true;
+    }
+
+    @Override
+    public boolean onOpenTappedUrlRequested(String url) {
+        if (DataUtils.isNullOrEmpty(url)) return false;
+        NativeAppLink.openInNativeAppOrElse(mActivity, url,
+            () -> mActivity.openTappedUrlWithSessionOverlay(url));
         return true;
     }
 
@@ -710,6 +731,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * drawer or extra keys, or with ctrl+alt+k hardware keyboard shortcut.
      */
     public void onToggleSoftKeyboardRequest() {
+        if (mActivity.isTerminalSessionOverlayShowing()) {
+            mActivity.toggleTerminalSessionOverlaySoftKeyboard();
+            return;
+        }
         // If soft keyboard toggle behaviour is enable/disabled
         if (mActivity.getProperties().shouldEnableDisableSoftKeyboardOnToggle()) {
             // If soft keyboard is visible
@@ -881,7 +906,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
         LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(text);
         if (urlSet.isEmpty()) {
-            DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity).setMessage(R.string.title_select_url_none_found));
+            OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity).setMessage(R.string.title_select_url_none_found));
             return;
         }
 
@@ -905,7 +930,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             });
         });
 
-        dialog.show();
+        OverlayDialogWindow.show(mActivity, dialog);
     }
 
     public void showUrlOpenChoice(String url) {
@@ -914,7 +939,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mActivity.getString(R.string.action_browser_open_in_chrome),
             mActivity.getString(R.string.action_create_session_from_url)
         };
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
             .setTitle(url)
             .setItems(actions, (di, which) -> {
                 if (which == 0) {

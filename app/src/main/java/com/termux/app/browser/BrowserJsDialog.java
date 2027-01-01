@@ -28,7 +28,7 @@ public final class BrowserJsDialog {
             .setPositiveButton(android.R.string.ok, (d, which) -> guard.confirm())
             .setOnCancelListener(d -> guard.cancel())
             .create();
-        dialog.show();
+        OverlayDialogWindow.show(context, dialog);
     }
 
     public static void showConfirm(@NonNull Context context,
@@ -41,7 +41,7 @@ public final class BrowserJsDialog {
             .setNegativeButton(android.R.string.cancel, (d, which) -> guard.cancel())
             .setOnCancelListener(d -> guard.cancel())
             .create();
-        dialog.show();
+        OverlayDialogWindow.show(context, dialog);
     }
 
     public static void showPrompt(@NonNull Context context,
@@ -61,7 +61,7 @@ public final class BrowserJsDialog {
             .setNegativeButton(android.R.string.cancel, (d, which) -> guard.cancel())
             .setOnCancelListener(d -> guard.cancel())
             .create();
-        dialog.show();
+        OverlayDialogWindow.show(context, dialog);
     }
 
     private static final class JsResultGuard {

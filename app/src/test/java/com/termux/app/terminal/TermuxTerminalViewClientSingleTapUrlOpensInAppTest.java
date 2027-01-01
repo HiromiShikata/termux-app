@@ -50,24 +50,6 @@ public class TermuxTerminalViewClientSingleTapUrlOpensInAppTest {
     }
 
     @Test
-    public void singleTapOnPlainTextUrlRoutesThroughMatchingAppOrBrowserHelper() throws IOException {
-        String methodBody = methodBody(
-            readModuleFile(VIEW_CLIENT_RELATIVE_PATH), "public void onSingleTapUp(");
-
-        Assert.assertTrue("single tap on a plain-text URL must resolve to the matching native app or fall back to the browser",
-            methodBody.contains("openUrlInMatchingAppOrBrowser(url)"));
-    }
-
-    @Test
-    public void singleTapOnHyperlinkRoutesThroughMatchingAppOrBrowserHelper() throws IOException {
-        String methodBody = methodBody(
-            readModuleFile(VIEW_CLIENT_RELATIVE_PATH), "public void onSingleTapUp(");
-
-        Assert.assertTrue("single tap on an OSC 8 hyperlink must resolve to the matching native app or fall back to the browser",
-            methodBody.contains("openUrlInMatchingAppOrBrowser(hyperlinkUri)"));
-    }
-
-    @Test
     public void singleTapNoLongerOpensTheInAppBrowserUnconditionally() throws IOException {
         String methodBody = methodBody(
             readModuleFile(VIEW_CLIENT_RELATIVE_PATH), "public void onSingleTapUp(");

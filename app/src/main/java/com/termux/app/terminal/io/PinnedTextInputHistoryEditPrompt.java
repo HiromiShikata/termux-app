@@ -1,5 +1,6 @@
 package com.termux.app.terminal.io;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -9,7 +10,6 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.shared.interact.DialogUtils;
 
 final class PinnedTextInputHistoryEditPrompt {
 
@@ -32,7 +32,7 @@ final class PinnedTextInputHistoryEditPrompt {
         EditText input = content.findViewById(R.id.toolbar_text_input_history_edit_input);
         input.setText(currentEntry);
         input.setSelection(input.getText().length());
-        return DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mContext)
+        return OverlayDialogWindow.showDismissibleOnTouchOutside(mContext, new AlertDialog.Builder(mContext)
             .setTitle(R.string.title_toolbar_text_input_history_edit_dialog)
             .setView(content)
             .setPositiveButton(R.string.action_toolbar_text_input_history_edit_save,

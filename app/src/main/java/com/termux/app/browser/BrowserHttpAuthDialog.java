@@ -56,7 +56,7 @@ public final class BrowserHttpAuthDialog {
         });
         cancelButton.setOnClickListener(view -> dialog.cancel());
 
-        dialog.show();
+        OverlayDialogWindow.show(context, dialog);
     }
 
     private static final class DismissalGuard {

@@ -112,7 +112,7 @@ public final class BrowserUrlActions {
             return true;
         });
 
-        dialog.show();
+        OverlayDialogWindow.show(mContext, dialog);
     }
 
     public void copyEditedUrlToClipboard(@Nullable String editedUrl) {

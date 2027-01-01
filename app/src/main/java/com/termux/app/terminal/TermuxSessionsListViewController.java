@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.graphics.Color;
@@ -35,7 +36,6 @@ import com.termux.app.browser.BrowserViewMode;
 import com.termux.app.browser.TermuxBrowserController;
 import com.termux.app.sessiondefinition.SessionDefinitionEntry;
 import com.termux.app.sessiondefinition.SessionDefinitionEntryMatcher;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.HiddenSessionNameMatcher;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -1745,7 +1745,7 @@ public class TermuxSessionsListViewController extends RecyclerView.Adapter<Termu
             builder.setTitle(session.mSessionName);
         }
         builder.setItems(actionLabels, (dialog, which) -> onSessionActionSelected(SessionAction.atIndex(which), session));
-        DialogUtils.showDismissibleOnTouchOutside(builder);
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, builder);
     }
 
     private void onSessionActionSelected(SessionAction action, TerminalSession session) {

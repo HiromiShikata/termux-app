@@ -13,7 +13,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.link.NativeAppLink;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.app.settingslink.SettingsLinkEntryPoint;
 import com.termux.app.settingslink.SettingsLinkEntryDecision;
@@ -116,7 +115,7 @@ public final class BrowserLinkContextMenuController {
         actions.add(mContext.getString(R.string.action_browser_create_session_for_link));
 
         CharSequence[] actionItems = actions.toArray(new CharSequence[0]);
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mContext)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mContext, new AlertDialog.Builder(mContext)
             .setTitle(linkUrl)
             .setItems(actionItems, (dialog, which) -> {
                 CharSequence selected = actionItems[which];

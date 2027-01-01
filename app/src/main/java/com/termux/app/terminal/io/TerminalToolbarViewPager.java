@@ -1,5 +1,6 @@
 package com.termux.app.terminal.io;
 
+import com.termux.app.browser.OverlayDialogWindow;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.view.KeyEvent;
@@ -23,7 +24,6 @@ import com.termux.app.terminal.MaxHeightScrollView;
 import com.termux.app.terminal.SessionGenuineReplyRecorder;
 import com.termux.app.terminal.SessionNewActivityStore;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -186,7 +186,7 @@ public class TerminalToolbarViewPager {
                     HistoryEntryRestore.into(editText, entry);
                     openDialog[0].dismiss();
                 });
-            openDialog[0] = DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+            openDialog[0] = OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
                 .setTitle(R.string.title_toolbar_text_input_history_dialog)
                 .setAdapter(adapter, (dialog, which) ->
                     HistoryEntryRestore.into(editText, adapter.getItem(which))));

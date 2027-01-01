@@ -62,7 +62,6 @@ import com.termux.app.handedness.TabDrawerEdge;
 import com.termux.app.link.NativeAppLink;
 import com.termux.app.terminal.SessionInfoHorizontalBounds;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
-import com.termux.shared.interact.DialogUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
@@ -666,7 +665,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             promptDeleteBookmark(bookmarks.get(position));
             return true;
         });
-        dialog.show();
+        OverlayDialogWindow.show(mActivity, dialog);
     }
 
     private void promptDeleteBookmarkForUrl(@NonNull String url) {
@@ -679,7 +678,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     private void promptDeleteBookmark(@NonNull BrowserBookmark bookmark) {
-        DialogUtils.showDismissibleOnTouchOutside(new AlertDialog.Builder(mActivity)
+        OverlayDialogWindow.showDismissibleOnTouchOutside(mActivity, new AlertDialog.Builder(mActivity)
             .setTitle(R.string.title_browser_bookmark_delete)
             .setMessage(bookmark.getUrl())
             .setPositiveButton(R.string.action_browser_bookmark_delete, (dialog, which) -> {
@@ -807,6 +806,12 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         applyOrientationLayout(resolveCurrentSplitOrientation());
         applyBrowserSplitRatio(mSessionSplitRatios.resolveRatioToApply(mCurrentSessionName));
         mBrowserTerminalDivider.setVisibility(View.VISIBLE);
+    }
+
+    public boolean isLandscapeSplit() { return mSplitOrientation.isLandscape(); }
+
+    public float getBrowserSplitRatio() {
+        return mSessionSplitRatios.resolveRatioToApply(mCurrentSessionName);
     }
 
     public void reconfigureBrowserSplitForOrientation(boolean isLandscape) {
@@ -1680,6 +1685,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         updateProjectActionButtons();
         if (switchingSession) {
             restoreSessionVisibility();
+            mActivity.keepTerminalOverlayBrowserHidden();
             return;
         }
         if (mBrowserVisible) {
@@ -1809,6 +1815,11 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public void toggleBrowser() {
+        if (mActivity.isTerminalSessionOverlayShowing()) {
+            mActivity.bringToFrontFromTerminalOverlay();
+            showBrowser();
+            return;
+        }
         if (mBrowserVisible) {
             showTerminal();
         } else {
@@ -2003,6 +2014,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public boolean openUrlInNewTab(@NonNull String url) {
+        mActivity.bringToFrontFromTerminalOverlay();
         if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return true;
         String sessionHandle = resolveSessionHandleForNewTab();
         if (sessionHandle == null) return false;
@@ -2023,6 +2035,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
     }
 
     public void openUrlInNewTab(@NonNull String url, @NonNull BrowserViewMode viewMode) {
+        mActivity.bringToFrontFromTerminalOverlay();
         if (routeSettingsLinkInstead(SettingsLinkEntryPoint.NEW_TAB, url)) return;
         String sessionHandle = resolveSessionHandleForNewTab();
         if (sessionHandle == null) return;
@@ -2136,7 +2149,7 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
             openUrlInNewTab(entry.getUrl());
         });
 
-        dialog.show();
+        OverlayDialogWindow.show(mActivity, dialog);
     }
 
     private void openTypedUrlInNewTab(@NonNull String typedText) {
@@ -2293,8 +2306,10 @@ public final class TermuxBrowserController implements BrowserTabSelectionListene
         int gravity = TabDrawerEdge.currentGravity(drawer);
         if (drawer.isDrawerOpen(gravity))
             drawer.closeDrawer(gravity);
-        else
+        else {
+            mActivity.bringToFrontFromTerminalOverlay();
             drawer.openDrawer(gravity);
+        }
     }
 
     public void onActivityResume() {
