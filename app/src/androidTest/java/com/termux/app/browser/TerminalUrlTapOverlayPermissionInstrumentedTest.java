@@ -46,36 +46,8 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             awaitTerminalReady(scenario, instrumentation);
             scenario.onActivity(activity -> {
                 Assume.assumeFalse(Settings.canDrawOverlays(activity));
-                TerminalSession session = activity.getCurrentSession();
-                assertNotNull(session);
                 String url = "https://example.com/terminal-tap";
-                byte[] output = ("\u001b[2J\u001b[H" + url + "\r\n").getBytes(
-                    StandardCharsets.UTF_8);
-                assertNotNull(session.getEmulator());
-                session.getEmulator().append(output, output.length);
-                activity.getTerminalView().onScreenUpdated();
-
-                long eventTime = System.currentTimeMillis();
-                float x = 60f;
-                float y = 0f;
-                for (int candidateY = 0; candidateY < activity.getTerminalView().getHeight(); candidateY++) {
-                    MotionEvent probe = MotionEvent.obtain(eventTime, eventTime,
-                        MotionEvent.ACTION_MOVE, x, candidateY, 0);
-                    int row = activity.getTerminalView().getColumnAndRow(probe, true)[1];
-                    probe.recycle();
-                    if (row == 0) {
-                        y = candidateY;
-                        break;
-                    }
-                }
-                MotionEvent down = MotionEvent.obtain(eventTime, eventTime,
-                    MotionEvent.ACTION_DOWN, x, y, 0);
-                MotionEvent up = MotionEvent.obtain(eventTime, eventTime + 50,
-                    MotionEvent.ACTION_UP, x, y, 0);
-                activity.getTerminalView().dispatchTouchEvent(down);
-                activity.getTerminalView().dispatchTouchEvent(up);
-                down.recycle();
-                up.recycle();
+                appendAndTapUrl(activity, url);
                 assertFalse("terminal URL tap must not open the in-app browser",
                     activity.getTermuxBrowserController().isBrowserVisible());
             });
@@ -161,14 +133,20 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
             }
         }
         assertTrue("the terminal view and current session must be ready before the tap", ready[0]);
-        scenario.onActivity(activity -> {
-            byte[] probe = "echo shell_ready_$((40+2))\r".getBytes(StandardCharsets.UTF_8);
-            activity.getCurrentSession().write(probe, 0, probe.length);
-        });
         boolean[] shellReady = {false};
         while (!shellReady[0] && SystemClock.uptimeMillis() < deadline) {
-            scenario.onActivity(activity -> shellReady[0] = activity.getCurrentSession().getEmulator()
-                .getScreen().getTranscriptText().contains("shell_ready_42"));
+            scenario.onActivity(activity -> {
+                TerminalSession session = activity.getCurrentSession();
+                if (session == null || session.getEmulator() == null)
+                    return;
+                shellReady[0] = session.getEmulator().getScreen().getTranscriptText()
+                    .contains("shell_ready_42");
+                if (!shellReady[0]) {
+                    byte[] probe = "echo shell_ready_$((40+2))\r"
+                        .getBytes(StandardCharsets.UTF_8);
+                    session.write(probe, 0, probe.length);
+                }
+            });
             if (!shellReady[0])
                 SystemClock.sleep(100);
         }
@@ -180,8 +158,21 @@ public class TerminalUrlTapOverlayPermissionInstrumentedTest {
         assertNotNull(session);
         byte[] output = ("\u001b[2J\u001b[H" + url + "\r\n").getBytes(StandardCharsets.UTF_8);
         assertNotNull(session.getEmulator());
-        session.getEmulator().append(output, output.length);
-        activity.getTerminalView().onScreenUpdated();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            session = activity.getCurrentSession();
+            assertNotNull(session);
+            assertNotNull(session.getEmulator());
+            session.getEmulator().append(output, output.length);
+            activity.getTerminalView().setTopRow(0);
+            activity.getTerminalView().onScreenUpdated();
+            String firstRow = session.getEmulator().getScreen().getSelectedText(
+                0, 0, session.getEmulator().mColumns, 0);
+            if (firstRow.startsWith(url))
+                break;
+            if (attempt == 2)
+                assertTrue("the URL must be on the visible first row before the tap",
+                    firstRow.startsWith(url));
+        }
         long eventTime = System.currentTimeMillis();
         float x = 60f;
         float y = 0f;
