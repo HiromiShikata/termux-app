@@ -415,6 +415,46 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
             closeCustomTabs();
         });
 
+        check("f-settings-button", () -> {
+            ensureOverlay("/page?step=fs");
+            tap(R.id.terminal_toolbar_session_sheet_button, 0.5f, 0.5f);
+            assertTrue("session list must be visible", device.wait(
+                Until.hasObject(By.res(packageName, "session_list_bottom_sheet_title")), WAIT_MILLIS));
+            tap(R.id.session_list_bottom_sheet_settings_button, 0.5f, 0.5f);
+            await("HS Termux settings in front", this::settingsInFront);
+            await("overlay gone", () -> !overlayOnScreen());
+            assertTrue("Chrome must not be in front of the settings", !chromeInFront());
+            assertTrue("settings screen must be visible",
+                device.wait(Until.hasObject(By.res(packageName, "settings")), WAIT_MILLIS));
+            SystemClock.sleep(1500);
+            screenshot("cct-f-settings-button");
+            device.pressBack();
+            await("HS Termux in front", this::termuxInFront);
+            await("terminal toolbar visible",
+                () -> onActivity(a -> a.findViewById(R.id.terminal_toolbar_view_pager).isShown()));
+            onActivity(activity -> {
+                activity.findViewById(R.id.terminal_toolbar_icon_button_scroll).scrollTo(0, 0);
+                return null;
+            });
+            closeCustomTabs();
+        });
+        check("f-tab-list-button", () -> {
+            ensureOverlay("/page?step=ft");
+            tap(R.id.terminal_toolbar_right_drawer_toggle_button, 0.5f, 0.5f);
+            await("HS Termux in front", this::termuxInFront);
+            await("overlay gone", () -> !overlayOnScreen());
+            await("tab list drawer open", () -> onActivity(a -> a.getDrawer().isDrawerOpen(
+                com.termux.app.handedness.TabDrawerEdge.currentGravity(a.getDrawer()))));
+            SystemClock.sleep(1500);
+            screenshot("cct-f-tab-list-button");
+            onActivity(a -> {
+                a.getDrawer().closeDrawers();
+                a.findViewById(R.id.terminal_toolbar_icon_button_scroll).scrollTo(0, 0);
+                return null;
+            });
+            closeCustomTabs();
+        });
+
         check("g-url-in-overlay", () -> {
             ensureOverlay("/page?step=g1");
             tapTerminalUrl(server.url("/second?step=g2"));
@@ -809,6 +849,11 @@ public class TerminalUrlChromeCustomTabDeviceInstrumentedTest {
     private boolean termuxInFront() throws IOException {
         return resumedActivity().contains("/com.termux.app.TermuxActivity")
             || resumedActivity().contains("/.app.TermuxActivity");
+    }
+
+    private boolean settingsInFront() throws IOException {
+        return resumedActivity().contains("/com.termux.app.activities.SettingsActivity")
+            || resumedActivity().contains("/.app.activities.SettingsActivity");
     }
 
     private boolean keyboardShown() throws IOException {
