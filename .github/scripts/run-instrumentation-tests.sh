@@ -30,7 +30,7 @@ wait_for_full_boot() {
     else
       pm_ready=0
     fi
-    if [ "$boot_completed" = "1" ] && [ "$bootanim" = "stopped" ] && [ "$pm_ready" = "1" ]; then
+    if [ "$boot_completed" = "1" ] && [ "$bootanim" != "running" ] && [ "$pm_ready" = "1" ]; then
       echo "Emulator fully booted (sys.boot_completed=1, init.svc.bootanim=stopped, package manager ready)."
       return 0
     fi
